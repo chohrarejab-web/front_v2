@@ -796,7 +796,21 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
         map.setView([userLocation.lat, userLocation.lng], 12);
       }
     }
+    setTimeout(() => mapInstanceRef.current?.invalidateSize(), 200);
   }, [mapRevealed, filteredDoctors, userLocation, isAr]);
+
+  const openAndScrollToMap = () => {
+    setMapRevealed(true);
+    setTimeout(() => {
+      const mapEl = document.getElementById('interactive-map-section');
+      if (mapEl) {
+        mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize();
+      }
+    }, 150);
+  };
 
   const recenterMap = () => {
     if (!mapInstanceRef.current) return;
@@ -982,7 +996,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setMapRevealed(true)}
+                    onClick={openAndScrollToMap}
                     className="text-xs font-black text-white bg-[#0086cd] hover:bg-[#0074b3] px-3.5 py-2 rounded-2xl shadow-xs transition-all cursor-pointer"
                   >
                     {isAr ? 'عرض على الخريطة 🗺️' : 'Voir sur la carte 🗺️'}
@@ -1351,7 +1365,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
             </div>
 
             {/* 2. MAP CARD (INITIAL CONSENT CARD OR VIRTUAL LEAFLET MAP) */}
-            <div className="w-full">
+            <div id="interactive-map-section" className="w-full scroll-mt-20">
               {/* INITIAL CONSENT CARD */}
               {!mapRevealed && (
                 <div className="bg-[#f8fafc] dark:bg-[#0c1a2e] rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-800 shadow-sm text-center space-y-4 sm:space-y-5 transition-colors duration-300">
