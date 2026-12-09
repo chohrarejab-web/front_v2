@@ -1872,6 +1872,8 @@ export default function DoctorOnboardingPage() {
                     <input
                       type="number"
                       name="fee"
+                      min="20"
+                      max="200"
                       step="1"
                       value={formData.fee}
                       onChange={handleChange}
