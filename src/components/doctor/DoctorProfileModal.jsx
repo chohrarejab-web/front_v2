@@ -1575,7 +1575,7 @@ export default function DoctorProfileModal({
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
                     <span>{isAr ? 'الهاتف المباشر / السكرتارية :' : 'Téléphone Direct / Secrétariat :'}</span>
-                    <span className="text-[10px] text-teal-600 dark:text-teal-400 font-mono font-bold">
+                    <span dir="ltr" className="text-[10px] text-teal-600 dark:text-teal-400 font-mono font-bold inline-block">
                       +216 XX XXX XXX
                     </span>
                   </label>
@@ -1583,10 +1583,17 @@ export default function DoctorProfileModal({
                     value={formData.phone}
                     onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
                     placeholder="+216 25 222 102"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all text-left font-mono tracking-wide"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all font-mono tracking-wide ${isAr ? 'text-right' : 'text-left'}`}
                   />
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                    {isAr ? '8 أرقام ببادئة ثابتة 216+ (مثال: 102 222 25 216+)' : '8 chiffres maximum avec indicatif fixe +216 (ex: +216 25 222 102)'}
+                    {isAr ? (
+                      <>
+                        8 أرقام ببادئة ثابتة <bdi dir="ltr" className="font-mono">+216</bdi> (مثال:{' '}
+                        <bdi dir="ltr" className="font-mono">+216 25 222 102</bdi>)
+                      </>
+                    ) : (
+                      '8 chiffres maximum avec indicatif fixe +216 (ex: +216 25 222 102)'
+                    )}
                   </p>
                 </div>
 
