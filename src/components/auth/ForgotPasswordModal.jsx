@@ -322,7 +322,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
                 {isAr ? 'البريد الإلكتروني' : 'Adresse Email'}
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${isAr ? 'right-3.5' : 'left-3.5'}`} />
                 <input
                   type="email"
                   required
@@ -330,7 +330,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre.email@gmail.com"
-                  className={`w-full ps-10 pe-4 py-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-sm outline-none focus:ring-2 focus:ring-[#00b4b6] ${isAr ? 'text-right' : 'text-left'}`}
+                  className={`w-full py-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-sm outline-none focus:ring-2 focus:ring-[#00b4b6] ${isAr ? 'pr-11 pl-4 text-right' : 'pl-11 pr-4 text-left'}`}
                 />
               </div>
             </div>
