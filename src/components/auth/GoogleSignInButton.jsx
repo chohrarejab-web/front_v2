@@ -43,8 +43,16 @@ export default function GoogleSignInButton({
     };
   }, []);
 
+  // Detect native Flutter WebView Google Sign-In bridge
+  const isFlutterNativeGoogle =
+    typeof window !== 'undefined' && Boolean(window.Maw2idiGoogleAuth?.postMessage);
+
   // Detect whether the user is browsing via raw IP (e.g., 26.144.108.87 or 192.168.x.x)
-  const isRawIp = typeof window !== 'undefined' && /^(\d{1,3}\.){3}\d{1,3}$/.test(window.location.hostname);
+  // Ignore when running inside the Flutter native app (127.0.0.1 asset server uses native Google Sign-In)
+  const isRawIp =
+    !isFlutterNativeGoogle &&
+    typeof window !== 'undefined' &&
+    /^(\d{1,3}\.){3}\d{1,3}$/.test(window.location.hostname);
   const currentPort = typeof window !== 'undefined' && window.location.port ? window.location.port : '5173';
   const localhostTargetUrl = `http://localhost:${currentPort}${typeof window !== 'undefined' ? window.location.pathname + window.location.search : ''}`;
 
@@ -236,11 +244,61 @@ export default function GoogleSignInButton({
     }
   };
 
+  const launchFlutterNativeGoogle = () => {
+    setLoading(true);
+    setErrorMsg('');
+
+    window.__maw2idiNativeGoogleCallback = async (result) => {
+      delete window.__maw2idiNativeGoogleCallback;
+      if (!result || result.cancelled) {
+        setLoading(false);
+        return;
+      }
+      if (result.error) {
+        setLoading(false);
+        const msg =
+          lang === 'ar'
+            ? `تعذر تسجيل الدخول عبر Google: ${result.error}`
+            : `Erreur Google Sign-In: ${result.error}`;
+        setErrorMsg(msg);
+        if (onError) onError(msg);
+        return;
+      }
+      try {
+        const res = await loginWithGoogle({
+          ...(result.idToken ? { credential: result.idToken } : {}),
+          ...(result.accessToken ? { access_token: result.accessToken } : {}),
+          targetRole
+        });
+        if (onSuccess) onSuccess(res.user, res);
+      } catch (err) {
+        const msg = err.message || (lang === 'ar' ? 'فشل تسجيل الدخول بحساب Google.' : 'Échec de la connexion avec Google.');
+        setErrorMsg(msg);
+        if (onError) onError(msg, err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    try {
+      window.Maw2idiGoogleAuth.postMessage(JSON.stringify({ action: 'signIn' }));
+    } catch (err) {
+      delete window.__maw2idiNativeGoogleCallback;
+      setLoading(false);
+      setErrorMsg(err.message || 'Bridge Google natif indisponible.');
+    }
+  };
+
   const handleGoogleClick = () => {
     if (loading) {
       // If user clicks while loading, allow them to immediately cancel and reset the button!
       cleanupPopupWatchers();
+      delete window.__maw2idiNativeGoogleCallback;
       setLoading(false);
+      return;
+    }
+    if (isFlutterNativeGoogle) {
+      launchFlutterNativeGoogle();
       return;
     }
     if (isRawIp) {
