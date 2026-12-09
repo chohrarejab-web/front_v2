@@ -233,7 +233,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
     return chips;
   });
 
-  const [sosMode, setSosMode] = useState(false);
+  const [sosMode, setSosMode] = useState(() => Boolean(searchParams.get('sos')));
   const [currentSort, setCurrentSort] = useState('earliest_slot');
   const [activeAvailabilityFilter, setActiveAvailabilityFilter] = useState(''); // 'today', '3days', '7days', '14days'
   const [tempAvailOption, setTempAvailOption] = useState('');
@@ -256,7 +256,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   const [userLocation, setUserLocation] = useState(null);
 
   // Map state
-  const [mapRevealed, setMapRevealed] = useState(false);
+  const [mapRevealed, setMapRevealed] = useState(() => Boolean(searchParams.get('map')));
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersGroupRef = useRef(null);

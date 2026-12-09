@@ -18,6 +18,12 @@ import {
   LayoutGrid,
   Clock,
   ShieldAlert,
+  ShieldCheck,
+  Map,
+  QrCode,
+  BellRing,
+  Lock,
+  Star,
   X,
   Check
 } from 'lucide-react';
@@ -513,7 +519,170 @@ export default function MobileAppHome({ onOpenLogin }) {
           )}
         </section>
 
-        {/* 5. COMPACT DOCTOR PORTAL CARD */}
+        {/* 5. QUICK SERVICES GRID (2x2) */}
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-sm font-black text-slate-900 dark:text-white">
+              {isAr ? 'خدمات سريعة' : 'Services rapides'}
+            </h2>
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {isAr ? 'وصول فوري لأهم خدمات موعدي' : 'Accès direct aux outils essentiels'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                const params = new URLSearchParams({ map: '1' });
+                if (selectedCity) params.set('city', selectedCity);
+                navigate(`/search?${params.toString()}`);
+              }}
+              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center">
+                <Map className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
+                  {isAr ? 'البحث بالخريطة' : 'Carte interactive'}
+                </div>
+                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                  {isAr ? 'أطباء قريبون منك' : 'Praticiens près de vous'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                navigate('/search?sos=1');
+              }}
+              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <ShieldAlert className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
+                  {isAr ? 'طوارئ SOS' : 'Urgences & Garde'}
+                </div>
+                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                  {isAr ? 'أقرب طبيب متاح الآن' : 'Disponibilité immédiate'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                const params = new URLSearchParams({ cnam: '1' });
+                if (selectedCity) params.set('city', selectedCity);
+                navigate(`/search?${params.toString()}`);
+              }}
+              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0086cd] dark:text-cyan-400 flex items-center justify-center">
+                <ShieldCheck className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
+                  {isAr ? 'متعاقد مع الكنام' : 'Médecins CNAM'}
+                </div>
+                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                  {isAr ? 'تغطية صحية معتمدة' : 'Conventionnés & remboursés'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                navigate('/verify/prescription');
+              }}
+              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+                <QrCode className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
+                  {isAr ? 'التحقق من وصفة' : 'Vérifier ordonnance'}
+                </div>
+                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                  {isAr ? 'فحص رمز QR الطبي' : 'Code QR sécurisé'}
+                </div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* 6. HOW IT WORKS (3-STEP COMPACT GUIDE) */}
+        <section className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-3.5">
+          <div className="text-start">
+            <h2 className="text-sm font-black text-slate-900 dark:text-white">
+              {isAr ? 'كيف يعمل موعدي؟' : 'Comment ça marche ?'}
+            </h2>
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {isAr ? 'احجز موعدك الطبي في 3 خطوات بسيطة' : 'Prenez rendez-vous en 3 étapes simples'}
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {[
+              {
+                step: '1',
+                Icon: Search,
+                color: 'bg-cyan-50 text-[#0086cd] dark:bg-cyan-950/60 dark:text-cyan-400',
+                title: isAr ? 'ابحث عن طبيبك' : 'Trouvez votre praticien',
+                desc: isAr
+                  ? 'حسب الاختصاص، الولاية أو مباشرة عبر الخريطة.'
+                  : 'Par spécialité, gouvernorat ou directement sur la carte.'
+              },
+              {
+                step: '2',
+                Icon: CalendarCheck,
+                color: 'bg-teal-50 text-[#00A896] dark:bg-teal-950/60 dark:text-teal-400',
+                title: isAr ? 'احجز الموعد المناسب' : 'Réservez en 1 clic',
+                desc: isAr
+                  ? 'اختر التوقيت المتاح مجاناً دون الحاجة للاتصال.'
+                  : 'Choisissez un créneau libre gratuitement, 24h/24 et 7j/7.'
+              },
+              {
+                step: '3',
+                Icon: BellRing,
+                color: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+                title: isAr ? 'تابع دورك مباشرة' : 'Suivez votre tour en direct',
+                desc: isAr
+                  ? 'تلقّ تذكيرات فورية وتابع قائمة الانتظار من هاتفك.'
+                  : 'Recevez vos rappels et suivez la file d’attente en temps réel.'
+              }
+            ].map(({ step, Icon, color, title, desc }) => (
+              <div key={step} className="flex items-start gap-3 text-start">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${color}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      0{step}
+                    </span>
+                    <span className="truncate">{title}</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    {desc}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 7. COMPACT DOCTOR PORTAL CARD */}
         {!isDoctor && (
           <section>
             <div
@@ -537,6 +706,61 @@ export default function MobileAppHome({ onOpenLogin }) {
             </div>
           </section>
         )}
+
+        {/* 8. TRUST METRICS & SECURITY STRIP */}
+        <section className="space-y-3 pb-2">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
+              <div className="text-sm font-black text-[#0086cd] dark:text-cyan-400">1 400+</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr ? 'طبيب وأخصائي' : 'Praticiens'}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
+              <div className="text-sm font-black text-[#00A896] dark:text-teal-400">24</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr ? 'ولاية تونسية' : 'Gouvernorats'}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
+              <div className="text-sm font-black text-emerald-600 dark:text-emerald-400">100%</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr ? 'مجاني للمرضى' : 'Gratuit patients'}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white/80 dark:bg-[#0c1a2e]/80 border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <Lock className="w-3.5 h-3.5 text-[#00A896]" />
+              {isAr ? 'بيانات طبية مشفرة' : 'Données chiffrées'}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Star className="w-3.5 h-3.5 text-amber-500" />
+              {isAr ? 'تقييمات موثقة' : 'Avis vérifiés'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-3 text-[10.5px] font-bold text-slate-400 dark:text-slate-500 pt-1">
+            <button
+              type="button"
+              onClick={() => navigate('/legal/terms')}
+              className="hover:text-[#0086cd] transition-colors cursor-pointer"
+            >
+              {isAr ? 'شروط الاستخدام' : 'Conditions'}
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => navigate('/legal/privacy')}
+              className="hover:text-[#0086cd] transition-colors cursor-pointer"
+            >
+              {isAr ? 'الخصوصية' : 'Confidentialité'}
+            </button>
+            <span>•</span>
+            <span>Maw3idi © {new Date().getFullYear()}</span>
+          </div>
+        </section>
       </div>
 
       {/* SLIDE-UP CITY PICKER BOTTOM SHEET */}
