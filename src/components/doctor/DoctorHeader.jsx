@@ -8,6 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import MobileDoctorProfileSheet from './MobileDoctorProfileSheet';
 import api from '../../services/api';
+import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
 
 const DoctorProfileModal = lazy(() => import('./DoctorProfileModal'));
 import {
@@ -450,7 +451,14 @@ export default function DoctorHeader({
                     doctorNotifications.map((n) => (
                       <div
                         key={n.id}
-                        onClick={() => !n.read && markAsRead(n.id)}
+                        onClick={() => {
+                          if (!n.read && markAsRead) markAsRead(n.id);
+                          setNotifOpen(false);
+                          const target = resolveDoctorNotificationTarget(n);
+                          if (target?.tab) {
+                            navigate(`/doctor/dashboard?tab=${target.tab}`);
+                          }
+                        }}
                         className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
                           n.read
                             ? 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400'

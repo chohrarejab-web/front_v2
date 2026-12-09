@@ -8,6 +8,7 @@ import { Heart, Bell, User, LogOut, Sun, Moon, ChevronDown, Settings, Calendar, 
 
 import DayNightToggle from './DayNightToggle';
 import { isMobileApp, isNativeMobile } from '../../utils/mobilePlatform';
+import { resolveNotificationRoute } from '../../utils/notificationRouter';
 import {
   getNotificationTitle,
   getNotificationMessage,
@@ -233,7 +234,12 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                         notifications.map((n) => (
                           <div
                             key={n.id}
-                            onClick={() => !n.read && markAsRead(n.id)}
+                            onClick={() => {
+                              if (!n.read && markAsRead) markAsRead(n.id);
+                              setShowNotifs(false);
+                              const targetRoute = resolveNotificationRoute(n, role || user?.role);
+                              if (targetRoute) navigate(targetRoute);
+                            }}
                             className={`p-3 rounded-xl border transition-all cursor-pointer ${n.read
                               ? 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                               : 'bg-teal-50/90 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800/60 text-slate-900 dark:text-slate-100 font-semibold shadow-xs'

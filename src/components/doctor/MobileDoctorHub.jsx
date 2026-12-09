@@ -9,6 +9,7 @@ import {
   getNotificationMessage,
   formatExactNotificationTime
 } from '../../locales/notificationTranslator';
+import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
 
 function resolveDoctorAvatar(avatar) {
   if (!avatar) return '/images/doctor_selim.avif';
@@ -356,8 +357,15 @@ export default function MobileDoctorHub({
                 doctorNotifications.map((n) => (
                   <div
                     key={n.id}
-                    onClick={() => !n.read && markAsRead && markAsRead(n.id)}
-                    className={`p-2.5 rounded-xl border text-xs cursor-pointer ${
+                    onClick={() => {
+                      if (!n.read && markAsRead) markAsRead(n.id);
+                      setNotifOpen(false);
+                      const target = resolveDoctorNotificationTarget(n);
+                      if (onSelectTab && target?.tab) {
+                        onSelectTab(target.tab);
+                      }
+                    }}
+                    className={`p-2.5 rounded-xl border text-xs cursor-pointer active:scale-[0.98] transition-all ${
                       n.read
                         ? 'bg-slate-50 dark:bg-slate-900/60 border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                         : 'bg-teal-50/90 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-white font-semibold'
