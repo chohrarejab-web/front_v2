@@ -659,16 +659,18 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 
       const popupContent = `
-        <div style="font-family: inherit; text-align: ${isAr ? 'right' : 'left'}; min-width: 195px; padding: 2px;">
-          <div style="font-weight: 900; font-size: 13px; color: #002b49;">${isAr && doctor.nameAr ? doctor.nameAr : doctor.name}</div>
-          <div style="font-size: 11px; color: #0086cd; font-weight: 700; margin-top: 2px;">${isAr && doctor.specialtyAr ? doctor.specialtyAr : (doctor.specialtyFr || doctor.specialty)}</div>
-          <div style="font-size: 10px; color: #64748b; margin-top: 4px; line-height: 1.35;">${isAr && doctor.addressAr ? doctor.addressAr : doctor.address}</div>
-          <a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" style="margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; background: linear-gradient(135deg, #0086cd 0%, #00a896 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 800; font-size: 11px; box-shadow: 0 2px 6px rgba(0, 134, 205, 0.35); cursor: pointer;">
-            <svg style="width: 13px; height: 13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-            <span>${isAr ? 'فتح المسار في Google Maps ↗' : 'Itinéraire Google Maps ↗'}</span>
+        <div style="font-family: inherit; text-align: ${isAr ? 'right' : 'left'}; max-width: 190px; padding: 1px;">
+          <div style="font-weight: 800; font-size: 12px; color: #002b49; line-height: 1.25;">${isAr && doctor.nameAr ? doctor.nameAr : doctor.name}</div>
+          <div style="font-size: 10px; color: #0086cd; font-weight: 700; margin-top: 2px; line-height: 1.25;">${isAr && doctor.specialtyAr ? doctor.specialtyAr : (doctor.specialtyFr || doctor.specialty)}</div>
+          <div style="font-size: 9.5px; color: #64748b; margin-top: 3px; line-height: 1.3;">${isAr && doctor.addressAr ? doctor.addressAr : doctor.address}</div>
+          <a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" style="margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 8px; background: linear-gradient(135deg, #0086cd 0%, #00a896 100%); color: white; text-decoration: none; border-radius: 6px; font-weight: 800; font-size: 10px; box-shadow: 0 2px 5px rgba(0, 134, 205, 0.3); cursor: pointer;">
+            <svg style="width: 11px; height: 11px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            <span>${isAr ? 'Google Maps ↗' : 'Itinéraire ↗'}</span>
           </a>
         </div>
       `;
+      const popupOptions = { maxWidth: 205, minWidth: 145, autoPanPadding: [16, 16] };
+      const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
 
       if (!mapInstanceRef.current) {
         const map = L.map(mapContainerRef.current, {
@@ -683,8 +685,10 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
         const marker = L.marker([lat, lng], { icon: customIcon })
           .addTo(map)
-          .bindPopup(popupContent)
-          .openPopup();
+          .bindPopup(popupContent, popupOptions);
+        if (!isCompactViewport) {
+          marker.openPopup();
+        }
 
         mapInstanceRef.current = map;
         markerInstanceRef.current = marker;
@@ -693,12 +697,16 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
         if (markerInstanceRef.current) {
           markerInstanceRef.current.setLatLng([lat, lng]);
           markerInstanceRef.current.setPopupContent(popupContent);
-          markerInstanceRef.current.openPopup();
+          if (!isCompactViewport) {
+            markerInstanceRef.current.openPopup();
+          }
         } else {
           markerInstanceRef.current = L.marker([lat, lng], { icon: customIcon })
             .addTo(mapInstanceRef.current)
-            .bindPopup(popupContent)
-            .openPopup();
+            .bindPopup(popupContent, popupOptions);
+          if (!isCompactViewport) {
+            markerInstanceRef.current.openPopup();
+          }
         }
       }
     } catch (err) {
@@ -1857,13 +1865,13 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                       target="_blank"
                       rel="noopener noreferrer"
                       id="btn-google-maps-itinerary"
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] hover:from-[#0074b3] hover:to-[#008f80] shadow-md shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-extrabold text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] hover:from-[#0074b3] hover:to-[#008f80] shadow-sm shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
                       title={isAr ? "فتح المسار في خرائط Google" : "Ouvrir l'itinéraire Google Maps"}
                     >
-                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <polygon points="3 11 22 2 13 21 11 13 3 11"/>
                       </svg>
-                      <span>{isAr ? 'فتح المسار في Google Maps' : "Itinéraire Google Maps"}</span>
+                      <span>{isAr ? 'مسار Google Maps' : "Itinéraire Google Maps"}</span>
                     </a>
                   );
                 })()}
@@ -1893,11 +1901,11 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                       href={gUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 bg-white/95 dark:bg-[#0c1a2e]/95 text-slate-900 dark:text-white px-3.5 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 font-black text-xs flex items-center gap-2 hover:bg-white dark:hover:bg-[#0c1a2e] hover:text-[#0086cd] transition-all cursor-pointer backdrop-blur-md active:scale-95"
+                      className="absolute bottom-6 right-2 sm:bottom-4 sm:right-4 z-20 bg-white/95 dark:bg-[#0c1a2e]/95 text-slate-900 dark:text-white px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md border border-slate-200 dark:border-slate-700 font-extrabold text-[10.5px] sm:text-xs flex items-center gap-1.5 hover:bg-white dark:hover:bg-[#0c1a2e] hover:text-[#0086cd] transition-all cursor-pointer backdrop-blur-md active:scale-95"
                       title={isAr ? "فتح المسار في Google Maps" : "Ouvrir l'itinéraire Google Maps"}
                     >
-                      <img src="https://www.gstatic.com/images/branding/product/1x/maps_64dp.png" alt="Google Maps" className="w-4 h-4 object-contain" />
-                      <span>{isAr ? 'المسار عبر Google Maps' : 'Itinéraire Google Maps'}</span>
+                      <img src="https://www.gstatic.com/images/branding/product/1x/maps_64dp.png" alt="Google Maps" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" />
+                      <span>{isAr ? 'Google Maps' : 'Itinéraire'}</span>
                       <span className="text-[#0086cd] font-black">↗</span>
                     </a>
                   );
