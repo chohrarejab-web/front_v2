@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { X, Camera, Save, LogOut, Phone, MapPin, DollarSign, Shield, Video, Check, ChevronRight } from 'lucide-react';
+import { X, Camera, Save, LogOut, Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { resolveDoctorName, resolveDoctorSpecialty } from '../../utils/i18nHelper';
-import { ENABLE_TELECONSULTATION } from '../../config/features';
 
 function resolveAvatar(avatar) {
   if (!avatar || typeof avatar !== 'string') return '/images/doctor_selim.avif';
@@ -31,18 +30,13 @@ export default function MobileDoctorProfileSheet({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [photoChanged, setPhotoChanged] = useState(false);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
     name: user?.name || 'Dr. Praticien',
     specialty: user?.specialty || 'Médecine Générale',
-    avatar: user?.avatar || '/images/doctor_selim.avif',
-    phone: '',
-    city: 'Tunis',
-    address: '',
-    fee: '70',
-    cnam: true,
-    telehealth: true
+    avatar: user?.avatar || '/images/doctor_selim.avif'
   });
 
   useEffect(() => {
@@ -50,6 +44,8 @@ export default function MobileDoctorProfileSheet({
     let active = true;
     setLoading(true);
     setError('');
+    setPhotoChanged(false);
+    setSavedToast(false);
     api.getDoctorById(doctorId)
       .then((res) => {
         if (!active || !res?.data) return;
@@ -57,13 +53,7 @@ export default function MobileDoctorProfileSheet({
         setForm({
           name: d.name || user?.name || '',
           specialty: d.specialtyFr || d.specialty || '',
-          avatar: d.avatar || user?.avatar || '/images/doctor_selim.avif',
-          phone: d.phone || '',
-          city: d.city || 'Tunis',
-          address: d.address || '',
-          fee: String(d.fee || 70).replace(/[^\d]/g, '') || '70',
-          cnam: d.cnam !== false,
-          telehealth: d.telehealth !== false
+          avatar: d.avatar || user?.avatar || '/images/doctor_selim.avif'
         });
       })
       .catch(() => {})
@@ -82,40 +72,35 @@ export default function MobileDoctorProfileSheet({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setForm((prev) => ({ ...prev, avatar: reader.result }));
+        setPhotoChanged(true);
+        setError('');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleSave = async (e) => {
+  const handleSavePhoto = async (e) => {
     e.preventDefault();
+    if (!photoChanged) return;
     setSaving(true);
     setError('');
     try {
-      const payload = {
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        city: form.city.trim(),
-        address: form.address.trim(),
-        fee: Number(form.fee) || 70,
-        cnam: form.cnam,
-        telehealth: form.telehealth,
-        avatar: form.avatar
-      };
+      const payload = { avatar: form.avatar };
       const res = await api.updateDoctor(doctorId, payload);
       if (updateProfile && user) {
-        updateProfile({ name: payload.name, avatar: payload.avatar }).catch(() => {});
+        updateProfile({ avatar: payload.avatar }).catch(() => {});
       }
       if (onDoctorUpdated) {
         onDoctorUpdated(res?.data || payload);
       }
+      setPhotoChanged(false);
       setSavedToast(true);
       setTimeout(() => {
         setSavedToast(false);
         onClose();
       }, 650);
     } catch (err) {
-      setError(err?.message || (isAr ? 'تعذر حفظ التغييرات' : 'Impossible de sauvegarder'));
+      setError(err?.message || (isAr ? 'تعذر حفظ الصورة' : 'Impossible de sauvegarder la photo'));
     } finally {
       setSaving(false);
     }
@@ -149,10 +134,10 @@ export default function MobileDoctorProfileSheet({
           </div>
         </div>
 
-        {/* Scrollable Simple Form */}
-        <form onSubmit={handleSave} className="overflow-y-auto px-5 py-4 space-y-4 flex-1">
-          {/* Avatar + Identity */}
-          <div className="flex items-center gap-3.5 bg-slate-50 dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800">
+        {/* Content: 1. Coordonnées médecin -> 2. Paramètres avancés -> 3. Enregistrer (si photo modifiée) -> 4. Sortie */}
+        <form onSubmit={handleSavePhoto} className="overflow-y-auto px-5 py-4 space-y-3.5 flex-1">
+          {/* 1. Coordonnées du médecin (Photo modifiable + Nom + Spécialité) */}
+          <div className="flex items-center gap-3.5 bg-slate-50 dark:bg-slate-900/70 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
             <div className="relative shrink-0">
               <img
                 src={resolveAvatar(form.avatar)}
@@ -171,7 +156,7 @@ export default function MobileDoctorProfileSheet({
               <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+              <div className="text-base font-black text-slate-900 dark:text-white truncate">
                 {resolveDoctorName(form.name, lang)}
               </div>
               <div className="text-xs font-bold text-[#00A896] truncate mt-0.5">
@@ -191,133 +176,72 @@ export default function MobileDoctorProfileSheet({
             </div>
           )}
 
-          {/* Core Fields */}
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-1">
-                <Phone className="w-3 h-3 text-[#00A896]" /> {isAr ? 'الهاتف' : 'Téléphone'}
-              </span>
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#00A896]"
-                dir="ltr"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-1">
-                <DollarSign className="w-3 h-3 text-[#00A896]" /> {isAr ? 'التعريفة (د.ت)' : 'Tarif (TND)'}
-              </span>
-              <input
-                type="number"
-                min="20"
-                max="300"
-                value={form.fee}
-                onChange={(e) => setForm((p) => ({ ...p, fee: e.target.value }))}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#00A896]"
-                dir="ltr"
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-1">
-              <MapPin className="w-3 h-3 text-[#00A896]" /> {isAr ? 'عنوان العيادة' : 'Adresse du cabinet'}
-            </span>
-            <input
-              type="text"
-              value={form.address}
-              onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#00A896]"
-            />
-          </label>
-
-          {/* Simple Toggles */}
-          <div className={`grid ${ENABLE_TELECONSULTATION ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
+          {/* 2. Paramètres avancés (ouvre tous les autres paramètres) */}
+          {onOpenAdvanced && (
             <button
               type="button"
-              onClick={() => setForm((p) => ({ ...p, cnam: !p.cnam }))}
-              className={`p-3 rounded-2xl border text-xs font-extrabold flex items-center justify-between transition-colors ${
-                form.cnam
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500'
-              }`}
+              onClick={() => {
+                onClose();
+                onOpenAdvanced();
+              }}
+              className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 active:scale-[0.98] transition-all"
             >
-              <span className="flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5" /> CNAM
-              </span>
-              <span className={`w-2.5 h-2.5 rounded-full ${form.cnam ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-[#00A896] flex items-center justify-center shrink-0">
+                  <SlidersHorizontal className="w-5 h-5" />
+                </div>
+                <div className="text-start min-w-0">
+                  <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+                    {isAr ? 'إعدادات متقدمة' : 'Paramètres avancés'}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                    {isAr
+                      ? 'الهاتف، التعريفة، العنوان، الكنام، الشهادات، الخريطة'
+                      : 'Téléphone, tarif, adresse, CNAM, CV, carte'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 rtl:rotate-180" />
             </button>
+          )}
 
-            {ENABLE_TELECONSULTATION && (
-              <button
-                type="button"
-                onClick={() => setForm((p) => ({ ...p, telehealth: !p.telehealth }))}
-                className={`p-3 rounded-2xl border text-xs font-extrabold flex items-center justify-between transition-colors ${
-                  form.telehealth
-                    ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300 text-sky-700 dark:text-sky-300'
-                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500'
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5" /> {isAr ? 'عن بعد' : 'Vidéo'}
-                </span>
-                <span className={`w-2.5 h-2.5 rounded-full ${form.telehealth ? 'bg-sky-500' : 'bg-slate-300'}`} />
-              </button>
-            )}
-          </div>
+          {/* 3. Bouton Enregistrer (affiché uniquement si la photo de profil a été modifiée) */}
+          {(photoChanged || savedToast) && (
+            <button
+              type="submit"
+              disabled={saving || savedToast}
+              className="w-full py-3 rounded-2xl bg-[#00A896] hover:bg-[#008F80] active:scale-[0.98] text-white font-black text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-70 transition-all"
+            >
+              {savedToast ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{isAr ? 'تم حفظ الصورة بنجاح' : 'Photo enregistrée'}</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{saving ? (isAr ? 'جاري الحفظ...' : 'Enregistrement...') : (isAr ? 'حفظ التغييرات' : 'Enregistrer')}</span>
+                </>
+              )}
+            </button>
+          )}
 
-          {/* Save Button */}
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3 rounded-2xl bg-[#00A896] hover:bg-[#008F80] active:scale-[0.98] text-white font-black text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
-          >
-            {savedToast ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span>{isAr ? 'تم الحفظ بنجاح' : 'Enregistré'}</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>{saving ? (isAr ? 'جاري الحفظ...' : 'Enregistrement...') : (isAr ? 'حفظ التغييرات' : 'Enregistrer')}</span>
-              </>
-            )}
-          </button>
-
-          {/* Secondary Actions: Advanced Profile & Logout */}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            {onOpenAdvanced && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAdvanced();
-                }}
-                className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1 py-2"
-              >
-                <span>{isAr ? 'تعديل متقدم (الشهادات، الخريطة)' : 'Édition complète (CV, carte)'}</span>
-                <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
-              </button>
-            )}
-
-            {onLogout && (
+          {/* 4. En bas : Bouton de sortie / Déconnexion */}
+          {onLogout && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onLogout();
                 }}
-                className="text-xs font-extrabold text-rose-600 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 active:scale-95"
+                className="w-full py-3 rounded-2xl text-sm font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200/70 dark:border-rose-900/50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" />
                 <span>{isAr ? 'خروج' : 'Déconnexion'}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Legal Links */}
           <div className="pt-1 flex items-center justify-center gap-3 text-[11px] font-semibold text-slate-400">
