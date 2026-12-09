@@ -426,6 +426,21 @@ export default function SearchHeaderBar({
             <span>›</span>
           </button>
 
+          {/* Mobile Search via Map Button (directly below Search button) */}
+          <button
+            type="button"
+            onClick={handleRequestGeolocation}
+            disabled={gpsLoading}
+            className="w-full md:hidden bg-gradient-to-r from-[#0086cd] to-[#00b4b6] hover:from-[#0074b3] hover:to-[#009c9e] text-white font-extrabold px-5 py-2.5 rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-60 active:scale-[0.98]"
+          >
+            {gpsLoading ? (
+              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            ) : (
+              <span>🗺️</span>
+            )}
+            <span>{isAr ? 'البحث عبر الخريطة (Google Maps)' : 'Rechercher sur la carte'}</span>
+          </button>
+
         </div>
 
         {/* INSTANT LIVE FILTER CHIPS */}

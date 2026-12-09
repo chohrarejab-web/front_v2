@@ -267,20 +267,27 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   const scrollToDoctorCard = (docId) => {
     if (!docId) return;
     const targetId = String(docId);
-    const cardEl = document.getElementById(`doctor-card-${targetId}`);
-    if (cardEl) {
-      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedDoctorId(null);
-      if (highlightTimeoutRef.current) {
-        clearTimeout(highlightTimeoutRef.current);
-      }
-      requestAnimationFrame(() => {
-        setHighlightedDoctorId(targetId);
-        highlightTimeoutRef.current = setTimeout(() => {
-          setHighlightedDoctorId(null);
-        }, 2300);
-      });
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 1024;
+    if (isMobileViewport) {
+      // Automatically close mobile map modal when a doctor is selected
+      setMapRevealed(false);
     }
+    setTimeout(() => {
+      const cardEl = document.getElementById(`doctor-card-${targetId}`);
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedDoctorId(null);
+        if (highlightTimeoutRef.current) {
+          clearTimeout(highlightTimeoutRef.current);
+        }
+        requestAnimationFrame(() => {
+          setHighlightedDoctorId(targetId);
+          highlightTimeoutRef.current = setTimeout(() => {
+            setHighlightedDoctorId(null);
+          }, 2300);
+        });
+      }
+    }, isMobileViewport ? 120 : 0);
   };
 
   useEffect(() => {
@@ -429,12 +436,14 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
       );
 
       // Smooth scroll to the results & map container
-      setTimeout(() => {
-        const resultsEl = document.getElementById('search-results-section');
-        if (resultsEl) {
-          resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 200);
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        setTimeout(() => {
+          const resultsEl = document.getElementById('search-results-section');
+          if (resultsEl) {
+            resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 200);
+      }
     };
 
     if (!navigator.geolocation) {
@@ -692,7 +701,16 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
 
   // Leaflet Map Initialization & Sync
   useEffect(() => {
-    if (!mapRevealed || !mapContainerRef.current) return;
+    if (!mapRevealed) {
+      if (mapInstanceRef.current) {
+        try { mapInstanceRef.current.remove(); } catch {}
+        mapInstanceRef.current = null;
+        markersGroupRef.current = null;
+        userMarkerRef.current = null;
+      }
+      return;
+    }
+    if (!mapContainerRef.current) return;
 
     if (!mapInstanceRef.current) {
       const map = L.map(mapContainerRef.current, {
@@ -762,7 +780,9 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
       const marker = L.marker([lat, lng], { icon: customIcon }).addTo(markersGroup);
       marker.bindPopup(popupContent);
       marker.on('click', () => {
-        if (window.sahatnScrollToDoctor) {
+        // On desktop, jump to doctor card immediately; on mobile modal, open popup first
+        // and close modal + jump to card when tapping the doctor in the popup
+        if (typeof window !== 'undefined' && window.innerWidth >= 1024 && window.sahatnScrollToDoctor) {
           window.sahatnScrollToDoctor(doc.id);
         }
       });
@@ -802,14 +822,16 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   const openAndScrollToMap = () => {
     setMapRevealed(true);
     setTimeout(() => {
-      const mapEl = document.getElementById('interactive-map-section');
-      if (mapEl) {
-        mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        const mapEl = document.getElementById('interactive-map-section');
+        if (mapEl) {
+          mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
       if (mapInstanceRef.current) {
         mapInstanceRef.current.invalidateSize();
       }
-    }, 150);
+    }, 180);
   };
 
   const recenterMap = () => {
@@ -1319,12 +1341,12 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
 
           </div>
 
-          {/* RIGHT COLUMN: STICKY SOS BUTTON & MAP (PINNED ON RIGHT WHEN SCROLLING) */}
+          {/* RIGHT COLUMN: STICKY SOS BUTTON & MAP (DESKTOP SIDEBAR; ON MOBILE MAP OPENS AS MODAL) */}
           <div className={`lg:col-span-3 w-full ${mapRevealed ? 'block' : 'hidden lg:block'}`}>
             <div className="lg:sticky lg:top-6 z-30 space-y-3.5 w-full">
 
-            {/* 1. SOS URGENCE 24/7 BUTTON (POSITIONED DIRECTLY ABOVE THE MAP) */}
-            <div className="w-full">
+            {/* 1. SOS URGENCE 24/7 BUTTON (DESKTOP ONLY — MOBILE HAS TOP COMPACT SOS BAR) */}
+            <div className="hidden lg:block w-full">
               <button
                 type="button"
                 id="btn-sos-urgences-sidebar"
@@ -1391,36 +1413,68 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                 </div>
               )}
 
-              {/* VIRTUAL MAP CONTAINER */}
+              {/* VIRTUAL MAP CONTAINER (MODAL OVERLAY ON MOBILE, INLINE STICKY CARD ON DESKTOP) */}
               {mapRevealed && (
-                <div className="relative bg-white dark:bg-[#0c1a2e] rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xl overflow-hidden transition-all duration-300 animate-fadeIn">
-                  
-                  {/* Overlaid Header Controls (Top-Right) */}
-                  <div className="absolute top-3 right-3 z-[400] flex items-center gap-2 pointer-events-auto">
-                    <button
-                      onClick={recenterMap}
-                      type="button"
-                      title={isAr ? 'رؤية شاملة للخريطة' : 'Vue globale'}
-                      className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-md hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold px-3 py-1.5 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <span>🎯 {isAr ? 'رؤية شاملة' : 'Vue globale'}</span>
-                    </button>
-                    <button
-                      onClick={() => setMapRevealed(false)}
-                      type="button"
-                      title={isAr ? 'إخفاء الخريطة' : 'Masquer la carte'}
-                      className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-md hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 font-extrabold w-8 h-8 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs transition-all cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
+                <div
+                  className="fixed inset-0 z-[9990] bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:block lg:p-0 animate-fadeIn"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      setMapRevealed(false);
+                    }
+                  }}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="relative w-full max-w-2xl lg:max-w-none bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xl lg:shadow-xl overflow-hidden transition-all duration-300"
+                  >
+                    {/* Mobile Modal Header */}
+                    <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0c1a2e]" dir={isAr ? 'rtl' : 'ltr'}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-base">🗺️</span>
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                          {isAr ? 'خريطة الأطباء القريبين' : 'Carte des praticiens'}
+                        </h3>
+                      </div>
+                      <button
+                        onClick={() => setMapRevealed(false)}
+                        type="button"
+                        aria-label={isAr ? 'إغلاق الخريطة' : 'Fermer la carte'}
+                        className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center font-black text-xs active:scale-95"
+                      >
+                        ✕
+                      </button>
+                    </div>
 
-                  {/* Leaflet Map Canvas */}
-                  <div ref={mapContainerRef} className="w-full h-[380px] xl:h-[440px] 2xl:h-[480px] max-h-[calc(100vh-140px)] bg-slate-100 dark:bg-slate-900 relative z-0"></div>
+                    {/* Overlaid Header Controls (Top-Right) */}
+                    <div className="absolute top-14 lg:top-3 right-3 z-[400] flex items-center gap-2 pointer-events-auto">
+                      <button
+                        onClick={recenterMap}
+                        type="button"
+                        title={isAr ? 'رؤية شاملة للخريطة' : 'Vue globale'}
+                        className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-md hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold px-3 py-1.5 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <span>🎯 {isAr ? 'رؤية شاملة' : 'Vue globale'}</span>
+                      </button>
+                      <button
+                        onClick={() => setMapRevealed(false)}
+                        type="button"
+                        title={isAr ? 'إخفاء الخريطة' : 'Masquer la carte'}
+                        className="hidden lg:flex bg-white/90 dark:bg-slate-800/90 backdrop-blur-md hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 font-extrabold w-8 h-8 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 items-center justify-center text-xs transition-all cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
 
-                  {/* Bottom Info Bar */}
-                  <div className="px-4 py-2.5 bg-white dark:bg-[#0c1a2e] border-t border-slate-200/90 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-bold flex items-center justify-between" dir={isAr ? 'rtl' : 'ltr'}>
-                    <span>📍 {filteredDoctors.length} {isAr ? 'عيادة محددة على الخريطة' : 'Cabinets géolocalisés'}</span>
+                    {/* Leaflet Map Canvas */}
+                    <div ref={mapContainerRef} className="w-full h-[70vh] sm:h-[65vh] lg:h-[380px] xl:h-[440px] 2xl:h-[480px] lg:max-h-[calc(100vh-140px)] bg-slate-100 dark:bg-slate-900 relative z-0"></div>
+
+                    {/* Bottom Info Bar */}
+                    <div className="px-4 py-2.5 bg-white dark:bg-[#0c1a2e] border-t border-slate-200/90 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-bold flex items-center justify-between" dir={isAr ? 'rtl' : 'ltr'}>
+                      <span>📍 {filteredDoctors.length} {isAr ? 'عيادة محددة على الخريطة' : 'Cabinets géolocalisés'}</span>
+                      <span className="lg:hidden text-[10px] text-[#0086cd] dark:text-cyan-400 font-extrabold">
+                        {isAr ? 'اضغط على طبيب للانتقال إليه' : 'Appuyez sur un médecin'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
