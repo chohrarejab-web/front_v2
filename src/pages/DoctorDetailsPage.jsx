@@ -1520,12 +1520,12 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1 space-y-8">
 
         {/* PRACTITIONER HERO HEADER CARD */}
-        <div className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-xl relative overflow-hidden transition-colors duration-300">
+        <div className="bg-white dark:bg-[#0c1a2e] rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-lg sm:shadow-xl relative overflow-hidden transition-colors duration-300">
           <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-teal-500/15 via-cyan-500/10 to-transparent rounded-full blur-3xl pointer-events-none"></div>
 
-          <div className="relative z-10 space-y-4">
-            {/* Top Row: Horizontal on mobile & desktop (RTL: image right + details left, LTR: image left + details right) */}
-            <div className="flex flex-row gap-3.5 sm:gap-6 md:gap-7 lg:gap-8 items-start">
+          <div className="relative z-10 space-y-3 sm:space-y-4">
+            {/* Top Row: Compact horizontal header on mobile, full 2-column layout on sm+ */}
+            <div className="flex flex-row gap-3 sm:gap-6 md:gap-7 lg:gap-8 items-center sm:items-start">
 
               {/* Avatar & Status - Compact Framed Photo */}
               <div 
@@ -1533,7 +1533,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                 onClick={() => {
                   if (isDoctorOwner) setShowEditModal(true);
                 }}
-                className={`relative shrink-0 w-24 h-28 sm:w-44 sm:h-48 md:w-[260px] md:h-[260px] lg:w-[300px] lg:h-[280px] p-1 sm:p-2 rounded-2xl sm:rounded-[24px] bg-white dark:bg-slate-900 border-2 border-teal-300/80 dark:border-teal-700/80 shadow-sm flex flex-col group ${isDoctorOwner ? 'cursor-pointer' : ''}`}
+                className={`relative shrink-0 w-18 h-18 sm:w-44 sm:h-48 md:w-[260px] md:h-[260px] lg:w-[300px] lg:h-[280px] p-1 sm:p-2 rounded-2xl sm:rounded-[24px] bg-white dark:bg-slate-900 border-2 border-teal-300/80 dark:border-teal-700/80 shadow-sm flex flex-col group ${isDoctorOwner ? 'cursor-pointer' : ''}`}
                 title={isDoctorOwner ? (isAr ? 'انقر على الصورة لتعديل ملف الطبيب' : 'Cliquez sur la photo pour modifier le profil du praticien') : docName}
               >
                 <div className="relative w-full h-full flex-1 min-h-0 rounded-xl sm:rounded-[18px] overflow-hidden">
@@ -1560,7 +1560,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
                 {/* Verified checkmark badge in bottom-right corner */}
                 <span
-                  className="absolute bottom-1.5 right-1.5 sm:bottom-3 sm:right-3 w-4 h-4 sm:w-5.5 sm:h-5.5 bg-[#00A896] dark:bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-white text-[9px] sm:text-[10px] font-black shadow-md z-10"
+                  className="absolute -bottom-1 -right-1 sm:bottom-3 sm:right-3 w-4 h-4 sm:w-5.5 sm:h-5.5 bg-[#00A896] dark:bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-white text-[8px] sm:text-[10px] font-black shadow-md z-10"
                   title={isAr ? 'متاح لحجز المواعيد' : 'Disponible pour prise de RDV'}
                 >
                   ✓
@@ -1568,25 +1568,25 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
               </div>
 
               {/* Details Column */}
-              <div className="space-y-1.5 sm:space-y-2.5 flex-1 text-start min-w-0 doc-hero-details md:pl-2 lg:pl-3 rtl:md:pl-0 rtl:md:pr-2 rtl:lg:pr-3">
+              <div className="space-y-1 sm:space-y-2.5 flex-1 text-start min-w-0 doc-hero-details md:pl-2 lg:pl-3 rtl:md:pl-0 rtl:md:pr-2 rtl:lg:pr-3">
 
-                {/* Badges Row: CNAM & Verified on same line if possible, wrapping cleanly otherwise */}
-                <div className="flex flex-wrap items-center justify-start gap-1.5 sm:gap-2 doc-hero-badges">
+                {/* Badges Row: Compact on mobile, full labels on sm+ */}
+                <div className="flex flex-wrap items-center justify-start gap-1 sm:gap-2 doc-hero-badges">
                   {doctor.cnam && (
                     <span
                       id="doc-hero-cnam-badge"
-                      className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap"
+                      className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap"
                     >
-                      🏛️ {isAr ? 'متعاقد مع الكنام (CNAM)' : 'Conventionné CNAM'}
+                      🏛️ <span className="sm:hidden">{isAr ? 'كنام' : 'CNAM'}</span><span className="hidden sm:inline">{isAr ? 'متعاقد مع الكنام (CNAM)' : 'Conventionné CNAM'}</span>
                     </span>
                   )}
-                  <span className="bg-cyan-50/90 dark:bg-cyan-950/50 text-[#0086cd] dark:text-cyan-300 border border-cyan-200/90 dark:border-cyan-800/80 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap">
-                    📍 {isAr ? 'ممارس معتمد ومسجل' : 'Praticien Vérifié Maw3idi'}
+                  <span className="bg-cyan-50/90 dark:bg-cyan-950/50 text-[#0086cd] dark:text-cyan-300 border border-cyan-200/90 dark:border-cyan-800/80 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap">
+                    ✓ <span className="sm:hidden">{isAr ? 'ممارس معتمد' : 'Vérifié Maw3idi'}</span><span className="hidden sm:inline">{isAr ? 'ممارس معتمد ومسجل' : 'Praticien Vérifié Maw3idi'}</span>
                   </span>
                   {ENABLE_TELECONSULTATION && doctor.telehealth && (
                     <span
                       id="doc-hero-telehealth-badge"
-                      className="bg-cyan-50 dark:bg-cyan-950/50 text-[#0086cd] dark:text-cyan-300 border border-cyan-200/90 dark:border-cyan-800/80 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap"
+                      className="bg-cyan-50 dark:bg-cyan-950/50 text-[#0086cd] dark:text-cyan-300 border border-cyan-200/90 dark:border-cyan-800/80 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-2xs whitespace-nowrap"
                     >
                       🎥 {isAr ? 'استشارة عن بعد' : 'Téléconsultation'}
                     </span>
@@ -1597,78 +1597,83 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                       type="button"
                       id="doc-profile-edit-btn"
                       onClick={() => setShowEditModal(true)}
-                      className="bg-[#00A896] hover:bg-teal-700 text-white text-[10px] sm:text-xs font-black px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full flex items-center gap-1 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                      className="bg-[#00A896] hover:bg-teal-700 text-white text-[9.5px] sm:text-xs font-black px-2 sm:px-3.5 py-0.5 sm:py-1 rounded-full flex items-center gap-1 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
                       title="Modifier les données du praticien"
                     >
-                      <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      <span>{isAr ? 'تعديل الملف' : 'Modifier le profil'}</span>
+                      <Edit2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                      <span>{isAr ? 'تعديل' : 'Modifier'}</span>
                     </button>
                   )}
                 </div>
 
-                {/* Name & Specialty */}
+                {/* Name & Specialty (inline verified check, never drops to next line alone) */}
                 <div>
-                  <h1 id="doc-hero-name" className="text-lg sm:text-2xl md:text-[32px] font-black text-[#002b49] dark:text-white leading-tight flex items-center justify-start gap-1.5 sm:gap-2 flex-wrap">
-                    <span>{docName}</span>
+                  <h1 id="doc-hero-name" className="text-base sm:text-2xl md:text-[32px] font-black text-[#002b49] dark:text-white leading-tight inline-flex items-center justify-start gap-1 sm:gap-2">
+                    <span className="truncate">{docName}</span>
                     <svg className="w-4 h-4 sm:w-6 sm:h-6 text-[#0086cd] dark:text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="currentColor" title="Certifié">
                       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
                     </svg>
                   </h1>
 
-                  <p id="doc-hero-spec" className="text-xs sm:text-base md:text-lg font-bold text-[#0086cd] dark:text-cyan-400 mt-0.5">
+                  <p id="doc-hero-spec" className="text-[11.5px] sm:text-base md:text-lg font-bold text-[#0086cd] dark:text-cyan-400 mt-0.5 leading-snug">
                     {docSpec}
                   </p>
                 </div>
 
-                {/* Title & Ordre */}
-                <p
-                  id="doc-hero-title"
-                  className="text-[11px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-start gap-1.5 sm:gap-2 flex-wrap"
-                >
-                  <span>🎓 {displayedTitle}</span>
-                  <span className="text-slate-300 dark:text-slate-600">•</span>
-                  <span id="doc-hero-ordre" className="font-bold text-slate-700 dark:text-slate-300">
-                    {doctor.ordreId 
-                      ? (isAr ? <>عمادة الأطباء: <bdi dir="ltr">{doctor.ordreId}</bdi></> : (String(doctor.ordreId).toLowerCase().startsWith('ordre') ? doctor.ordreId : `Ordre ${doctor.ordreId}`)) 
-                      : (isAr ? <>عمادة الأطباء: <bdi dir="ltr">N° 17482</bdi></> : 'Ordre N° 17482')}
-                  </span>
-                </p>
-
-                {/* Address */}
-                <p className="text-[11px] sm:text-sm text-slate-600 dark:text-slate-400 flex items-start justify-start gap-1.5 font-medium">
-                  <span className="text-rose-500 shrink-0">📍</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 break-words">{docAddress}</span>
-                </p>
-
-                {/* Metrics Row: Fee & CNAM */}
-                <div className="flex flex-wrap items-center justify-start gap-1.5 sm:gap-3 pt-0.5 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 doc-hero-metrics">
-                  {ENABLE_REVIEWS && (
-                    <span
-                      onClick={() => {
-                        const target = document.getElementById('section-avis') || document.getElementById('doc-reviews-title');
-                        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                      className="flex items-center gap-1 text-amber-500 dark:text-amber-400 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border border-amber-200 dark:border-amber-800 shadow-2xs cursor-pointer transition-colors"
-                      title={isAr ? 'عرض تقييمات المرضى' : 'Voir les avis des patients'}
-                    >
-                      <span id="doc-hero-rating" className="font-black text-amber-500">★ {doctor.rating ? Number(doctor.rating).toFixed(2) : '5.00'}</span>
-                      <span id="doc-hero-reviews" className="text-slate-500 dark:text-slate-400 font-semibold">({doctor.reviewsCount || 1} {isAr ? 'تقييم' : 'avis'})</span>
+                {/* Desktop-only details inside right column (on mobile they render full-width right below!) */}
+                <div className="hidden sm:block space-y-2.5">
+                  {/* Title & Ordre */}
+                  <p
+                    id="doc-hero-title"
+                    className="text-sm font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-start gap-2 flex-wrap"
+                  >
+                    <span>🎓 {displayedTitle}</span>
+                    <span className="text-slate-300 dark:text-slate-600">•</span>
+                    <span id="doc-hero-ordre" className="font-bold text-slate-700 dark:text-slate-300">
+                      {doctor.ordreId 
+                        ? (isAr ? <>عمادة الأطباء: <bdi dir="ltr">{doctor.ordreId}</bdi></> : (String(doctor.ordreId).toLowerCase().startsWith('ordre') ? doctor.ordreId : `Ordre ${doctor.ordreId}`)) 
+                        : (isAr ? <>عمادة الأطباء: <bdi dir="ltr">N° 17482</bdi></> : 'Ordre N° 17482')}
                     </span>
-                  )}
+                  </p>
 
-                  <span className="flex items-center gap-1 text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-[#071322] px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                    <span id="doc-hero-fee-label" className="text-slate-500 dark:text-slate-400 font-medium">{isAr ? '💳 التعريفة :' : '💳 Tarif :'}</span>
-                    <span id="doc-hero-fee" className="font-black text-[#0086cd] dark:text-cyan-400">{isAr ? `${doctor.fee || 80} د.ت` : `${doctor.fee || 80} TND`}</span>
-                  </span>
+                  {/* Address */}
+                  <p className="text-sm text-slate-600 dark:text-slate-400 flex items-start justify-start gap-1.5 font-medium">
+                    <span className="text-rose-500 shrink-0">📍</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300 break-words">{docAddress}</span>
+                  </p>
 
-                  {doctor.cnam && (
-                    <span
-                      id="doc-hero-cnam-reimb"
-                      className="text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 font-bold shadow-2xs"
-                    >
-                      {isAr ? `تغطية الكنام : ~${doctor.cnamReimbursement || 49} د.ت` : `Prise en charge CNAM : ~${doctor.cnamReimbursement || 49} TND`}
+                  {/* Metrics Row: Fee & CNAM */}
+                  <div className="flex flex-wrap items-center justify-start gap-3 pt-0.5 text-sm font-bold text-slate-700 dark:text-slate-300 doc-hero-metrics">
+                    {ENABLE_REVIEWS && (
+                      <span
+                        onClick={() => {
+                          const target = document.getElementById('section-avis') || document.getElementById('doc-reviews-title');
+                          target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="flex items-center gap-1 text-amber-500 dark:text-amber-400 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-3.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800 shadow-2xs cursor-pointer transition-colors"
+                        title={isAr ? 'عرض تقييمات المرضى' : 'Voir les avis des patients'}
+                      >
+                        <span id="doc-hero-rating" className="font-black text-amber-500">★ {doctor.rating ? Number(doctor.rating).toFixed(2) : '5.00'}</span>
+                        <span id="doc-hero-reviews" className="text-slate-500 dark:text-slate-400 font-semibold">({doctor.reviewsCount || 1} {isAr ? 'تقييم' : 'avis'})</span>
+                      </span>
+                    )}
+
+                    <span className="flex items-center gap-1 text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-[#071322] px-3.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+                      <span id="doc-hero-fee-label" className="text-slate-500 dark:text-slate-400 font-medium">{isAr ? '💳 التعريفة :' : '💳 Tarif :'}</span>
+                      <span id="doc-hero-fee" className="font-black text-[#0086cd] dark:text-cyan-400">
+                        {String(doctor.fee || 80).replace(/\s*(TND|DT|د\.ت)/gi, '').trim()} {isAr ? 'د.ت' : 'TND'}
+                      </span>
                     </span>
-                  )}
+
+                    {doctor.cnam && (
+                      <span
+                        id="doc-hero-cnam-reimb"
+                        className="text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-3.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 font-bold shadow-2xs"
+                      >
+                        {isAr ? `تغطية الكنام : ~${doctor.cnamReimbursement || 49} د.ت` : `Prise en charge CNAM : ~${doctor.cnamReimbursement || 49} TND`}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Desktop Action Buttons (hidden on mobile, shown md+) */}
@@ -1709,24 +1714,60 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
               </div>
             </div>
 
-            {/* Mobile Action Buttons Row: Book Appointment & Phone side-by-side on the SAME line */}
+            {/* Mobile Full-Width Compact Coordinates Block (eliminates empty space under avatar) */}
+            <div className="sm:hidden space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-start">
+              {/* Title & Ordre */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                <span>🎓 {displayedTitle}</span>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300">
+                  {doctor.ordreId
+                    ? (isAr ? <>عمادة: <bdi dir="ltr">{doctor.ordreId}</bdi></> : (String(doctor.ordreId).toLowerCase().startsWith('ordre') ? doctor.ordreId : `Ordre ${doctor.ordreId}`))
+                    : (isAr ? <>عمادة: <bdi dir="ltr">N° 17482</bdi></> : 'Ordre N° 17482')}
+                </span>
+              </div>
+
+              {/* Address */}
+              <p className="text-[11.5px] text-slate-700 dark:text-slate-300 flex items-start gap-1.5 font-medium leading-snug">
+                <span className="text-rose-500 shrink-0 mt-0.5">📍</span>
+                <span className="break-words">{docAddress}</span>
+              </p>
+
+              {/* Compact Tariff & CNAM Pills on 1 clean row */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-[#071322] px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">{isAr ? '💳 التعريفة:' : '💳 Tarif :'}</span>
+                  <span className="font-black text-[#0086cd] dark:text-cyan-400">
+                    {String(doctor.fee || 80).replace(/\s*(TND|DT|د\.ت)/gi, '').trim()} {isAr ? 'د.ت' : 'TND'}
+                  </span>
+                </span>
+
+                {doctor.cnam && (
+                  <span className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800 font-bold">
+                    {isAr ? `الكنام: ~${doctor.cnamReimbursement || 49} د.ت` : `CNAM : ~${doctor.cnamReimbursement || 49} TND`}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Mobile Action Buttons Row: Book Appointment & Full Phone Number side-by-side */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 md:hidden">
               <button
                 type="button"
                 onClick={() => {
                   document.getElementById('booking-widget-title')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="bg-[#0086cd] hover:bg-[#0074b3] text-white px-3 py-2.5 rounded-xl text-xs font-extrabold shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bg-[#0086cd] hover:bg-[#0074b3] text-white px-2.5 py-2.5 rounded-xl text-[11.5px] font-extrabold shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span>🗓️</span>
-                <span className="truncate">{isAr ? 'حجز موعد الآن' : 'Prendre RDV'}</span>
+                <span className="truncate">{isAr ? 'حجز موعد' : 'Prendre RDV'}</span>
               </button>
               <a
                 href={`tel:${String(doctor.phone || '+21671999888').replace(/\s+/g, '')}`}
-                className="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+                className="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2 py-2.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"
               >
                 <span className="text-pink-600 shrink-0">📞</span>
-                <bdi dir="ltr" className="tabular-nums font-mono font-bold inline-block truncate">{formatTunisianPhone(doctor.phone || '+216 71 999 888')}</bdi>
+                <bdi dir="ltr" className="tabular-nums font-mono font-bold inline-block">{formatTunisianPhone(doctor.phone || '+216 71 999 888')}</bdi>
               </a>
             </div>
           </div>

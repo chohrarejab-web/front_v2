@@ -1154,52 +1154,88 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                       {/* Subtle top accent gradient on hover or double-hover */}
                       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#0086cd] via-[#00b4b6] to-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300 doctor-card-top-accent"></div>
 
-                      <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 items-stretch lg:items-start justify-between">
+                      <div className="flex flex-col lg:flex-row gap-3 sm:gap-6 items-stretch lg:items-start justify-between">
 
-                        {/* LEFT/RIGHT COLUMN: Doctor Avatar & Medical Identity (Horizontal on mobile: RTL = image right / desc left, LTR = image left / desc right) */}
-                        <div className="flex flex-row gap-3.5 sm:gap-5 items-start flex-1 min-w-0 w-full">
+                        {/* LEFT/RIGHT COLUMN: Doctor Avatar & Medical Identity */}
+                        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-5 items-stretch sm:items-start flex-1 min-w-0 w-full">
 
-                          {/* Avatar with Ring & Status Badge */}
-                          <div
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/soignant/${doc.id}`, { state: { doctor: doc } });
-                            }}
-                            className="relative shrink-0 cursor-pointer group/avatar"
-                            title={isAr ? 'عرض بيانات العيادة والحجز' : 'Voir la fiche complète'}
-                          >
-                            <img
-                              src={resolveAvatar(doc.avatar)}
-                              onError={(e) => { e.currentTarget.src = '/images/3ila_doctor.avif'; }}
-                              alt={docDisplayName}
-                              loading="lazy"
-                              decoding="async"
-                              className="w-20 h-24 sm:w-24 sm:h-24 md:w-26 md:h-26 rounded-2xl object-cover shadow-sm border-2 border-slate-100 dark:border-slate-700 group-hover/avatar:scale-105 group-hover/avatar:shadow-md transition-all duration-300 doctor-card-avatar"
-                            />
-                            <span
-                              className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-xs"
-                              title={isAr ? 'متاح للحجز' : 'Disponible en ligne'}
+                          {/* Mobile Header Row (Avatar + Name + Specialty) / Desktop side-by-side */}
+                          <div className="flex flex-row gap-3 sm:contents items-center">
+                            {/* Avatar with Ring & Status Badge */}
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/soignant/${doc.id}`, { state: { doctor: doc } });
+                              }}
+                              className="relative shrink-0 cursor-pointer group/avatar"
+                              title={isAr ? 'عرض بيانات العيادة والحجز' : 'Voir la fiche complète'}
                             >
-                              ✓
-                            </span>
+                              <img
+                                src={resolveAvatar(doc.avatar)}
+                                onError={(e) => { e.currentTarget.src = '/images/3ila_doctor.avif'; }}
+                                alt={docDisplayName}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-15 h-15 sm:w-24 sm:h-24 md:w-26 md:h-26 rounded-xl sm:rounded-2xl object-cover shadow-sm border-2 border-slate-100 dark:border-slate-700 group-hover/avatar:scale-105 group-hover/avatar:shadow-md transition-all duration-300 doctor-card-avatar"
+                              />
+                              <span
+                                className="absolute -bottom-1 -right-1 w-4.5 h-4.5 sm:w-5 sm:h-5 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] text-white font-black shadow-xs"
+                                title={isAr ? 'متاح للحجز' : 'Disponible en ligne'}
+                              >
+                                ✓
+                              </span>
+                            </div>
+
+                            {/* Mobile-only Name & Specialty next to Avatar */}
+                            <div className="sm:hidden flex-1 min-w-0 text-start space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/soignant/${doc.id}`, { state: { doctor: doc } });
+                                  }}
+                                  className="text-[15px] font-black text-slate-900 dark:text-white leading-tight inline-flex items-center gap-1 cursor-pointer truncate"
+                                >
+                                  <span className="truncate">{docDisplayName}</span>
+                                  <svg className="w-4 h-4 text-[#0086cd] dark:text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                                  </svg>
+                                </h3>
+                                {doc.distanceKm && (
+                                  <span className="text-[10px] font-extrabold text-[#00A896] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800 px-1.5 py-0.5 rounded-md">
+                                    📍 {doc.distanceKm} km
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-cyan-50 dark:bg-cyan-950/60 text-[#0086cd] dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/60 leading-tight">
+                                  {specText}
+                                </span>
+                              </div>
+                              {doc.title && (
+                                <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-semibold truncate">
+                                  {resolveDoctorTitle(doc.title, isAr ? 'ar' : 'fr')}
+                                </p>
+                              )}
+                            </div>
                           </div>
 
-                          {/* Core Medical Details */}
+                          {/* Core Medical Details (Full width on mobile, right column on sm+) */}
                           <div className="space-y-1.5 sm:space-y-2 flex-1 min-w-0 text-start">
 
-                            {/* Header: Name, Verified Badge & Distance */}
-                            <div>
+                            {/* Desktop-only Header: Name, Verified Badge & Distance */}
+                            <div className="hidden sm:block">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h3
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     navigate(`/soignant/${doc.id}`, { state: { doctor: doc } });
                                   }}
-                                  className="text-base sm:text-lg md:text-xl font-black text-slate-900 dark:text-white group-hover:text-[#0086cd] dark:group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 leading-snug cursor-pointer"
+                                  className="text-lg md:text-xl font-black text-slate-900 dark:text-white group-hover:text-[#0086cd] dark:group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 leading-snug cursor-pointer"
                                   title={isAr ? 'عرض بيانات العيادة والحجز' : 'Voir la fiche détaillée du soignant'}
                                 >
                                   <span>{docDisplayName}</span>
-                                  <svg className="w-4 h-4 sm:w-5 sm:h-5 text-[#0086cd] dark:text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                                  <svg className="w-5 h-5 text-[#0086cd] dark:text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
                                   </svg>
                                 </h3>
@@ -1224,7 +1260,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                             </div>
 
                             {/* Rating, Fees & CNAM Row */}
-                            <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 pt-0.5 flex-wrap">
+                            <div className="flex items-center gap-2 sm:gap-3 text-[11.5px] sm:text-sm font-semibold text-slate-700 dark:text-slate-300 pt-0.5 flex-wrap">
                               {ENABLE_REVIEWS && (
                                 <>
                                   <span
@@ -1243,14 +1279,14 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                                 </>
                               )}
 
-                              <span className="text-slate-900 dark:text-white font-extrabold flex items-center gap-1">
-                                <span className="text-slate-400 dark:text-slate-500 font-medium text-xs">{isAr ? 'التعريفة :' : 'Tarif :'}</span> {String(doc.fee || 70).replace(/\s*(TND|د\.ت)/gi, '').trim()} {isAr ? 'د.ت' : 'TND'}
+                              <span className="text-slate-900 dark:text-white font-extrabold inline-flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/80 sm:bg-transparent sm:dark:bg-transparent px-2 py-0.5 sm:p-0 rounded-md">
+                                <span className="text-slate-500 dark:text-slate-400 font-medium text-[11px] sm:text-xs">{isAr ? 'التعريفة:' : 'Tarif :'}</span> {String(doc.fee || 70).replace(/\s*(TND|DT|د\.ت)/gi, '').trim()} {isAr ? 'د.ت' : 'TND'}
                               </span>
 
                               {doc.cnam && (
                                 <>
-                                  <span className="text-slate-300 dark:text-slate-600">•</span>
-                                  <span className="text-[10.5px] sm:text-[11px] font-black text-[#00A896] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-full">
+                                  <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
+                                  <span className="text-[10px] sm:text-[11px] font-black text-[#00A896] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-full">
                                     🏛️ {isAr ? 'متعاقد مع الكنام' : 'Conventionné CNAM'}
                                   </span>
                                 </>
@@ -1258,18 +1294,18 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                             </div>
 
                             {/* Address with Interactive Pin */}
-                            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5 sm:gap-2 leading-relaxed font-medium group/addr min-w-0">
-                              <img src="/images/gps.png" alt="Localisation" className="w-3.5 h-3.5 sm:w-4 sm:h-4 mt-0.5 shrink-0 opacity-70 group-hover/addr:opacity-100 transition-all" />
+                            <p className="text-[11.5px] sm:text-xs text-slate-600 dark:text-slate-400 flex items-start gap-1.5 sm:gap-2 leading-snug sm:leading-relaxed font-medium group/addr min-w-0">
+                              <img src="/images/gps.png" alt="Localisation" className="w-3.5 h-3.5 sm:w-4 sm:h-4 mt-0.5 shrink-0 opacity-75 group-hover/addr:opacity-100 transition-all" />
                               <span className="min-w-0 break-words line-clamp-2 group-hover/addr:line-clamp-none group-hover/addr:text-slate-900 dark:group-hover/addr:text-slate-100 font-semibold transition-all">
                                 {docAddress}
                               </span>
                             </p>
 
                             {/* Availability & Equipment Badges */}
-                            <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
                               {doc.disponibilite && (
-                                <div className="text-[10.5px] sm:text-[11px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/60 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">
-                                  <span>🕒 {isAr ? 'أوقات العمل :' : 'Horaires :'} {doc.disponibilite}</span>
+                                <div className="text-[10px] sm:text-[11px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/60 px-2 py-0.5 rounded-md sm:rounded-lg inline-flex items-center gap-1">
+                                  <span>🕒 {doc.disponibilite}</span>
                                 </div>
                               )}
                               {doc.equipment && doc.equipment.slice(0, 2).map((eq, eqIdx) => (
@@ -1284,11 +1320,11 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                         </div>
 
                         {/* RIGHT COLUMN: Quick-Book Slots & Action Button (Fiche cabinet) */}
-                        <div className="w-full lg:w-auto shrink-0 flex flex-col justify-center gap-2.5 self-stretch lg:self-center lg:min-w-[240px]">
+                        <div className="w-full lg:w-auto shrink-0 flex flex-col justify-center gap-2 sm:gap-2.5 self-stretch lg:self-center lg:min-w-[240px] pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
                           {/* 2-Tap Quick Slot Pills */}
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
-                              ⚡ {isAr ? 'أقرب المواعيد :' : 'Prochains créneaux :'}
+                              ⚡ {isAr ? 'أقرب المواعيد:' : 'Créneaux :'}
                             </span>
                             {(Array.isArray(doc.slots) && doc.slots.length > 0 ? doc.slots : ['09:30', '10:30', '14:30']).slice(0, 3).map((slot, sIdx) => (
                               <button
@@ -1299,7 +1335,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                                   triggerHaptic('light');
                                   navigate(`/soignant/${doc.id}`, { state: { doctor: doc, preselectedSlot: slot } });
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 hover:bg-[#0086cd] hover:text-white text-[#0086cd] dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/70 text-[11px] font-black tabular-nums active:scale-95 transition-transform cursor-pointer"
+                                className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 hover:bg-[#0086cd] hover:text-white text-[#0086cd] dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/70 text-[10.5px] sm:text-[11px] font-black tabular-nums active:scale-95 transition-transform cursor-pointer"
                               >
                                 {slot}
                               </button>
@@ -1312,7 +1348,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                               e.stopPropagation();
                               triggerHaptic('light');
                             }}
-                            className="flex-1 lg:flex-initial bg-[#0086cd] hover:bg-[#0074b3] text-white font-black py-3 px-5 rounded-2xl text-xs sm:text-sm shadow-md shadow-cyan-500/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-center active:scale-[0.98]"
+                            className="flex-1 lg:flex-initial bg-[#0086cd] hover:bg-[#0074b3] text-white font-black py-2.5 sm:py-3 px-4 sm:px-5 rounded-xl sm:rounded-2xl text-xs sm:text-sm shadow-md shadow-cyan-500/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-center active:scale-[0.98]"
                           >
                             <span>{isAr ? 'بيانات العيادة والحجز' : 'Fiche cabinet & Rendez-vous'}</span>
                             <span>›</span>
