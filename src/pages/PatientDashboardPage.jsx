@@ -982,24 +982,65 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           </div>
         </div>
 
-        {/* Card 2: Live Queue Companion */}
-        <div className="bg-gradient-to-br from-[#032b43] to-[#002b49] text-white p-5 rounded-3xl shadow-xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-teal-300">{isAr ? 'قاعة الانتظار المباشرة' : 'File d\'Attente Live'}</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          </div>
-          <div>
-            <div className="text-2xl font-black text-white">
-              {queue.length > 0 ? `${queue.length} ${isAr ? 'مرضى' : 'patients'}` : (isAr ? '2 مرضى' : '2 patients')}
+        {/* Card 2: Live Queue Companion (Strictly scoped to the patient's active appointment's doctor) */}
+        {(() => {
+          const activeDocId = nextAppointment?.doctorId || nextAppointment?.doctor_id || null;
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const doctorWaitingQueue = activeDocId
+            ? (queue || []).filter((q) => {
+                const qDocId = q.doctorId || q.doctor_id;
+                if (String(qDocId || '') !== String(activeDocId)) return false;
+                const st = String(q.status || 'WAITING').toUpperCase();
+                if (st === 'DONE' || st === 'COMPLETED' || st === 'CANCELLED' || st === 'ABSENT') return false;
+                const qDate = String(q.dateIso || q.date || q.createdAt || '').slice(0, 10);
+                if (qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) && qDate !== todayIso) return false;
+                return true;
+              })
+            : [];
+          const aheadCount = doctorWaitingQueue.length;
+          return (
+            <div className="bg-gradient-to-br from-[#032b43] to-[#002b49] text-white p-5 rounded-3xl shadow-xs flex flex-col justify-between space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-teal-300">
+                  {isAr ? 'قاعة الانتظار المباشرة' : "File d'Attente Live"}
+                </span>
+                <span className={`w-2 h-2 rounded-full ${activeDocId ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`}></span>
+              </div>
+              <div>
+                {activeDocId ? (
+                  <>
+                    <div className="text-2xl font-black text-white">
+                      {aheadCount === 0
+                        ? (isAr ? 'دورك قريب' : '0 patient')
+                        : `${aheadCount} ${isAr ? 'مرضى' : (aheadCount === 1 ? 'patient' : 'patients')}`}
+                    </div>
+                    <p className="text-xs text-slate-300 font-medium">
+                      {isAr ? 'قبل دوركم في العيادة اليوم' : "avant votre passage au cabinet aujourd'hui"}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-lg font-black text-white">
+                      {isAr ? 'لا يوجد موعد نشط' : 'Aucun RDV actif'}
+                    </div>
+                    <p className="text-xs text-slate-300 font-medium mt-0.5">
+                      {isAr ? 'احجز موعداً لمتابعة قاعة الانتظار المباشرة' : "Prenez un RDV pour suivre la file d'attente"}
+                    </p>
+                  </>
+                )}
+              </div>
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                <span className="text-emerald-300 text-[11px] font-bold">
+                  {!activeDocId
+                    ? (isAr ? '⚪ غير مرتبط بقاعة انتظار حالياً' : "⚪ Aucune file d'attente active")
+                    : delayMinutes > 0
+                      ? (isAr ? `⏱️ التأخير المقدر: +${delayMinutes} دقيقة` : `⏱️ Retard estimé: +${delayMinutes} min`)
+                      : (isAr ? '🟢 في الموعد المحدد (بدون تأخير)' : "🟢 À l'heure (Aucun retard)")}
+                </span>
+              </div>
             </div>
-            <p className="text-xs text-slate-300 font-medium">{isAr ? 'قبل دوركم في العيادة' : 'avant votre passage au cabinet'}</p>
-          </div>
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
-            <span className="text-emerald-300 text-[11px] font-bold">
-              {delayMinutes > 0 ? (isAr ? `⏱️ التأخير المقدر: +${delayMinutes} دقيقة` : `⏱️ Retard estimé: +${delayMinutes} min`) : (isAr ? '🟢 في الموعد المحدد (بدون تأخير)' : "🟢 À l'heure (Aucun retard)")}
-            </span>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Card 3: Carnet de Santé */}
         <div className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
