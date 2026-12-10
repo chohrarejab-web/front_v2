@@ -1,10 +1,10 @@
 import QRCode from 'qrcode';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Calendar, Heart, FileText, Users, Clock, AlertCircle, RefreshCw, X,
   Check, MapPin, QrCode, Video, Plus, Shield, Printer, ExternalLink,
-  Edit3, Trash2, Phone, Settings, ChevronDown,
+  Edit3, Trash2, Phone, Settings, ChevronDown, ChevronLeft, ChevronRight,
   Lock, LogIn, UserPlus, ArrowLeft,
   Bell, History, CheckCheck
 } from 'lucide-react';
@@ -580,20 +580,64 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
     return pastAppointments;
   }, [pastAppointments, pastAptFilter]);
 
-  // Notifications for the current patient
+  // Scrollable tabs ref + scroll indicator state
+  const tabsScrollRef = useRef(null);
+  const scrollTabsBy = (delta) => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  // Notifications for the current patient (strictly exclude pre-registration broadcasts & unrelated doctor delays)
   const patientNotifications = useMemo(() => {
-    return (notifications || []).filter(n => {
-      if (n.space === 'public' || n.space === 'all') return true;
-      if (n.space === 'patient') return true;
-      if (user?.id && (n.patientId === user.id || n.userId === user.id)) return true;
+    const myUid = user?.uuid || user?.id || null;
+    const userCreatedAtMs = user?.createdAt || user?.created_at ? new Date(user.createdAt || user.created_at).getTime() : 0;
+    const myDoctorIds = new Set(
+      (appointments || []).map((a) => String(a.doctorId || a.doctor_id || '')).filter(Boolean)
+    );
+
+    const filtered = (notifications || []).filter((n) => {
+      const nPid = n.patientId || n.patient_id;
+      const nUid = n.userId || n.user_id;
+      if (nPid && myUid && String(nPid) !== String(myUid)) return false;
+      if (nUid && myUid && String(nUid) !== String(myUid)) return false;
+
+      // Broadcast notification without explicit patientId/userId
+      if (!nPid && !nUid) {
+        const nMs = n.timeMs || (n.createdAt ? new Date(n.createdAt).getTime() : 0);
+        if (userCreatedAtMs > 0 && (!nMs || nMs <= userCreatedAtMs)) return false;
+        const isDelay = Boolean(n.doctorId) || /retard|تأخير/i.test(String(n.title || ''));
+        if (isDelay && (!n.doctorId || !myDoctorIds.has(String(n.doctorId)))) return false;
+      }
       return true;
     });
-  }, [notifications, user?.id]);
+
+    if (filtered.length === 0 && myUid) {
+      return [
+        {
+          id: `notif-welcome-${myUid}`,
+          space: 'patient',
+          category: 'system',
+          type: 'INFO',
+          patientId: myUid,
+          userId: myUid,
+          title: isAr ? 'مرحباً بك في موعدي!' : 'Bienvenue sur Maw3idi !',
+          message: isAr
+            ? 'حسابك جاهز الآن. يمكنك حجز أول موعد طبي عبر الإنترنت بكل سهولة.'
+            : 'Votre compte patient est prêt. Réservez votre premier rendez-vous médical en ligne en toute simplicité.',
+          read: false,
+          createdAt: user?.createdAt || new Date().toISOString(),
+          timeMs: userCreatedAtMs || Date.now()
+        }
+      ];
+    }
+
+    return filtered;
+  }, [notifications, user?.uuid, user?.id, user?.createdAt, user?.created_at, appointments, isAr]);
 
   const effectiveUnreadCount = useMemo(() => {
-    if (unreadCount !== undefined && unreadCount > 0) return unreadCount;
     return patientNotifications.filter(n => !n.read).length;
-  }, [unreadCount, patientNotifications]);
+  }, [patientNotifications]);
 
   // Filtered notifications for the Notifications view
   const filteredNotifications = useMemo(() => {
@@ -1137,43 +1181,78 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
       </div>
 
-      {/* ════════════════ 2. SEGMENTED NAVIGATION TABS ════════════════ */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-3xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-2 overflow-x-auto no-scrollbar">
-        {[
-          { id: 'rdv', label: isAr ? '📅 مواعيدي ومتابعة العلاج' : '📅 Mes Rendez-vous & Suivi', count: activeUpcomingAppointments.length },
-          { id: 'historique', label: isAr ? '⌛ المواعيد السابقة (السجل)' : '⌛ Rendez-vous Passés', count: pastAppointments.length },
-          { id: 'notifications', label: isAr ? '🔔 الإشعارات' : '🔔 Notifications', count: effectiveUnreadCount > 0 ? effectiveUnreadCount : (patientNotifications.length > 0 ? patientNotifications.length : undefined), isAlert: effectiveUnreadCount > 0 },
-          { id: 'carnet', label: isAr ? '🩸 الدفتر الصحي الرقمي' : '🩸 Carnet de Santé Numérique', badge: healthRecord.bloodType || 'O+' },
-          { id: 'ordonnances', label: isAr ? '📝 محفظة الوصفات الطبية' : "📝 Portefeuille d'Ordonnances", count: prescriptions.length },
-          { id: 'proches', label: isAr ? '👨‍👩‍👧‍👦 أفراد العائلة (الأقارب)' : '👨‍👩‍👧‍👦 Mes Proches (Famille)', count: dependents.length }
-        ].map((tab) => (
+      {/* ════════════════ 2. SEGMENTED NAVIGATION TABS WITH VISIBLE SCROLL ARROWS & BAR ════════════════ */}
+      <div className="bg-white dark:bg-[#0c162d] rounded-3xl p-2 sm:p-2.5 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1.5">
+        <div className="relative flex items-center gap-1">
+          {/* Scroll Left Arrow */}
           <button
-            key={tab.id}
-            id={'tab-btn-' + tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${activeTab === tab.id
-                ? 'bg-gradient-to-r from-[#00b4b6] to-[#0086cd] text-white shadow-md shadow-teal-500/20'
-                : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900'
-              }`}
+            type="button"
+            onClick={() => scrollTabsBy(-170)}
+            aria-label={isAr ? 'التمرير لليسار' : 'Défiler à gauche'}
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-[#0086cd] dark:text-cyan-400 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs active:scale-90 transition-transform cursor-pointer"
           >
-            <span>{tab.label}</span>
-            {tab.count !== undefined && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${activeTab === tab.id
-                  ? 'bg-white/25 text-white'
-                  : tab.isAlert
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}>
-                {tab.count}
-              </span>
-            )}
-            {tab.badge && tab.count === undefined && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${activeTab === tab.id ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'}`}>
-                {tab.badge}
-              </span>
-            )}
+            <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
           </button>
-        ))}
+
+          {/* Scrollable Tab Strip with Visible Thin Scrollbar */}
+          <div
+            ref={tabsScrollRef}
+            className="flex-1 flex items-center gap-2 overflow-x-auto pb-1.5 scroll-smooth"
+            style={{ scrollbarWidth: 'thin', scrollbarColor: '#00A896 #e2e8f0' }}
+          >
+            {[
+              { id: 'rdv', label: isAr ? '📅 مواعيدي ومتابعة العلاج' : '📅 Mes Rendez-vous & Suivi', count: activeUpcomingAppointments.length },
+              { id: 'historique', label: isAr ? '⌛ المواعيد السابقة (السجل)' : '⌛ Rendez-vous Passés', count: pastAppointments.length },
+              { id: 'notifications', label: isAr ? '🔔 الإشعارات' : '🔔 Notifications', count: effectiveUnreadCount > 0 ? effectiveUnreadCount : (patientNotifications.length > 0 ? patientNotifications.length : undefined), isAlert: effectiveUnreadCount > 0 },
+              { id: 'carnet', label: isAr ? '🩸 الدفتر الصحي الرقمي' : '🩸 Carnet de Santé Numérique', badge: healthRecord.bloodType || 'O+' },
+              { id: 'ordonnances', label: isAr ? '📝 محفظة الوصفات الطبية' : "📝 Portefeuille d'Ordonnances", count: prescriptions.length },
+              { id: 'proches', label: isAr ? '👨‍👩‍👧‍👦 أفراد العائلة (الأقارب)' : '👨‍👩‍👧‍👦 Mes Proches (Famille)', count: dependents.length }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                id={'tab-btn-' + tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shrink-0 ${activeTab === tab.id
+                    ? 'bg-gradient-to-r from-[#00b4b6] to-[#0086cd] text-white shadow-md shadow-teal-500/20'
+                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-800'
+                  }`}
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${activeTab === tab.id
+                      ? 'bg-white/25 text-white'
+                      : tab.isAlert
+                      ? 'bg-rose-500 text-white animate-pulse'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}>
+                    {tab.count}
+                  </span>
+                )}
+                {tab.badge && tab.count === undefined && (
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${activeTab === tab.id ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'}`}>
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Scroll Right Arrow */}
+          <button
+            type="button"
+            onClick={() => scrollTabsBy(170)}
+            aria-label={isAr ? 'التمرير لليمين' : 'Défiler à droite'}
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-[#0086cd] dark:text-cyan-400 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs active:scale-90 transition-transform cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+          </button>
+        </div>
+
+        {/* Clear Visual Hint for Horizontal Scroll */}
+        <div className="flex items-center justify-center gap-2 text-[10px] font-bold text-slate-400 dark:text-slate-500 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-gradient-to-r from-[#00b4b6] to-[#0086cd]" />
+          <span>{isAr ? 'اسحب أو اضغط الأسهم لعرض جميع الأقسام' : 'Glissez ou appuyez sur ‹ › pour voir tous les onglets'}</span>
+        </div>
       </div>
 
       {/* ════════════════ 3. TAB 1: MES RENDEZ-VOUS & SUIVI ════════════════ */}
@@ -1555,24 +1634,25 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             </div>
           </div>
 
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {/* Filter Pills — Organized Uniform 3-Column Segmented Bar */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
             {[
-              { id: 'all', label: isAr ? 'جميع الإشعارات' : 'Toutes', count: patientNotifications.length },
-              { id: 'unread', label: isAr ? 'غير المقروءة' : 'Non lues', count: effectiveUnreadCount },
-              { id: 'rdv', label: isAr ? 'المواعيد' : 'Rendez-vous' }
+              { id: 'all', label: isAr ? 'الكل' : 'Toutes', count: patientNotifications.length },
+              { id: 'unread', label: isAr ? 'غير مقروءة' : 'Non lues', count: effectiveUnreadCount },
+              { id: 'rdv', label: isAr ? 'المواعيد' : 'RDV' }
             ].map(f => (
               <button
                 key={f.id}
+                type="button"
                 onClick={() => setNotifFilter(f.id)}
-                className={`px-3 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${notifFilter === f.id
-                    ? 'bg-[#00A896] text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                className={`py-2 px-2 text-[11px] sm:text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${notifFilter === f.id
+                    ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/50'
                   }`}
               >
                 <span>{f.label}</span>
                 {f.count !== undefined && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${notifFilter === f.id ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black leading-none ${notifFilter === f.id ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
                     {f.count}
                   </span>
                 )}
