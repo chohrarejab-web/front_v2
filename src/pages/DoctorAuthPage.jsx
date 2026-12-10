@@ -1949,32 +1949,68 @@ trailer
       {/* ============================================================== */}
       {/* SECTION 1: CHIFFRES CLÉS & CONFIANCE                           */}
       {/* ============================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full">
-        <div className="p-6 sm:p-10 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          <div className="space-y-1">
-            <div id="doc-stat1-val" className="stat-counter-ltr text-3xl sm:text-4xl font-black text-[#002b49] dark:text-white" dir="ltr">+1 400</div>
-            <p id="doc-stat1-label" className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
-              {isAr ? 'طبيب وإطار صحي معتمد في تونس' : 'Professionnels de santé en Tunisie'}
-            </p>
-          </div>
-          <div className="space-y-1 border-l rtl:border-l-0 rtl:border-r border-slate-100 dark:border-slate-800">
-            <div id="doc-stat2-val" className="stat-counter-ltr text-3xl sm:text-4xl font-black text-[#0086cd]" dir="ltr">+4,2 Mo</div>
-            <p id="doc-stat2-label" className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
-              {isAr ? 'استشارة وموعد طبي مُدار' : 'Consultations & RDV gérés'}
-            </p>
-          </div>
-          <div className="space-y-1 border-l rtl:border-l-0 rtl:border-r border-slate-100 dark:border-slate-800">
-            <div id="doc-stat3-val" className="stat-counter-ltr text-3xl sm:text-4xl font-black text-emerald-600" dir="ltr">98 %</div>
-            <p id="doc-stat3-label" className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
-              {isAr ? 'نسبة رضا الأطباء والعيادات' : 'Taux de satisfaction praticiens'}
-            </p>
-          </div>
-          <div className="space-y-1 border-l rtl:border-l-0 rtl:border-r border-slate-100 dark:border-slate-800">
-            <div id="doc-stat4-val" className="stat-counter-ltr text-3xl sm:text-4xl font-black text-[#00b4b6]" dir="ltr">-50 %</div>
-            <p id="doc-stat4-label" className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
-              {isAr ? 'انخفاض في المكالمات وضغط السكرتارية' : "D'appels au secrétariat"}
-            </p>
-          </div>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-16 w-full">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5">
+          {[
+            {
+              idVal: 'doc-stat1-val',
+              idLabel: 'doc-stat1-label',
+              icon: '🩺',
+              badgeBg: 'bg-sky-50 dark:bg-sky-950/60 border-sky-100 dark:border-sky-900/60',
+              valColor: 'text-[#002b49] dark:text-white',
+              value: '+1 400',
+              label: isAr ? 'طبيب وإطار صحي في تونس' : 'Professionnels de santé en Tunisie'
+            },
+            {
+              idVal: 'doc-stat2-val',
+              idLabel: 'doc-stat2-label',
+              icon: '📅',
+              badgeBg: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-100 dark:border-cyan-900/60',
+              valColor: 'text-[#0086cd] dark:text-cyan-400',
+              value: '+4,2 M',
+              label: isAr ? 'استشارة وموعد طبي مُدار' : 'Consultations & RDV gérés'
+            },
+            {
+              idVal: 'doc-stat3-val',
+              idLabel: 'doc-stat3-label',
+              icon: '⭐',
+              badgeBg: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-100 dark:border-emerald-900/60',
+              valColor: 'text-emerald-600 dark:text-emerald-400',
+              value: '98 %',
+              label: isAr ? 'نسبة رضا الأطباء والعيادات' : 'Taux de satisfaction praticiens'
+            },
+            {
+              idVal: 'doc-stat4-val',
+              idLabel: 'doc-stat4-label',
+              icon: '📉',
+              badgeBg: 'bg-teal-50 dark:bg-teal-950/60 border-teal-100 dark:border-teal-900/60',
+              valColor: 'text-[#00a896] dark:text-teal-400',
+              value: '-50 %',
+              label: isAr ? 'انخفاض في مكالمات السكرتارية' : "D'appels au secrétariat"
+            }
+          ].map((stat) => (
+            <div
+              key={stat.idVal}
+              className="bg-white dark:bg-[#0c1a2e] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col items-center justify-center text-center gap-2"
+            >
+              <span className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center text-lg sm:text-xl ${stat.badgeBg}`}>
+                {stat.icon}
+              </span>
+              <div
+                id={stat.idVal}
+                className={`stat-counter-ltr text-2xl sm:text-4xl font-black tracking-tight whitespace-nowrap ${stat.valColor}`}
+                dir="ltr"
+              >
+                {stat.value}
+              </div>
+              <p
+                id={stat.idLabel}
+                className="text-[11.5px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 leading-snug max-w-[160px]"
+              >
+                {stat.label}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
