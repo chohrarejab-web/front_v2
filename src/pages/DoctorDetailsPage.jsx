@@ -1781,12 +1781,12 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
             {/* SECTION 1: PRÉSENTATION & BIOGRAPHIE */}
             <div className="cv-section bg-white dark:bg-[#0c1a2e] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5 transition-colors duration-300">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 flex-wrap gap-2">
-                <h2 className="text-xl sm:text-2xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 text-[#0086cd] dark:text-cyan-300 flex items-center justify-center text-lg shrink-0 overflow-hidden" title="Médecin Praticien">
-                    <span className="text-xl">🩺</span>
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 gap-2">
+                <h2 className="text-[13.5px] sm:text-xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2 whitespace-nowrap min-w-0">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl sm:rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 text-[#0086cd] dark:text-cyan-300 flex items-center justify-center shrink-0 overflow-hidden" title="Médecin Praticien">
+                    <span className="text-sm sm:text-lg">🩺</span>
                   </span>
-                  <span id="doc-sec1-title">
+                  <span id="doc-sec1-title" className="truncate">
                     {isAr ? 'تقديم العيادة والسيرة المهنية' : 'Présentation du Cabinet & Biographie'}
                   </span>
                 </h2>
@@ -1936,12 +1936,12 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
             </div>
 
             {/* SECTION 3: TARIFS, CNAM & PAIEMENT */}
-            <div className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5 transition-colors duration-300">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <span className="w-8 h-8 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">
-                  <img src="/images/payment.png" alt="" className="w-5 h-5 object-contain" />
+            <div className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 sm:space-y-5 transition-colors duration-300">
+              <h2 className="text-[13.5px] sm:text-xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 whitespace-nowrap min-w-0">
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl sm:rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <img src="/images/payment.png" alt="" className="w-4 h-4 sm:w-5 sm:h-5 object-contain" />
                 </span>
-                <span id="doc-sec3-title">
+                <span id="doc-sec3-title" className="truncate">
                   {isAr ? 'التعريفات واسترجاع مصاريف الكنام' : 'Tarifs & Remboursement CNAM'}
                 </span>
               </h2>
@@ -2005,7 +2005,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                     <img src="/images/stars.png" className="w-6 h-6 object-contain" alt="" />
                   </span>
                   <div>
-                    <h2 id="doc-reviews-title" className="text-xl sm:text-2xl font-extrabold text-[#002b49] dark:text-white leading-tight">
+                    <h2 id="doc-reviews-title" className="text-[14px] sm:text-xl font-extrabold text-[#002b49] dark:text-white leading-tight whitespace-nowrap truncate">
                       {isAr ? 'الآراء والتقييمات المعتمدة' : 'Avis & Évaluations'}
                     </h2>
                     <p id="doc-reviews-subtitle" className="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-bold">
