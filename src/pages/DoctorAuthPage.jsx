@@ -668,17 +668,17 @@ trailer
         </div>
 
         {/* TOP HEADER / NAV (Seamless Integrated Navigation) */}
-        <header className="w-full border-b border-white/15 py-3.5 transition-all relative z-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+        <header className="w-full border-b border-white/15 py-3 sm:py-3.5 transition-all relative z-50">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
 
             {/* Brand Logo */}
-            <Link to="/" className="flex items-center gap-2.5 group">
+            <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0 min-w-0">
               <img
                 src="/images/logo.png"
                 alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105 duration-300 bg-white/95 p-0.5"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105 duration-300 bg-white/95 p-0.5 shrink-0"
               />
-              <span className="text-lg sm:text-3xl font-black text-white tracking-tight whitespace-nowrap">
+              <span className="text-base sm:text-3xl font-black text-white tracking-tight whitespace-nowrap">
                 {lang === 'ar' ? 'موعدي' : 'Maw3idi'}
               </span>
             </Link>
@@ -686,22 +686,12 @@ trailer
             {/* Right Action Buttons */}
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
 
-              {/* Compact Language Pill on Mobile */}
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                className="sm:hidden h-9 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-black active:scale-95 transition-transform cursor-pointer"
-                title="Changer de langue / تغيير اللغة"
-              >
-                {lang === 'ar' ? 'FR' : 'AR'}
-              </button>
-
-              {/* Language Switcher — Flag Toggle Switch (Desktop) */}
+              {/* Language Switcher — Flag Toggle Switch (All Screens) */}
               <button
                 type="button"
                 onClick={toggleLanguage}
                 id="header-lang-btn"
-                className="hidden sm:inline-flex sahatn-lang-switch-btn lang-toggle-btn flex-shrink-0 cursor-pointer"
+                className="inline-flex sahatn-lang-switch-btn lang-toggle-btn flex-shrink-0 cursor-pointer"
                 data-lang={lang}
                 title="Changer de langue / تغيير اللغة"
               >
@@ -733,9 +723,10 @@ trailer
               <Link
                 to="/"
                 id="doc-nav-patient"
-                className="bg-white hover:bg-slate-100 text-[#0086cd] font-bold text-xs sm:text-sm px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full shadow-md transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="bg-white hover:bg-slate-100 text-[#0086cd] font-extrabold text-[11px] sm:text-sm px-3 sm:px-6 py-1.5 sm:py-2.5 rounded-full shadow-sm sm:shadow-md transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
               >
-                {lang === 'ar' ? 'هل أنت مريض ؟' : 'Vous êtes patient ?'}
+                <span className="sm:hidden">{lang === 'ar' ? 'فضاء المريض' : 'Patient ?'}</span>
+                <span className="hidden sm:inline">{lang === 'ar' ? 'هل أنت مريض ؟' : 'Vous êtes patient ?'}</span>
               </Link>
 
               {/* Button 2: Centre d'aide (Desktop) */}
