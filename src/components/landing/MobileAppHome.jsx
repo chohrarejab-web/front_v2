@@ -520,7 +520,7 @@ export default function MobileAppHome({ onOpenLogin }) {
         </section>
 
         {/* 5. QUICK SERVICES GRID (2x2) */}
-        <section className="space-y-3">
+        <section className="cv-section space-y-3">
           <div>
             <h2 className="text-sm font-black text-slate-900 dark:text-white">
               {isAr ? 'خدمات سريعة' : 'Services rapides'}
@@ -622,7 +622,7 @@ export default function MobileAppHome({ onOpenLogin }) {
         </section>
 
         {/* 6. HOW IT WORKS (3-STEP COMPACT GUIDE) */}
-        <section className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-3.5">
+        <section className="cv-section bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-3.5">
           <div className="text-start">
             <h2 className="text-sm font-black text-slate-900 dark:text-white">
               {isAr ? 'كيف يعمل موعدي؟' : 'Comment ça marche ?'}
@@ -708,7 +708,7 @@ export default function MobileAppHome({ onOpenLogin }) {
         )}
 
         {/* 8. TRUST METRICS & SECURITY STRIP */}
-        <section className="space-y-3 pb-2">
+        <section className="cv-section space-y-3 pb-2">
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
               <div className="text-sm font-black text-[#0086cd] dark:text-cyan-400">1 400+</div>

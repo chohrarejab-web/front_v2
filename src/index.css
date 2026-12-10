@@ -132,8 +132,12 @@ input:focus, textarea:focus {
 }
 
 /* On mobile/touch devices, eliminate expensive per-frame backdrop-blur, giant blur-3xl repaints,
-   and layout-thrashing transition-all for locked 60/120fps scrolling & interactions */
+   heavy multi-layer shadows, sticky touch hover repaints, and layout-thrashing transition-all
+   for locked 60fps+ scrolling & interactions */
 @media (max-width: 1024px), (pointer: coarse) {
+  html {
+    scroll-behavior: auto !important;
+  }
   [class*="backdrop-blur"],
   .sahatn-lang-switch-btn,
   .sahatn-lang-pill {
@@ -146,7 +150,19 @@ input:focus, textarea:focus {
   }
   .transition-all {
     transition-property: transform, opacity, background-color, border-color, color !important;
-    transition-duration: 150ms !important;
+    transition-duration: 140ms !important;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  /* Lightweight single-layer GPU shadows on scrolled cards instead of expensive multi-pass blurs */
+  .cv-card,
+  .cv-section {
+    box-shadow: 0 2px 8px rgba(3, 43, 67, 0.06) !important;
+  }
+  /* Promote sticky headers and fixed bars to dedicated GPU compositor layers */
+  header,
+  .sticky {
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
   }
   .animate-pulse {
     animation-duration: 2.8s;
@@ -154,6 +170,14 @@ input:focus, textarea:focus {
   .animate-ping,
   .animate-bounce {
     animation: none !important;
+  }
+}
+
+/* Eliminate sticky hover repaints & image scale thrashing on pure touch screens */
+@media (hover: none) {
+  .group:hover .group-hover\:scale-105,
+  .group\/avatar:hover .group-hover\/avatar\:scale-105 {
+    transform: none !important;
   }
 }
 

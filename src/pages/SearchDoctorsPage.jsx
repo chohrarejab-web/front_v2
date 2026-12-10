@@ -258,6 +258,32 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   // Map state
   const [mapRevealed, setMapRevealed] = useState(() => Boolean(searchParams.get('map')));
   const mapContainerRef = useRef(null);
+
+  // 60 FPS Incremental list rendering (renders 12 cards initially on mobile, auto-loads +12 on scroll)
+  const PAGE_SIZE = typeof window !== 'undefined' && window.innerWidth < 768 ? 12 : 20;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const loadMoreRef = useRef(null);
+
+  // Reset pagination whenever filters/search/sort change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [keyword, location, activeChips, sosMode, currentSort, activeAvailabilityFilter, PAGE_SIZE]);
+
+  // Auto-load next batch cleanly via IntersectionObserver (zero scroll-event main-thread jank)
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => prev + PAGE_SIZE);
+        }
+      },
+      { rootMargin: '320px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [PAGE_SIZE, visibleCount]);
   const mapInstanceRef = useRef(null);
   const markersGroupRef = useRef(null);
   const userMarkerRef = useRef(null);
@@ -1135,7 +1161,8 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                   </button>
                 </div>
               ) : (
-                filteredDoctors.map(doc => {
+                <>
+                {filteredDoctors.slice(0, visibleCount).map(doc => {
                   const docDisplayName = resolveDoctorName(doc, isAr ? 'ar' : 'fr');
                   const specText = resolveDoctorSpecialty(doc, isAr ? 'ar' : 'fr');
                   const docAddress = resolveDoctorAddress(doc.address, doc.city, isAr ? 'ar' : 'fr');
@@ -1371,7 +1398,21 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                       </div>
                     </div>
                   );
-                })
+                })}
+                {visibleCount < filteredDoctors.length && (
+                  <div ref={loadMoreRef} className="py-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                      className="px-4 py-2 rounded-xl bg-white dark:bg-[#0c1a2e] border border-slate-200 dark:border-slate-700 text-xs font-extrabold text-[#0086cd] dark:text-cyan-400 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+                    >
+                      {isAr
+                        ? `عرض المزيد (${filteredDoctors.length - visibleCount})`
+                        : `Afficher plus (${filteredDoctors.length - visibleCount})`}
+                    </button>
+                  </div>
+                )}
+                </>
               )}
             </div>
 

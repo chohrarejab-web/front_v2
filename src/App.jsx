@@ -219,6 +219,8 @@ function AppContent() {
       import('./pages/DoctorDetailsPage').catch(() => {});
       import('./pages/PatientDashboardPage').catch(() => {});
       import('./pages/DoctorDashboardPage').catch(() => {});
+      import('./pages/SettingsPage').catch(() => {});
+      import('./pages/DoctorAuthPage').catch(() => {});
     };
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(preloadCoreRoutes, { timeout: 2500 });
