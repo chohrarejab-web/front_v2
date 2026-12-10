@@ -45,6 +45,22 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
     }
   }, [user, authLoading, navigate]);
 
+  // Form states pour l'utilisateur simple (patient)
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    avatar: '',
+    address: '',
+    city: 'Tunis',
+    birthDate: '',
+    gender: '',
+    // Security fields
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+
   const [citySheetOpen, setCitySheetOpen] = useState(false);
   const [citySearch, setCitySearch] = useState('');
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
@@ -85,22 +101,6 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
   const yearsList = Array.from({ length: 100 }, (_, i) => currentYearNum - i);
   const daysInDraftMonth = new Date(draftYear, draftMonth, 0).getDate();
   const daysList = Array.from({ length: daysInDraftMonth }, (_, i) => i + 1);
-
-  // Form states pour l'utilisateur simple (patient)
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    avatar: '',
-    address: '',
-    city: 'Tunis',
-    birthDate: '',
-    gender: '',
-    // Security fields
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
 
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');

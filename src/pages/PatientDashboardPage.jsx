@@ -385,7 +385,13 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   // Fallback data if demoMode is active or real data is loaded
   const appointments = useMemo(() => {
     if (profileData?.appointments && profileData.appointments.length > 0) {
-      return profileData.appointments;
+      const myUid = user?.uuid || user?.id;
+      if (!myUid) return profileData.appointments;
+      return profileData.appointments.filter((a) => {
+        const pid = a.patientId || a.patient_id;
+        const bid = a.bookerId || a.booker_id;
+        return (pid && String(pid) === String(myUid)) || (bid && String(bid) === String(myUid));
+      });
     }
     if (demoMode) {
       return [
