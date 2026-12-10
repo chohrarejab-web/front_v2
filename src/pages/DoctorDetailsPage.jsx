@@ -1885,18 +1885,18 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
             </div>
 
             {/* SECTION 2: ACCÈS, MAP LEAFLET & LOCALISATION */}
-            <div className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5 transition-colors duration-300">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <h2 className="text-xl sm:text-2xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300 flex items-center justify-center text-lg shrink-0">
-                    <img src="/images/place.png" alt="" className="w-5 h-5 object-contain" />
+            <div className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 sm:space-y-5 transition-colors duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4">
+                <h2 className="text-base sm:text-xl font-extrabold text-[#002b49] dark:text-white flex items-center gap-2 whitespace-nowrap">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl sm:rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300 flex items-center justify-center shrink-0">
+                    <img src="/images/place.png" alt="" className="w-4 h-4 sm:w-5 sm:h-5 object-contain" />
                   </span>
-                  <span id="doc-sec2-title">
+                  <span id="doc-sec2-title" className="truncate">
                     {isAr ? "العنوان وخريطة الوصول" : "Adresse & Plan d'Accès"}
                   </span>
                 </h2>
 
-                {/* Google Maps Itinerary Button in Header */}
+                {/* Google Maps Itinerary Button below Title */}
                 {(() => {
                   const coords = getDoctorCoordinates(doctor);
                   const gUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
@@ -1906,10 +1906,10 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                       target="_blank"
                       rel="noopener noreferrer"
                       id="btn-google-maps-itinerary"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-extrabold text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] hover:from-[#0074b3] hover:to-[#008f80] shadow-sm shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
+                      className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] hover:from-[#0074b3] hover:to-[#008f80] shadow-sm shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                       title={isAr ? "فتح المسار في خرائط Google" : "Ouvrir l'itinéraire Google Maps"}
                     >
-                      <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <polygon points="3 11 22 2 13 21 11 13 3 11"/>
                       </svg>
                       <span>{isAr ? 'مسار Google Maps' : "Itinéraire Google Maps"}</span>
@@ -1932,25 +1932,6 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
               {/* Interactive Leaflet Map Container */}
               <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm relative h-64 sm:h-72 w-full group">
                 <div ref={mapContainerRef} className="w-full h-full z-10"></div>
-
-                {/* Floating Google Maps Overlay Button */}
-                {(() => {
-                  const coords = getDoctorCoordinates(doctor);
-                  const gUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
-                  return (
-                    <a
-                      href={gUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="absolute bottom-6 right-2 sm:bottom-4 sm:right-4 z-20 bg-white/95 dark:bg-[#0c1a2e]/95 text-slate-900 dark:text-white px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md border border-slate-200 dark:border-slate-700 font-extrabold text-[10.5px] sm:text-xs flex items-center gap-1.5 hover:bg-white dark:hover:bg-[#0c1a2e] hover:text-[#0086cd] transition-all cursor-pointer backdrop-blur-md active:scale-95"
-                      title={isAr ? "فتح المسار في Google Maps" : "Ouvrir l'itinéraire Google Maps"}
-                    >
-                      <img src="https://www.gstatic.com/images/branding/product/1x/maps_64dp.png" alt="Google Maps" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" />
-                      <span>{isAr ? 'Google Maps' : 'Itinéraire'}</span>
-                      <span className="text-[#0086cd] font-black">↗</span>
-                    </a>
-                  );
-                })()}
               </div>
             </div>
 

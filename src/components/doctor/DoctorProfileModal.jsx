@@ -1585,16 +1585,6 @@ export default function DoctorProfileModal({
                     placeholder="+216 25 222 102"
                     className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all font-mono tracking-wide ${isAr ? 'text-right' : 'text-left'}`}
                   />
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                    {isAr ? (
-                      <>
-                        8 أرقام ببادئة ثابتة <bdi dir="ltr" className="font-mono">+216</bdi> (مثال:{' '}
-                        <bdi dir="ltr" className="font-mono">+216 25 222 102</bdi>)
-                      </>
-                    ) : (
-                      '8 chiffres maximum avec indicatif fixe +216 (ex: +216 25 222 102)'
-                    )}
-                  </p>
                 </div>
 
               </div>

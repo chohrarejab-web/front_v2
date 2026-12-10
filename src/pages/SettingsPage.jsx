@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   User, Mail, Phone, MapPin, Calendar, Lock, ShieldCheck, Check, 
   Camera, Upload, Trash2, ArrowLeft, Save, AlertCircle, Sparkles, Key,
-  Shield, LogIn, UserPlus, RefreshCw
+  Shield, LogIn, UserPlus, RefreshCw, ChevronDown, Search, X
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -43,6 +44,47 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
       navigate('/doctor/dashboard', { replace: true });
     }
   }, [user, authLoading, navigate]);
+
+  const [citySheetOpen, setCitySheetOpen] = useState(false);
+  const [citySearch, setCitySearch] = useState('');
+  const [dateSheetOpen, setDateSheetOpen] = useState(false);
+  const [draftDay, setDraftDay] = useState(1);
+  const [draftMonth, setDraftMonth] = useState(1);
+  const [draftYear, setDraftYear] = useState(1995);
+
+  const MONTHS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  const MONTHS_AR = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  const openBirthDatePicker = () => {
+    const raw = formData.birthDate || '';
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      setDraftYear(Number(match[1]));
+      setDraftMonth(Number(match[2]));
+      setDraftDay(Number(match[3]));
+    } else {
+      setDraftYear(1995);
+      setDraftMonth(6);
+      setDraftDay(15);
+    }
+    setDateSheetOpen(true);
+  };
+
+  const formattedBirthDate = (() => {
+    const raw = formData.birthDate || '';
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return isAr ? 'اختر تاريخ الولادة' : 'Choisir une date';
+    const y = Number(match[1]);
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    const monthName = (isAr ? MONTHS_AR : MONTHS_FR)[m - 1] || match[2];
+    return `${String(d).padStart(2, '0')} ${monthName} ${y}`;
+  })();
+
+  const currentYearNum = new Date().getFullYear();
+  const yearsList = Array.from({ length: 100 }, (_, i) => currentYearNum - i);
+  const daysInDraftMonth = new Date(draftYear, draftMonth, 0).getDate();
+  const daysList = Array.from({ length: daysInDraftMonth }, (_, i) => i + 1);
 
   // Form states pour l'utilisateur simple (patient)
   const [formData, setFormData] = useState({
@@ -544,57 +586,77 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
                   </div>
                 </div>
 
-                {/* Gouvernorat / Ville */}
+                {/* Gouvernorat / Ville (Modern Maw3idi Bottom-Sheet Picker) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isAr ? "الولاية / المدينة" : "Gouvernorat / Ville"}
                   </label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-3.5" />
-                    <select
-                      value={formData.city === 'La Manouba' ? 'Manouba' : formData.city}
-                      onChange={(e) => setFormData(prev => ({ ...prev, city: e.target.value }))}
-                      className="w-full pl-10 rtl:pl-3.5 rtl:pr-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all cursor-pointer"
-                    >
-                      {TUNISIAN_GOVERNORATES.map(gov => (
-                        <option key={gov} value={gov}>
-                          {isAr ? (GOVERNORATES_AR[gov] || gov) : gov}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCitySearch('');
+                      setCitySheetOpen(true);
+                    }}
+                    className="w-full relative flex items-center justify-between pl-10 rtl:pl-3.5 rtl:pr-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-teal-400 dark:hover:border-teal-600 text-slate-800 dark:text-slate-100 text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all cursor-pointer text-start"
+                  >
+                    <MapPin className="w-4 h-4 text-[#00A896] absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <span className="truncate">
+                      {(() => {
+                        const normalized = formData.city === 'La Manouba' ? 'Manouba' : (formData.city || 'Tunis');
+                        return isAr ? (GOVERNORATES_AR[normalized] || normalized) : normalized;
+                      })()}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
                 </div>
 
-                {/* Date de naissance */}
+                {/* Date de naissance (Modern Maw3idi Date Bottom-Sheet Picker) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isAr ? "تاريخ الولادة" : "Date de Naissance"}
                   </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-3.5" />
-                    <input
-                      type="date"
-                      value={formData.birthDate}
-                      onChange={(e) => setFormData(prev => ({ ...prev, birthDate: e.target.value }))}
-                      className="w-full pl-10 rtl:pl-3.5 rtl:pr-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={openBirthDatePicker}
+                    className="w-full relative flex items-center justify-between pl-10 rtl:pl-3.5 rtl:pr-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-teal-400 dark:hover:border-teal-600 text-slate-800 dark:text-slate-100 text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all cursor-pointer text-start"
+                  >
+                    <Calendar className="w-4 h-4 text-[#0086cd] dark:text-cyan-400 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <span className={`truncate ${formData.birthDate ? '' : 'text-slate-400 font-medium'}`}>
+                      {formattedBirthDate}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
                 </div>
 
-                {/* Genre */}
-                <div>
+                {/* Genre (Modern Maw3idi Segmented Pill Selector) */}
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isAr ? "الجنس" : "Genre"}
                   </label>
-                  <select
-                    value={formData.gender || ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, gender: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:outline-none transition-all cursor-pointer"
-                  >
-                    <option value="">{isAr ? "بدون تحديد / غير محدد" : "Sans genre / Non spécifié"}</option>
-                    <option value="F">{isAr ? "أنثى" : "Femme"}</option>
-                    <option value="M">{isAr ? "ذكر" : "Homme"}</option>
-                  </select>
+                  <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                    {[
+                      { value: '', label: isAr ? 'غير محدد' : 'Non spécifié' },
+                      { value: 'F', label: isAr ? 'أنثى' : 'Femme' },
+                      { value: 'M', label: isAr ? 'ذكر' : 'Homme' }
+                    ].map((opt) => {
+                      const active = (formData.gender || '') === opt.value;
+                      return (
+                        <button
+                          key={opt.value || 'none'}
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, gender: opt.value }))}
+                          className={`py-2 px-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            active
+                              ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-sm'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/50'
+                          }`}
+                        >
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Adresse complète */}
@@ -762,6 +824,236 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
           {isAr ? 'البيانات القانونية' : 'Mentions légales'}
         </Link>
       </div>
+
+      {/* MODERN MAW3IDI GOVERNORATE BOTTOM-SHEET PICKER */}
+      {citySheetOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          onClick={() => setCitySheetOpen(false)}
+          className="fixed inset-0 z-[9990] bg-slate-950/60 flex items-end sm:items-center justify-center animate-fadeIn p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[78dvh] flex flex-col overflow-hidden border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl"
+          >
+            <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
+              <div className="flex justify-center sm:hidden">
+                <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center">
+                    <MapPin className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                    {isAr ? 'اختر الولاية / المدينة' : 'Gouvernorat / Ville'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCitySheetOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type="search"
+                  value={citySearch}
+                  onChange={(e) => setCitySearch(e.target.value)}
+                  placeholder={isAr ? 'ابحث عن ولاية...' : 'Rechercher un gouvernorat...'}
+                  className="w-full h-10 rounded-xl bg-slate-100 dark:bg-[#071322] text-slate-900 dark:text-white placeholder-slate-400 text-xs font-semibold ps-9 pe-3 outline-none focus:ring-2 focus:ring-[#00A896]/40"
+                />
+                <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+              </div>
+            </div>
+            <div className="overflow-y-auto p-3 pb-7 space-y-1">
+              {TUNISIAN_GOVERNORATES.filter((gov) => {
+                const q = citySearch.trim().toLowerCase();
+                if (!q) return true;
+                const arLabel = String(GOVERNORATES_AR[gov] || '').toLowerCase();
+                return gov.toLowerCase().includes(q) || arLabel.includes(q);
+              }).map((gov) => {
+                const normalizedCurrent = formData.city === 'La Manouba' ? 'Manouba' : formData.city;
+                const active = String(normalizedCurrent || '').toLowerCase() === gov.toLowerCase();
+                const label = isAr ? (GOVERNORATES_AR[gov] || gov) : gov;
+                return (
+                  <button
+                    key={gov}
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({ ...prev, city: gov }));
+                      setCitySheetOpen(false);
+                    }}
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-[#0086cd]/12 to-[#00a896]/15 text-[#0086cd] dark:text-cyan-300 font-extrabold border border-cyan-200/80 dark:border-cyan-800/70'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {active && (
+                      <span className="w-5 h-5 rounded-full bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODERN MAW3IDI BIRTH DATE BOTTOM-SHEET PICKER */}
+      {dateSheetOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          onClick={() => setDateSheetOpen(false)}
+          className="fixed inset-0 z-[9990] bg-slate-950/60 flex items-end sm:items-center justify-center animate-fadeIn p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl w-full max-w-md flex flex-col overflow-hidden border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl"
+          >
+            {/* Header */}
+            <div className="bg-gradient-to-r from-[#0086cd] to-[#00a896] px-4 pt-3 pb-4 text-white space-y-2">
+              <div className="flex justify-center sm:hidden">
+                <span className="w-10 h-1 rounded-full bg-white/35" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-bold text-cyan-100 uppercase tracking-wider">
+                    {isAr ? 'تاريخ الولادة' : 'Date de Naissance'}
+                  </p>
+                  <h3 className="text-lg font-black tracking-tight mt-0.5">
+                    {String(Math.min(draftDay, daysInDraftMonth)).padStart(2, '0')}{' '}
+                    {(isAr ? MONTHS_AR : MONTHS_FR)[draftMonth - 1]} {draftYear}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDateSheetOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* 3 Modern Scrollable Columns: Day / Month / Year */}
+            <div className="grid grid-cols-3 gap-2 p-4">
+              {/* Day */}
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'اليوم' : 'Jour'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {daysList.map((d) => {
+                    const active = Math.min(draftDay, daysInDraftMonth) === d;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setDraftDay(d)}
+                        className={`w-full py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {String(d).padStart(2, '0')}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Month */}
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'الشهر' : 'Mois'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {(isAr ? MONTHS_AR : MONTHS_FR).map((mName, idx) => {
+                    const mVal = idx + 1;
+                    const active = draftMonth === mVal;
+                    return (
+                      <button
+                        key={mVal}
+                        type="button"
+                        onClick={() => setDraftMonth(mVal)}
+                        className={`w-full py-2 px-1 rounded-xl text-xs font-extrabold transition-colors cursor-pointer truncate ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {mName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Year */}
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'السنة' : 'Année'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {yearsList.map((y) => {
+                    const active = draftYear === y;
+                    return (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => setDraftYear(y)}
+                        className={`w-full py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {y}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-4 pb-6 pt-2 flex items-center gap-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormData(prev => ({ ...prev, birthDate: '' }));
+                  setDateSheetOpen(false);
+                }}
+                className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                {isAr ? 'مسح' : 'Effacer'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const safeDay = Math.min(draftDay, daysInDraftMonth);
+                  const iso = `${draftYear}-${String(draftMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+                  setFormData(prev => ({ ...prev, birthDate: iso }));
+                  setDateSheetOpen(false);
+                }}
+                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-black text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] shadow-md shadow-cyan-500/20 active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                {isAr ? 'تأكيد التاريخ' : 'Confirmer la date'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
