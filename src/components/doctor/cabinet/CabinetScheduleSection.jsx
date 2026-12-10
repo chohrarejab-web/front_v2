@@ -174,8 +174,194 @@ export default function CabinetScheduleSection({
         })}
       </div>
 
-      {/* ════════ TABLEAU DES HORAIRES DÉTAILLÉ AVEC MODIFICATION ════════ */}
-      <div className="overflow-x-auto border border-slate-150 dark:border-slate-800 rounded-2xl">
+      {/* ════════ MOBILE SCHEDULE CARDS (DESIGN SYSTEM MAW3IDI — ZERO HORIZONTAL OVERFLOW) ════════ */}
+      <div className="md:hidden space-y-3">
+        {days.map((d) => {
+          const dayLabel = DAY_LABELS[d.key]?.[isAr ? 'ar' : 'fr'] || d.label;
+          const hasPause = d.pauseEnd && d.pauseStart && d.pauseStart !== 'Sans coupure' && d.pauseStart !== '--';
+          const hasAprem = d.apremEnd && d.apremStart && d.apremStart !== 'Après-midi fermé' && d.apremStart !== '--';
+
+          return (
+            <div
+              key={d.key}
+              className={`rounded-2xl border p-3.5 space-y-3 transition-colors ${
+                d.isWork
+                  ? 'bg-white dark:bg-[#0c1a2e] border-teal-200/80 dark:border-teal-900/60 shadow-2xs'
+                  : 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 opacity-85'
+              }`}
+            >
+              {/* Top Row: Day Name + Status Toggle + Sans RDV */}
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      d.isWork ? 'bg-[#00A896]' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  />
+                  <span className="text-sm font-black text-slate-900 dark:text-white truncate">{dayLabel}</span>
+                  <span
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                      d.isWork
+                        ? 'bg-teal-50 dark:bg-teal-950/60 text-[#00A896] dark:text-teal-300 border border-teal-200/70 dark:border-teal-800'
+                        : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {d.isWork ? (isAr ? 'مفتوح' : 'Ouvert') : (isAr ? 'مغلق' : 'Fermé')}
+                  </span>
+                </div>
+
+                {d.isWork && (
+                  <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={d.sansRdv}
+                      onChange={() => onToggleSansRdv && onToggleSansRdv(d.key)}
+                      className="w-3.5 h-3.5 rounded accent-[#00A896]"
+                    />
+                    <span>{isAr ? 'بدون موعد' : 'Sans RDV'}</span>
+                  </label>
+                )}
+              </div>
+
+              {d.isWork ? (
+                <div className="space-y-2.5">
+                  {/* Plage Matin */}
+                  <div className="bg-slate-50/90 dark:bg-[#071322] rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                    <div className="text-[10.5px] font-extrabold text-[#0086cd] dark:text-cyan-400">
+                      ☀️ {isAr ? 'فترة الصباح' : 'Plage Matin'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2" dir="ltr">
+                      <input
+                        type="time"
+                        value={d.matinStart || '08:30'}
+                        onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinStart', e.target.value)}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                      />
+                      <input
+                        type="time"
+                        value={d.matinEnd || '13:00'}
+                        onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinEnd', e.target.value)}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Pause Déjeuner */}
+                  <div className="bg-slate-50/90 dark:bg-[#071322] rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-extrabold text-amber-600 dark:text-amber-400">
+                        ☕ {isAr ? 'استراحة الغداء' : 'Pause Déjeuner'}
+                      </span>
+                      {hasPause ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onUpdateTime) {
+                              onUpdateTime(d.key, 'pauseStart', 'Sans coupure');
+                              onUpdateTime(d.key, 'pauseEnd', '');
+                            }
+                          }}
+                          className="text-[10px] font-bold text-rose-500 cursor-pointer"
+                        >
+                          {isAr ? 'إلغاء' : 'Retirer'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onUpdateTime) {
+                              onUpdateTime(d.key, 'pauseStart', '13:00');
+                              onUpdateTime(d.key, 'pauseEnd', '14:00');
+                            }
+                          }}
+                          className="text-[10.5px] font-extrabold text-[#00A896] cursor-pointer"
+                        >
+                          {isAr ? '+ إضافة استراحة' : '+ Ajouter pause'}
+                        </button>
+                      )}
+                    </div>
+                    {hasPause && (
+                      <div className="grid grid-cols-2 gap-2" dir="ltr">
+                        <input
+                          type="time"
+                          value={d.pauseStart || '13:00'}
+                          onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'pauseStart', e.target.value)}
+                          className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                        />
+                        <input
+                          type="time"
+                          value={d.pauseEnd || '14:00'}
+                          onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'pauseEnd', e.target.value)}
+                          className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Plage Après-Midi */}
+                  <div className="bg-slate-50/90 dark:bg-[#071322] rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-extrabold text-[#00A896] dark:text-teal-400">
+                        🌤️ {isAr ? 'فترة بعد الظهر' : 'Plage Après-Midi'}
+                      </span>
+                      {hasAprem ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onUpdateTime) {
+                              onUpdateTime(d.key, 'apremStart', 'Après-midi fermé');
+                              onUpdateTime(d.key, 'apremEnd', '');
+                            }
+                          }}
+                          className="text-[10px] font-bold text-rose-500 cursor-pointer"
+                        >
+                          {isAr ? 'إغلاق' : 'Fermer'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onUpdateTime) {
+                              onUpdateTime(d.key, 'apremStart', '14:00');
+                              onUpdateTime(d.key, 'apremEnd', '18:30');
+                            }
+                          }}
+                          className="text-[10.5px] font-extrabold text-[#00A896] cursor-pointer"
+                        >
+                          {isAr ? '+ فتح بعد الظهر' : '+ Ouvrir après-midi'}
+                        </button>
+                      )}
+                    </div>
+                    {hasAprem && (
+                      <div className="grid grid-cols-2 gap-2" dir="ltr">
+                        <input
+                          type="time"
+                          value={d.apremStart || '14:00'}
+                          onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremStart', e.target.value)}
+                          className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                        />
+                        <input
+                          type="time"
+                          value={d.apremEnd || '18:30'}
+                          onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremEnd', e.target.value)}
+                          className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] font-semibold text-slate-400 text-center py-1">
+                  {isAr ? 'العيادة مغلقة في هذا اليوم' : 'Cabinet fermé ce jour'}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ════════ TABLEAU DES HORAIRES DÉTAILLÉ AVEC MODIFICATION (DESKTOP) ════════ */}
+      <div className="hidden md:block overflow-x-auto border border-slate-150 dark:border-slate-800 rounded-2xl">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-[#F8FAFC] dark:bg-slate-900/60">

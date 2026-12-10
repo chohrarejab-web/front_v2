@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { 
   User, Mail, Phone, MapPin, Calendar, Lock, ShieldCheck, Check, 
   Camera, Upload, Trash2, ArrowLeft, Save, AlertCircle, Sparkles, Key,
-  Shield, LogIn, UserPlus, RefreshCw, ChevronDown, Search, X
+  Shield, LogIn, UserPlus, RefreshCw, ChevronDown, Search, X, Crosshair, Loader2
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +63,49 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
 
   const [citySheetOpen, setCitySheetOpen] = useState(false);
   const [citySearch, setCitySearch] = useState('');
+  const [locatingAddress, setLocatingAddress] = useState(false);
+
+  const handleLocateAddress = () => {
+    if (!navigator.geolocation) {
+      setErrorMsg(isAr ? 'تحديد الموقع غير مدعوم على هذا الجهاز.' : 'La géolocalisation n’est pas disponible sur cet appareil.');
+      return;
+    }
+    setLocatingAddress(true);
+    setErrorMsg('');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=${isAr ? 'ar' : 'fr'}`
+          );
+          const geo = await resp.json();
+          const addr = geo?.address || {};
+          const road = [addr.house_number, addr.road || addr.neighbourhood || addr.suburb].filter(Boolean).join(' ');
+          const cityRaw = addr.state || addr.city || addr.town || addr.county || '';
+          const matchedGov = TUNISIAN_GOVERNORATES.find(
+            (g) => cityRaw.toLowerCase().includes(g.toLowerCase()) || String(GOVERNORATES_AR[g] || '').includes(cityRaw)
+          );
+          const composed = [road, addr.suburb, addr.city || addr.town, addr.postcode].filter(Boolean).join(', ') || geo?.display_name || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+          setFormData((prev) => ({
+            ...prev,
+            address: composed,
+            city: matchedGov || prev.city
+          }));
+          setSuccessMsg(isAr ? 'تم تحديد موقعك وعنوانك بنجاح' : 'Votre position et adresse ont été détectées');
+        } catch {
+          setFormData((prev) => ({ ...prev, address: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` }));
+        } finally {
+          setLocatingAddress(false);
+        }
+      },
+      () => {
+        setLocatingAddress(false);
+        setErrorMsg(isAr ? 'يرجى السماح للتطبيق بالوصول إلى الموقع الجغرافي (GPS).' : 'Veuillez autoriser l’accès à votre position (GPS).');
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  };
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [draftDay, setDraftDay] = useState(1);
   const [draftMonth, setDraftMonth] = useState(1);
@@ -645,14 +688,14 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
                           key={opt.value || 'none'}
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, gender: opt.value }))}
-                          className={`py-2 px-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
                             active
                               ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-sm'
                               : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/50'
                           }`}
                         >
-                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          <span className="truncate">{opt.label}</span>
+                          {active && <Check className="w-3 h-3 shrink-0" />}
+                          <span>{opt.label}</span>
                         </button>
                       );
                     })}
@@ -661,9 +704,24 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
 
                 {/* Adresse complète */}
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    {isAr ? "عنوان الإقامة" : "Adresse de Résidence"}
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5 gap-2">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {isAr ? "عنوان الإقامة" : "Adresse de Résidence"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleLocateAddress}
+                      disabled={locatingAddress}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-[#00A896] dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 text-[11px] font-extrabold active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      {locatingAddress ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Crosshair className="w-3.5 h-3.5" />
+                      )}
+                      <span>{locatingAddress ? (isAr ? 'جاري التحديد...' : 'Localisation...') : (isAr ? 'موقعي GPS' : 'Ma position')}</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={formData.address}
@@ -807,7 +865,7 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
       )}
 
       {/* Legal & Privacy Links */}
-      <div className="max-w-5xl mx-auto px-4 mt-6 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-400">
+      <div className="max-w-5xl mx-auto px-4 mt-6 pb-24 sm:pb-6 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-400">
         <Link to="/legal/terms" className="hover:text-[#00897B]">
           {isAr ? 'شروط الاستخدام' : 'Conditions d’utilisation (CGU)'}
         </Link>

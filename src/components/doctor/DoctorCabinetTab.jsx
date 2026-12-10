@@ -763,21 +763,21 @@ export default function DoctorCabinetTab({
         </div>
       )}
 
-      {/* ════════ BARRE FIXE D'ENREGISTREMENT FLOTTANTE ANCRÉE AU BAS DE L'ÉCRAN (STICKY DOCK) ════════ */}
-      <div className="sticky bottom-3 z-40 w-full pt-2">
-        <div className="bg-[#0B1E33]/95 dark:bg-[#07131e]/95 backdrop-blur-md p-3 sm:p-4 rounded-3xl border-2 border-slate-700/80 shadow-2xl shadow-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-white animate-in slide-in-from-bottom-2 duration-300">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-teal-300 font-black text-lg shrink-0">
+      {/* ════════ BARRE FIXE D'ENREGISTREMENT FLOTTANTE ANCRÉE AU-DESSUS DU MENU MOBILE ════════ */}
+      <div className="sticky bottom-20 sm:bottom-3 z-40 w-full pt-2 pb-20 sm:pb-0">
+        <div className="bg-[#0B1E33]/95 dark:bg-[#07131e]/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-700/80 shadow-2xl shadow-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-white animate-in slide-in-from-bottom-2 duration-300">
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-teal-300 font-black text-base sm:text-lg shrink-0">
               💾
             </div>
-            <div>
-              <p className="text-xs sm:text-sm font-black text-white">
+            <div className="min-w-0 text-start">
+              <p className="text-xs sm:text-sm font-black text-white leading-snug">
                 {isAr ? 'حفظ إعدادات وتعديلات العيادة' : 'Enregistrement des Modifications du Cabinet & Horaires'}
               </p>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[10.5px] sm:text-[11px] text-slate-300 leading-snug mt-0.5">
                 {isAr 
-                  ? 'يتم تطبيق ومزامنة أي تعديل على الملف الشخصي والجدول والعطل والتعطيل مباشرة على موعيدي' 
-                  : 'Modifications synchronisées en direct sur Maw3idi (profil, horaires, congés, créneaux bloqués).'}
+                  ? 'يتم تطبيق ومزامنة أي تعديل مباشرة على موعدي' 
+                  : 'Modifications synchronisées en direct sur Maw3idi.'}
               </p>
             </div>
           </div>
@@ -785,7 +785,7 @@ export default function DoctorCabinetTab({
           <CabinetSaveButton
             onSave={handleSave}
             isSaving={isSaving}
-            className="w-full sm:w-auto px-8 py-3.5 shadow-xl hover:shadow-teal-500/20 text-sm font-black bg-[#00A896] hover:bg-[#008F80] text-white"
+            className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 shadow-xl hover:shadow-teal-500/20 text-xs sm:text-sm font-black bg-[#00A896] hover:bg-[#008F80] text-white"
           />
         </div>
       </div>
