@@ -1,9 +1,10 @@
 import QRCode from 'qrcode';
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar, Heart, FileText, Users, Clock, AlertCircle, RefreshCw, X,
   Check, MapPin, QrCode, Video, Plus, Shield, Printer, ExternalLink,
-  Edit3, Trash2, Phone, Settings,
+  Edit3, Trash2, Phone, Settings, ChevronDown,
   Lock, LogIn, UserPlus, ArrowLeft,
   Bell, History, CheckCheck
 } from 'lucide-react';
@@ -276,6 +277,40 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
     gender: '',
     bloodType: 'O+'
   });
+
+  const [depDateSheetOpen, setDepDateSheetOpen] = useState(false);
+  const [depDraftDay, setDepDraftDay] = useState(15);
+  const [depDraftMonth, setDepDraftMonth] = useState(6);
+  const [depDraftYear, setDepDraftYear] = useState(2015);
+  const DEP_MONTHS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  const DEP_MONTHS_AR = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
+  const depYearsList = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
+  const depDaysInMonth = new Date(depDraftYear, depDraftMonth, 0).getDate();
+  const depDaysList = Array.from({ length: depDaysInMonth }, (_, i) => i + 1);
+
+  const openDepDatePicker = () => {
+    const raw = dependentForm.birthDate || '';
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      setDepDraftYear(Number(match[1]));
+      setDepDraftMonth(Number(match[2]));
+      setDepDraftDay(Number(match[3]));
+    } else {
+      setDepDraftYear(2015);
+      setDepDraftMonth(6);
+      setDepDraftDay(15);
+    }
+    setDepDateSheetOpen(true);
+  };
+
+  const formattedDepBirthDate = (() => {
+    const raw = dependentForm.birthDate || '';
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return isAr ? 'اختر تاريخ الولادة' : 'Choisir une date';
+    const monthName = (isAr ? DEP_MONTHS_AR : DEP_MONTHS_FR)[Number(match[2]) - 1] || match[2];
+    return `${match[3]} ${monthName} ${match[1]}`;
+  })();
 
   // Fetch patient profile data with race condition protection and feedback
   const fetchProfile = async (targetUserId = null, isManual = false) => {
@@ -2030,64 +2065,77 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
       {/* ════════════════ 9. MODAL: MODIFIER CARNET DE SANTÉ ════════════════ */}
       {editCarnetOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-fadeIn">
+          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>🩸</span> <span>{isAr ? 'تحديث الدفتر الصحي الرقمي' : 'Mettre à jour mon Carnet de Santé'}</span>
               </h3>
-              <button id="close-edit-carnet-btn" onClick={() => setEditCarnetOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+              <button
+                id="close-edit-carnet-btn"
+                type="button"
+                onClick={() => setEditCarnetOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={handleSaveCarnet} className="space-y-3.5 text-xs font-bold">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'فصيلة الدم :' : 'Groupe Sanguin :'}</label>
-                  <select
-                    value={carnetForm.bloodType}
-                    onChange={(e) => setCarnetForm({ ...carnetForm, bloodType: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
-                  >
-                    <option value="O+">O Positif (O+)</option>
-                    <option value="O-">O Négatif (O-)</option>
-                    <option value="A+">A Positif (A+)</option>
-                    <option value="A-">A Négatif (A-)</option>
-                    <option value="B+">B Positif (B+)</option>
-                    <option value="B-">B Négatif (B-)</option>
-                    <option value="AB+">AB Positif (AB+)</option>
-                    <option value="AB-">AB Négatif (AB-)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'القامة (سم) والوزن (كغ) :' : 'Taille (cm) & Poids (kg) :'}</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      value={carnetForm.height}
-                      onChange={(e) => setCarnetForm({ ...carnetForm, height: e.target.value })}
-                      className="w-1/2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 outline-none"
-                      placeholder="168"
-                    />
-                    <input
-                      type="number"
-                      value={carnetForm.weight}
-                      onChange={(e) => setCarnetForm({ ...carnetForm, weight: e.target.value })}
-                      className="w-1/2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 outline-none"
-                      placeholder="64"
-                    />
-                  </div>
+              {/* Blood Type Maw3idi 4x2 Pill Grid */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5">{isAr ? 'فصيلة الدم :' : 'Groupe Sanguin :'}</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {BLOOD_TYPES.map((bt) => {
+                    const active = carnetForm.bloodType === bt;
+                    return (
+                      <button
+                        key={bt}
+                        type="button"
+                        onClick={() => setCarnetForm({ ...carnetForm, bloodType: bt })}
+                        className={`py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white border-transparent shadow-xs'
+                            : 'bg-slate-50 dark:bg-[#071322] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-400'
+                        }`}
+                      >
+                        {bt}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1">Allergies Médicamenteuses / Alimentaires :</label>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'القامة (سم) والوزن (كغ) :' : 'Taille (cm) & Poids (kg) :'}</label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="number"
+                    value={carnetForm.height}
+                    onChange={(e) => setCarnetForm({ ...carnetForm, height: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
+                    placeholder={isAr ? 'القامة (168)' : 'Taille (168)'}
+                  />
+                  <input
+                    type="number"
+                    value={carnetForm.weight}
+                    onChange={(e) => setCarnetForm({ ...carnetForm, weight: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
+                    placeholder={isAr ? 'الوزن (64)' : 'Poids (64)'}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">
+                  {isAr ? 'الحساسية الدوائية أو الغذائية :' : 'Allergies Médicamenteuses / Alimentaires :'}
+                </label>
                 <input
                   type="text"
                   value={carnetForm.allergies}
                   onChange={(e) => setCarnetForm({ ...carnetForm, allergies: e.target.value })}
-                  placeholder="Ex: Pénicilline, Arachides, Iode"
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
+                  placeholder={isAr ? 'مثال: البنسلين، الفول السوداني...' : 'Ex: Pénicilline, Arachides, Iode'}
+                  className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
                 />
               </div>
 
@@ -2097,29 +2145,29 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                   type="text"
                   value={carnetForm.chronicDiseases}
                   onChange={(e) => setCarnetForm({ ...carnetForm, chronicDiseases: e.target.value })}
-                  placeholder="Ex: HTA, Diabète Type 2, Asthme"
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
+                  placeholder={isAr ? 'مثال: ضغط الدم، السكري، الربو...' : 'Ex: HTA, Diabète Type 2, Asthme'}
+                  className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'اسم الشخص للطوارئ :' : 'Contact d\'Urgence (Nom) :'}</label>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'اسم الشخص للطوارئ :' : "Contact d'Urgence (Nom) :"}</label>
                   <input
                     type="text"
                     value={carnetForm.emergencyName}
                     onChange={(e) => setCarnetForm({ ...carnetForm, emergencyName: e.target.value })}
-                    placeholder="Nom complet"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
+                    placeholder={isAr ? 'الاسم الكامل' : 'Nom complet'}
+                    className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'هاتف الطوارئ :' : 'Téléphone d\'Urgence :'}</label>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'هاتف الطوارئ :' : "Téléphone d'Urgence :"}</label>
                   <TunisianPhoneInput
                     value={carnetForm.emergencyPhone}
                     onChange={(e) => setCarnetForm({ ...carnetForm, emergencyPhone: e.target.value })}
                     placeholder="+216 98 000 000"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
+                    className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
                   />
                 </div>
               </div>
@@ -2128,15 +2176,15 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                 <button
                   type="button"
                   onClick={() => setEditCarnetOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 cursor-pointer"
                 >
-                  Annuler
+                  {isAr ? 'إلغاء' : 'Annuler'}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer active:scale-95"
+                  className="px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-sm cursor-pointer active:scale-95"
                 >
-                  Enregistrer & Chiffrer
+                  {isAr ? 'حفظ وتشفير البيانات' : 'Enregistrer & Chiffrer'}
                 </button>
               </div>
             </form>
@@ -2146,85 +2194,133 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
       {/* ════════════════ 10. MODAL: AJOUTER UN PROCHE ════════════════ */}
       {addDependentOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-fadeIn">
+          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>👨‍👩‍👧‍👦</span> <span>{isAr ? 'إضافة فرد من العائلة' : 'Ajouter un Membre de la Famille'}</span>
               </h3>
-              <button id="close-add-proche-btn" onClick={() => setAddDependentOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+              <button
+                id="close-add-proche-btn"
+                type="button"
+                onClick={() => setAddDependentOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={handleSaveDependent} className="space-y-3.5 text-xs font-bold">
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'الاسم واللقب للطرف القريب :' : 'Nom et Prénom du Proche :'}</label>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'الاسم واللقب :' : 'Nom et Prénom du Proche :'}</label>
                 <input
                   type="text"
                   required
                   value={dependentForm.name}
                   onChange={(e) => setDependentForm({ ...dependentForm, name: e.target.value })}
-                  placeholder="Ex: Adam Ben Abdallah"
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
+                  placeholder={isAr ? 'مثال: آدم بن عبد الله' : 'Ex: Adam Ben Abdallah'}
+                  className="w-full bg-slate-50 dark:bg-[#071322] border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 outline-none focus:border-[#00A896]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'صلة القرابة :' : 'Lien de Parenté :'}</label>
-                  <select
-                    value={dependentForm.relation}
-                    onChange={(e) => setDependentForm({ ...dependentForm, relation: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
-                  >
-                    <option value="ENFANT">{isAr ? 'ابن / ابنة' : 'Enfant'}</option>
-                    <option value="CONJOINT">{isAr ? 'الزوج / الزوجة' : 'Conjoint(e)'}</option>
-                    <option value="PARENT">{isAr ? 'الوالد / الوالدة' : 'Parent (Père/Mère)'}</option>
-                    <option value="AUTRE">{isAr ? 'شخص آخر تحت الكفالة' : 'Autre personne à charge'}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'فصيلة الدم :' : 'Groupe Sanguin :'}</label>
-                  <select
-                    value={dependentForm.bloodType}
-                    onChange={(e) => setDependentForm({ ...dependentForm, bloodType: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
-                  >
-                    <option value="O+">O+</option>
-                    <option value="A+">A+</option>
-                    <option value="B+">B+</option>
-                    <option value="AB+">AB+</option>
-                    <option value="O-">O-</option>
-                    <option value="A-">A-</option>
-                    <option value="B-">B-</option>
-                    <option value="AB-">AB-</option>
-                  </select>
+              {/* Relation Maw3idi 2x2 Pill Grid */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5">{isAr ? 'صلة القرابة :' : 'Lien de Parenté :'}</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'ENFANT', label: isAr ? 'ابن / ابنة' : 'Enfant' },
+                    { value: 'CONJOINT', label: isAr ? 'الزوج / الزوجة' : 'Conjoint(e)' },
+                    { value: 'PARENT', label: isAr ? 'الوالد / الوالدة' : 'Parent' },
+                    { value: 'AUTRE', label: isAr ? 'شخص آخر' : 'Autre proche' }
+                  ].map((opt) => {
+                    const active = dependentForm.relation === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setDependentForm({ ...dependentForm, relation: opt.value })}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer border flex items-center justify-center gap-1.5 ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white border-transparent shadow-xs'
+                            : 'bg-slate-50 dark:bg-[#071322] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-400'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'تاريخ الولادة :' : 'Date de Naissance :'}</label>
-                  <input
-                    type="date"
-                    required
-                    value={dependentForm.birthDate}
-                    onChange={(e) => setDependentForm({ ...dependentForm, birthDate: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
+              {/* Blood Type Maw3idi 4x2 Pill Grid */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5">{isAr ? 'فصيلة الدم :' : 'Groupe Sanguin :'}</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {BLOOD_TYPES.map((bt) => {
+                    const active = dependentForm.bloodType === bt;
+                    return (
+                      <button
+                        key={bt}
+                        type="button"
+                        onClick={() => setDependentForm({ ...dependentForm, bloodType: bt })}
+                        className={`py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white border-transparent shadow-xs'
+                            : 'bg-slate-50 dark:bg-[#071322] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-400'
+                        }`}
+                      >
+                        {bt}
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">{isAr ? 'الجنس :' : 'Sexe :'}</label>
-                  <select
-                    value={dependentForm.gender || ''}
-                    onChange={(e) => setDependentForm({ ...dependentForm, gender: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 outline-none"
-                  >
-                    <option value="">{isAr ? 'بدون تحديد / غير محدد' : 'Sans genre / Non spécifié'}</option>
-                    <option value="M">{isAr ? 'ذكر' : 'Masculin'}</option>
-                    <option value="F">{isAr ? 'أنثى' : 'Féminin'}</option>
-                  </select>
+              {/* Birth Date Modern Maw3idi Picker Button */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5">{isAr ? 'تاريخ الولادة :' : 'Date de Naissance :'}</label>
+                <button
+                  type="button"
+                  onClick={openDepDatePicker}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#071322] hover:border-teal-400 text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[#0086cd] dark:text-cyan-400" />
+                    <span className={dependentForm.birthDate ? '' : 'text-slate-400 font-medium'}>
+                      {formattedDepBirthDate}
+                    </span>
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                </button>
+              </div>
+
+              {/* Gender Maw3idi Segmented Pill Selector */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5">{isAr ? 'الجنس :' : 'Sexe :'}</label>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                  {[
+                    { value: '', label: isAr ? 'غير محدد' : 'Non spécifié' },
+                    { value: 'M', label: isAr ? 'ذكر' : 'Homme' },
+                    { value: 'F', label: isAr ? 'أنثى' : 'Femme' }
+                  ].map((opt) => {
+                    const active = (dependentForm.gender || '') === opt.value;
+                    return (
+                      <button
+                        key={opt.value || 'none'}
+                        type="button"
+                        onClick={() => setDependentForm({ ...dependentForm, gender: opt.value })}
+                        className={`py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3 shrink-0" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -2232,20 +2328,162 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                 <button
                   type="button"
                   onClick={() => setAddDependentOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 cursor-pointer"
                 >
-                  Annuler
+                  {isAr ? 'إلغاء' : 'Annuler'}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer active:scale-95"
+                  className="px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-sm cursor-pointer active:scale-95"
                 >
-                  Enregistrer le Proche
+                  {isAr ? 'حفظ فرد العائلة' : 'Enregistrer le Proche'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* MODERN MAW3IDI DEPENDENT BIRTH DATE BOTTOM-SHEET PICKER */}
+      {depDateSheetOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          onClick={() => setDepDateSheetOpen(false)}
+          className="fixed inset-0 z-[10050] bg-slate-950/60 flex items-end sm:items-center justify-center animate-fadeIn p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl w-full max-w-md flex flex-col overflow-hidden border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl"
+          >
+            <div className="bg-gradient-to-r from-[#0086cd] to-[#00a896] px-4 pt-3 pb-4 text-white space-y-2">
+              <div className="flex justify-center sm:hidden">
+                <span className="w-10 h-1 rounded-full bg-white/35" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-bold text-cyan-100 uppercase tracking-wider">
+                    {isAr ? 'تاريخ الولادة' : 'Date de Naissance'}
+                  </p>
+                  <h3 className="text-lg font-black tracking-tight mt-0.5">
+                    {String(Math.min(depDraftDay, depDaysInMonth)).padStart(2, '0')}{' '}
+                    {(isAr ? DEP_MONTHS_AR : DEP_MONTHS_FR)[depDraftMonth - 1]} {depDraftYear}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDepDateSheetOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 p-4">
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'اليوم' : 'Jour'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {depDaysList.map((d) => {
+                    const active = Math.min(depDraftDay, depDaysInMonth) === d;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setDepDraftDay(d)}
+                        className={`w-full py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {String(d).padStart(2, '0')}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'الشهر' : 'Mois'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {(isAr ? DEP_MONTHS_AR : DEP_MONTHS_FR).map((mName, idx) => {
+                    const mVal = idx + 1;
+                    const active = depDraftMonth === mVal;
+                    return (
+                      <button
+                        key={mVal}
+                        type="button"
+                        onClick={() => setDepDraftMonth(mVal)}
+                        className={`w-full py-2 px-1 rounded-xl text-xs font-extrabold cursor-pointer truncate ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {mName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col">
+                <span className="text-[10.5px] font-extrabold text-slate-400 text-center uppercase mb-1.5">
+                  {isAr ? 'السنة' : 'Année'}
+                </span>
+                <div className="h-44 overflow-y-auto no-scrollbar rounded-2xl bg-slate-50 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 p-1 space-y-1">
+                  {depYearsList.map((y) => {
+                    const active = depDraftYear === y;
+                    return (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => setDepDraftYear(y)}
+                        className={`w-full py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0086cd] to-[#00a896] text-white shadow-xs'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {y}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 pb-6 pt-2 flex items-center gap-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setDependentForm((prev) => ({ ...prev, birthDate: '' }));
+                  setDepDateSheetOpen(false);
+                }}
+                className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 cursor-pointer"
+              >
+                {isAr ? 'مسح' : 'Effacer'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const safeDay = Math.min(depDraftDay, depDaysInMonth);
+                  const iso = `${depDraftYear}-${String(depDraftMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+                  setDependentForm((prev) => ({ ...prev, birthDate: iso }));
+                  setDepDateSheetOpen(false);
+                }}
+                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-black text-white bg-gradient-to-r from-[#0086cd] to-[#00a896] shadow-md cursor-pointer"
+              >
+                {isAr ? 'تأكيد التاريخ' : 'Confirmer la date'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
     </div>
