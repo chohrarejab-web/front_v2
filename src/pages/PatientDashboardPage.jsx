@@ -261,13 +261,13 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
   // Forms state
   const [carnetForm, setCarnetForm] = useState({
-    bloodType: 'O+',
+    bloodType: '',
     allergies: '',
     chronicDiseases: '',
     emergencyName: '',
     emergencyPhone: '',
-    height: 168,
-    weight: 64
+    height: '',
+    weight: ''
   });
 
   const [dependentForm, setDependentForm] = useState({
@@ -338,13 +338,13 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
         if (res.data.healthRecord) {
           const hr = res.data.healthRecord;
           setCarnetForm({
-            bloodType: hr.bloodType || 'O+',
+            bloodType: hr.bloodType || '',
             allergies: Array.isArray(hr.allergies) ? hr.allergies.join(', ') : (hr.allergies || ''),
             chronicDiseases: Array.isArray(hr.chronicDiseases) ? hr.chronicDiseases.join(', ') : (hr.chronicDiseases || ''),
             emergencyName: hr.emergencyContact?.name || '',
             emergencyPhone: hr.emergencyContact?.phone || '',
-            height: Number(hr.height) || 168,
-            weight: Number(hr.weight) || 64
+            height: hr.height ? Number(hr.height) : '',
+            weight: hr.weight ? Number(hr.weight) : ''
           });
         }
         if (isManual) {
@@ -393,13 +393,13 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           if (res.data.healthRecord) {
             const hr = res.data.healthRecord;
             setCarnetForm({
-              bloodType: hr.bloodType || 'O+',
+              bloodType: hr.bloodType || '',
               allergies: Array.isArray(hr.allergies) ? hr.allergies.join(', ') : (hr.allergies || ''),
               chronicDiseases: Array.isArray(hr.chronicDiseases) ? hr.chronicDiseases.join(', ') : (hr.chronicDiseases || ''),
               emergencyName: hr.emergencyContact?.name || '',
               emergencyPhone: hr.emergencyContact?.phone || '',
-              height: Number(hr.height) || 168,
-              weight: Number(hr.weight) || 64
+              height: hr.height ? Number(hr.height) : '',
+              weight: hr.weight ? Number(hr.weight) : ''
             });
           }
         }
@@ -498,11 +498,11 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
       bloodType: carnetForm.bloodType || 'O+',
       allergies: carnetForm.allergies ? [carnetForm.allergies] : [],
       chronicDiseases: carnetForm.chronicDiseases ? [carnetForm.chronicDiseases] : [],
-      height: carnetForm.height || 168,
-      weight: carnetForm.weight || 64,
+      height: carnetForm.height ? Number(carnetForm.height) : null,
+      weight: carnetForm.weight ? Number(carnetForm.weight) : null,
       emergencyContact: {
         name: carnetForm.emergencyName || '',
-        relation: 'Contact d\'Urgence',
+        relation: '',
         phone: carnetForm.emergencyPhone || ''
       },
       vaccines: []
@@ -684,14 +684,14 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
     return activeUpcomingAppointments;
   }, [appointments, aptFilter, activeUpcomingAppointments]);
 
-  // BMI calculation (Poids / Taille^2) with safety checks against 0 / empty
+  // BMI calculation (Poids / Taille^2) — returns null until height & weight are set
   const bmi = useMemo(() => {
-    const rawH = Number(healthRecord?.height) || Number(carnetForm?.height) || 168;
-    const rawW = Number(healthRecord?.weight) || Number(carnetForm?.weight) || 64;
+    const rawH = Number(healthRecord?.height) || Number(carnetForm?.height) || 0;
+    const rawW = Number(healthRecord?.weight) || Number(carnetForm?.weight) || 0;
     const h = rawH / 100;
-    if (!h || h <= 0 || !rawW || rawW <= 0) return '22.7';
+    if (!h || h <= 0 || !rawW || rawW <= 0) return null;
     const val = (rawW / (h * h)).toFixed(1);
-    return isNaN(val) ? '22.7' : val;
+    return isNaN(val) ? null : val;
   }, [healthRecord, carnetForm]);
 
   // Handle Cancel Appointment
@@ -1132,13 +1132,17 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{isAr ? 'الدفتر الصحي' : 'Carnet de Santé'}</span>
             <span className="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-900">
-              {healthRecord.bloodType || 'O+'}
+              {healthRecord.bloodType || '--'}
             </span>
           </div>
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">{isAr ? 'الملف الرقمي INPDP' : 'Dossier Numérique INPDP'}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-              {Array.isArray(healthRecord.allergies) ? healthRecord.allergies.join(', ') : (healthRecord.allergies || 'Allergie Pénicilline')}
+              {Array.isArray(healthRecord.allergies) && healthRecord.allergies.length > 0
+                ? healthRecord.allergies.join(', ')
+                : (typeof healthRecord.allergies === 'string' && healthRecord.allergies.trim()
+                    ? healthRecord.allergies
+                    : (isAr ? 'لم يتم تعبئة الملف بعد' : 'Dossier non encore complété'))}
             </p>
           </div>
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
@@ -1204,7 +1208,7 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
               { id: 'rdv', label: isAr ? '📅 مواعيدي ومتابعة العلاج' : '📅 Mes Rendez-vous & Suivi', count: activeUpcomingAppointments.length },
               { id: 'historique', label: isAr ? '⌛ المواعيد السابقة (السجل)' : '⌛ Rendez-vous Passés', count: pastAppointments.length },
               { id: 'notifications', label: isAr ? '🔔 الإشعارات' : '🔔 Notifications', count: effectiveUnreadCount > 0 ? effectiveUnreadCount : (patientNotifications.length > 0 ? patientNotifications.length : undefined), isAlert: effectiveUnreadCount > 0 },
-              { id: 'carnet', label: isAr ? '🩸 الدفتر الصحي الرقمي' : '🩸 Carnet de Santé Numérique', badge: healthRecord.bloodType || 'O+' },
+              { id: 'carnet', label: isAr ? '🩸 الدفتر الصحي الرقمي' : '🩸 Carnet de Santé Numérique', badge: healthRecord.bloodType || undefined },
               { id: 'ordonnances', label: isAr ? '📝 محفظة الوصفات الطبية' : "📝 Portefeuille d'Ordonnances", count: prescriptions.length },
               { id: 'proches', label: isAr ? '👨‍👩‍👧‍👦 أفراد العائلة (الأقارب)' : '👨‍👩‍👧‍👦 Mes Proches (Famille)', count: dependents.length }
             ].map((tab) => (
@@ -1785,35 +1789,71 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             {/* Blood Type */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'فصيلة الدم' : 'Groupe Sanguin'}</span>
-              <div className="text-2xl font-black text-rose-600 dark:text-rose-400">{healthRecord.bloodType || 'O+'}</div>
-              <p className="text-[11px] text-slate-400">{isAr ? 'بطاقة متبرع معتمدة ومسجلة' : 'Carte de donneur validée'}</p>
+              {healthRecord.bloodType ? (
+                <>
+                  <div className="text-2xl font-black text-rose-600 dark:text-rose-400" dir="ltr">{healthRecord.bloodType}</div>
+                  <p className="text-[11px] text-slate-400">{isAr ? 'بطاقة متبرع معتمدة ومسجلة' : 'Carte de donneur validée'}</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-base font-black text-slate-400 dark:text-slate-500">{isAr ? 'غير محدد' : 'Non renseigné'}</div>
+                  <p className="text-[11px] text-slate-400">{isAr ? 'أضف فصيلة دمك من تعديل الدفتر' : 'Ajoutez votre groupe sanguin'}</p>
+                </>
+              )}
             </div>
 
             {/* BMI & Height/Weight */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'القياسات البدنية ومؤشر كتلة الجسم (IMC)' : 'Morphologie & IMC'}</span>
-              <div className="text-xl font-black text-teal-600 dark:text-teal-400">{bmi} <span className="text-xs font-normal">kg/m²</span></div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isAr ? <>القامة : <strong>{healthRecord.height || carnetForm.height || 168} سم</strong> &bull; الوزن : <strong>{healthRecord.weight || carnetForm.weight || 64} كغ</strong></> : <>Taille : <strong>{healthRecord.height || carnetForm.height || 168} cm</strong> &bull; Poids : <strong>{healthRecord.weight || carnetForm.weight || 64} kg</strong></>}
-              </p>
+              {bmi ? (
+                <>
+                  <div className="text-xl font-black text-teal-600 dark:text-teal-400" dir="ltr">{bmi} <span className="text-xs font-normal">kg/m²</span></div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {isAr
+                      ? <>القامة : <strong>{healthRecord.height || carnetForm.height} سم</strong> &bull; الوزن : <strong>{healthRecord.weight || carnetForm.weight} كغ</strong></>
+                      : <>Taille : <strong>{healthRecord.height || carnetForm.height} cm</strong> &bull; Poids : <strong>{healthRecord.weight || carnetForm.weight} kg</strong></>}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="text-base font-black text-slate-400 dark:text-slate-500">{isAr ? 'غير محدد' : 'Non renseigné'}</div>
+                  <p className="text-[11px] text-slate-400">
+                    {isAr ? 'أضف القامة والوزن لحساب مؤشر كتلة الجسم' : 'Ajoutez votre taille et poids'}
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Allergies */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'الحساسية المسجلة والمعروفة' : 'Allergies Connues'}</span>
-              <div className="font-extrabold text-slate-900 dark:text-white">
-                {Array.isArray(healthRecord.allergies) ? healthRecord.allergies.join(', ') : (healthRecord.allergies || 'Pénicilline (Urticaire sévère)')}
-              </div>
-              <p className="text-[11px] text-amber-600 font-bold">{isAr ? '⚠️ يتم تنبيه الأطباء تلقائياً عند حجز المواعيد' : '⚠️ Signalé aux praticiens lors des RDV'}</p>
+              {(() => {
+                const alg = Array.isArray(healthRecord.allergies) ? healthRecord.allergies.filter(Boolean).join(', ') : String(healthRecord.allergies || '').trim();
+                return alg ? (
+                  <>
+                    <div className="font-extrabold text-slate-900 dark:text-white">{alg}</div>
+                    <p className="text-[11px] text-amber-600 font-bold">{isAr ? '⚠️ يتم تنبيه الأطباء تلقائياً عند حجز المواعيد' : '⚠️ Signalé aux praticiens lors des RDV'}</p>
+                  </>
+                ) : (
+                  <p className="text-xs font-semibold text-slate-400">{isAr ? 'لا توجد حساسية مسجلة حالياً' : 'Aucune allergie renseignée'}</p>
+                );
+              })()}
             </div>
 
             {/* Chronic Diseases */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'الأمراض المزمنة (ALD)' : 'Affections Longue Durée (ALD)'}</span>
-              <div className="font-extrabold text-slate-900 dark:text-white">
-                {Array.isArray(healthRecord.chronicDiseases) ? healthRecord.chronicDiseases.join(', ') : (healthRecord.chronicDiseases || 'Hypertension Artérielle (HTA)')}
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{isAr ? 'التكفل بالكنام نشط وساري المفعول (CNAM)' : 'Prise en charge CNAM active'}</p>
+              {(() => {
+                const ald = Array.isArray(healthRecord.chronicDiseases) ? healthRecord.chronicDiseases.filter(Boolean).join(', ') : String(healthRecord.chronicDiseases || '').trim();
+                return ald ? (
+                  <>
+                    <div className="font-extrabold text-slate-900 dark:text-white">{ald}</div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{isAr ? 'التكفل بالكنام نشط وساري المفعول (CNAM)' : 'Prise en charge CNAM active'}</p>
+                  </>
+                ) : (
+                  <p className="text-xs font-semibold text-slate-400">{isAr ? 'لا توجد أمراض مزمنة مسجلة حالياً' : 'Aucune maladie chronique renseignée'}</p>
+                );
+              })()}
             </div>
           </div>
 
@@ -1821,41 +1861,52 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             {/* Emergency Contact Card */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
-              <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'الشخص المعين للاتصال في حالات الطوارئ' : 'Contact d\'Urgence Désigné'}</span>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-black text-sm text-slate-900 dark:text-white">
-                    {healthRecord.emergencyContact?.name || 'Moncef Ben Abdallah'}
-                  </h4>
-                  <p className="text-slate-500 font-bold">
-                    {healthRecord.emergencyContact?.relation || 'Époux'} &bull; <bdi dir="ltr">{healthRecord.emergencyContact?.phone || '+216 98 220 330'}</bdi>
-                  </p>
+              <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'الشخص المعين للاتصال في حالات الطوارئ' : "Contact d'Urgence Désigné"}</span>
+              {healthRecord.emergencyContact?.name || healthRecord.emergencyContact?.phone ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                      {healthRecord.emergencyContact?.name || (isAr ? 'جهة اتصال الطوارئ' : "Contact d'urgence")}
+                    </h4>
+                    <p className="text-slate-500 font-bold">
+                      {healthRecord.emergencyContact?.relation ? `${healthRecord.emergencyContact.relation} • ` : ''}
+                      <bdi dir="ltr">{healthRecord.emergencyContact?.phone || ''}</bdi>
+                    </p>
+                  </div>
+                  {healthRecord.emergencyContact?.phone && (
+                    <a
+                      href={`tel:${String(healthRecord.emergencyContact.phone).replace(/\s+/g, '')}`}
+                      className="p-2 bg-emerald-100 text-emerald-800 rounded-xl font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'اتصال' : 'Appeler'}</span>
+                    </a>
+                  )}
                 </div>
-                <a
-                  href={`tel:${healthRecord.emergencyContact?.phone || '+21698220330'}`}
-                  className="p-2 bg-emerald-100 text-emerald-800 rounded-xl font-bold flex items-center gap-1"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'اتصال' : 'Appeler'}</span>
-                </a>
-              </div>
+              ) : (
+                <p className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'لم يتم تعيين جهة اتصال للطوارئ بعد' : "Aucun contact d'urgence renseigné"}
+                </p>
+              )}
             </div>
 
             {/* Vaccines Summary */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="font-extrabold text-slate-400 uppercase tracking-wider text-[10px]">{isAr ? 'دفتر التلاقيح والتحصين' : 'Carnet de Vaccination'}</span>
-              <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                {(healthRecord.vaccines || [
-                  { name: 'Tétanos / Polio', date: '12/04/2023', validUntil: '2033' },
-                  { name: 'COVID-19 Bivalent', date: '05/11/2022', dose: 'Rappel' },
-                  { name: 'Grippe Saisonnière', date: '15/10/2025', dose: 'Annuel' }
-                ]).map((v, i) => (
-                  <li key={i} className="flex items-center justify-between">
-                    <span>💉 {v.name}</span>
-                    <span className="text-[11px] text-slate-400 font-mono">{v.date} ({v.validUntil ? `Valide jusqu'en ${v.validUntil}` : v.dose})</span>
-                  </li>
-                ))}
-              </ul>
+              {Array.isArray(healthRecord.vaccines) && healthRecord.vaccines.length > 0 ? (
+                <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                  {healthRecord.vaccines.map((v, i) => (
+                    <li key={i} className="flex items-center justify-between">
+                      <span>💉 {v.name}</span>
+                      <span className="text-[11px] text-slate-400 font-mono">{v.date} ({v.validUntil ? `Valide jusqu'en ${v.validUntil}` : v.dose})</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'لا توجد تلاقيح مسجلة حالياً' : 'Aucun vaccin enregistré pour le moment'}
+                </p>
+              )}
             </div>
           </div>
         </div>
