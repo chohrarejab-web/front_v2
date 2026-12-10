@@ -158,12 +158,6 @@ input:focus, textarea:focus {
   .cv-section {
     box-shadow: 0 2px 8px rgba(3, 43, 67, 0.06) !important;
   }
-  /* Promote sticky headers and fixed bars to dedicated GPU compositor layers */
-  header,
-  .sticky {
-    transform: translate3d(0, 0, 0);
-    backface-visibility: hidden;
-  }
   .animate-pulse {
     animation-duration: 2.8s;
   }

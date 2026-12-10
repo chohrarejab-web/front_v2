@@ -35,7 +35,7 @@ import { resolveDoctorName, resolveDoctorSpecialty, resolveDoctorCity } from '..
 import { triggerHaptic } from '../../utils/mobilePlatform';
 
 const QUICK_SPECIALTIES = [
-  { id: 'cardiology', Icon: HeartPulse, fr: 'Cardiologie', ar: 'أمراض القلب', badge: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400' },
+  { id: 'cardiology', Icon: HeartPulse, fr: 'Cardiologie', ar: 'القلب', badge: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400' },
   { id: 'pediatrics', Icon: Baby, fr: 'Pédiatrie', ar: 'طب الأطفال', badge: 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400' },
   { id: 'dentistry', Icon: Smile, fr: 'Dentiste', ar: 'طب الأسنان', badge: 'bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400' },
   { id: 'dermatology', Icon: Sparkles, fr: 'Dermato', ar: 'الجلدية', badge: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' },
@@ -67,9 +67,14 @@ export default function MobileAppHome({ onOpenLogin }) {
   const [nextAppointment, setNextAppointment] = useState(null);
 
   const firstName = useMemo(() => {
-    const raw = user?.name || user?.fullName || '';
-    return raw.trim().split(/\s+/)[0] || '';
-  }, [user]);
+    const raw = (user?.name || user?.fullName || '').trim();
+    if (!raw) return '';
+    const parts = raw.split(/\s+/);
+    if (/^(dr\.?|د\.?)$/i.test(parts[0]) && parts[1]) {
+      return `${isAr ? 'د.' : 'Dr.'} ${parts[1]}`;
+    }
+    return parts[0] || '';
+  }, [user, isAr]);
 
   const isDoctor = Boolean(
     user && (user.role === 'DOCTOR' || user.role === 'PRATICIEN' || user.doctorId)
