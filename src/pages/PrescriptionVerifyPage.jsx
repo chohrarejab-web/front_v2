@@ -1,28 +1,60 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { ShieldCheck, AlertTriangle, Printer, Check, MapPin, Building, Phone, Calendar, User, Clock, QrCode } from 'lucide-react';
+import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  AlertTriangle,
+  Printer,
+  MapPin,
+  QrCode,
+  Search,
+  FileCheck2,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2
+} from 'lucide-react';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function PrescriptionVerifyPage() {
   const { hash: paramHash } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { lang } = useLanguage();
+  const isAr = lang === 'ar';
+
   const queryHash = searchParams.get('hash');
   const queryId = searchParams.get('id');
   const encodedPayload = searchParams.get('d') || searchParams.get('data');
-  const hash = paramHash || queryHash || queryId || 'demo';
+  const urlCode = (paramHash || queryHash || queryId || '').trim();
 
+  const [manualCode, setManualCode] = useState(urlCode);
+  const [activeCode, setActiveCode] = useState(urlCode);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(urlCode || encodedPayload));
+
+  useEffect(() => {
+    setManualCode(urlCode);
+    setActiveCode(urlCode);
+  }, [urlCode]);
 
   useEffect(() => {
     let isCancelled = false;
 
+    // When opened directly without any code or QR payload, show the clean search/guide view
+    if (!activeCode && !encodedPayload) {
+      setData(null);
+      setError('');
+      setLoading(false);
+      return;
+    }
+
     async function verify() {
       setLoading(true);
       setError('');
+      setData(null);
 
-      // 0. Decode immediate compact URL payload if present (works cross-device & offline on smartphone)
+      // 0. Decode immediate compact URL payload if present (from scanned QR code)
       let parsedFromUrl = null;
       if (encodedPayload) {
         try {
@@ -32,25 +64,27 @@ export default function PrescriptionVerifyPage() {
             parsedFromUrl = {
               verified: true,
               certificate: {
-                prescriptionId: p.id || hash,
-                qrHash: p.h || hash,
+                prescriptionId: p.id || activeCode,
+                qrHash: p.h || activeCode,
                 date: p.dt || new Date().toLocaleDateString('fr-TN'),
                 status: 'ACTIVE',
                 authority: "Conseil National de l'Ordre des Médecins de Tunisie (CNOMT)",
-                cnamConvention: 'Conventionné CNAM — Filière Privée C1',
-                orderRegistration: p.o ? `TN-MED-${p.o}` : 'TN-MED-14092',
+                cnamConvention: 'Conventionné CNAM',
+                orderRegistration: p.o ? `TN-MED-${p.o}` : '',
                 patient: {
-                  maskedName: p.p ? p.p.split(' ').map((part, i) => i === 0 ? part : part[0] + '***').join(' ') : 'Patient B***',
+                  maskedName: p.p
+                    ? p.p.split(' ').map((part, i) => (i === 0 ? part : `${part[0]}***`)).join(' ')
+                    : (isAr ? 'مريض محمي' : 'Patient protégé'),
                   patientId: 'usr-patient'
                 },
                 doctor: {
-                  name: p.d || 'Dr. Selim Ben Ali',
-                  specialty: p.s || 'Cardiologie & Maladies Vasculaires',
-                  address: 'Centre Médical Ennasr 2, Tunis',
-                  phone: '+216 71 830 900',
-                  orderNumber: p.o || '14092'
+                  name: p.d || '',
+                  specialty: p.s || '',
+                  address: p.addr || '',
+                  phone: p.ph || '',
+                  orderNumber: p.o || ''
                 },
-                drugs: (p.rx || []).map(d => ({
+                drugs: (p.rx || []).map((d) => ({
                   name: d.n || d.name,
                   dose: d.d || d.dose,
                   moment: d.m || d.moment,
@@ -62,32 +96,34 @@ export default function PrescriptionVerifyPage() {
             };
             if (!isCancelled) setData(parsedFromUrl);
           }
-        } catch (e) {
+        } catch {
           try {
             const p = JSON.parse(atob(encodedPayload));
             if (p) {
               parsedFromUrl = {
                 verified: true,
                 certificate: {
-                  prescriptionId: p.id || hash,
-                  qrHash: p.h || hash,
+                  prescriptionId: p.id || activeCode,
+                  qrHash: p.h || activeCode,
                   date: p.dt || new Date().toLocaleDateString('fr-TN'),
                   status: 'ACTIVE',
                   authority: "Conseil National de l'Ordre des Médecins de Tunisie (CNOMT)",
-                  cnamConvention: 'Conventionné CNAM — Filière Privée C1',
-                  orderRegistration: p.o ? `TN-MED-${p.o}` : 'TN-MED-14092',
+                  cnamConvention: 'Conventionné CNAM',
+                  orderRegistration: p.o ? `TN-MED-${p.o}` : '',
                   patient: {
-                    maskedName: p.p ? p.p.split(' ').map((part, i) => i === 0 ? part : part[0] + '***').join(' ') : 'Patient B***',
+                    maskedName: p.p
+                      ? p.p.split(' ').map((part, i) => (i === 0 ? part : `${part[0]}***`)).join(' ')
+                      : (isAr ? 'مريض محمي' : 'Patient protégé'),
                     patientId: 'usr-patient'
                   },
                   doctor: {
-                    name: p.d || 'Dr. Selim Ben Ali',
-                    specialty: p.s || 'Cardiologie & Maladies Vasculaires',
-                    address: 'Centre Médical Ennasr 2, Tunis',
-                    phone: '+216 71 830 900',
-                    orderNumber: p.o || '14092'
+                    name: p.d || '',
+                    specialty: p.s || '',
+                    address: p.addr || '',
+                    phone: p.ph || '',
+                    orderNumber: p.o || ''
                   },
-                  drugs: (p.rx || []).map(d => ({
+                  drugs: (p.rx || []).map((d) => ({
                     name: d.n || d.name,
                     dose: d.d || d.dose,
                     moment: d.m || d.moment,
@@ -99,26 +135,27 @@ export default function PrescriptionVerifyPage() {
               };
               if (!isCancelled) setData(parsedFromUrl);
             }
-          } catch (e2) {}
+          } catch {}
         }
       }
 
-      // 1. Try fetching from backend API
+      // 1. Verify against backend API
       try {
-        const res = await api.verifyPrescription(hash || 'demo');
+        const res = await api.verifyPrescription(activeCode);
         if (res && (res.certificate || res.data || res.prescription)) {
           if (!isCancelled) setData(res);
           return;
         }
       } catch (err) {
-        // Fallback to local storage if API is offline or hash was freshly generated
+        // Fallback to localStorage if prescription was freshly created offline
         try {
           const stored = JSON.parse(localStorage.getItem('sahatn_prescriptions') || '[]');
-          const match = stored.find(p => 
-            p.qrHash === hash || 
-            p.id === hash || 
-            (hash && p.qrHash && (hash.includes(p.qrHash) || p.qrHash.includes(hash))) ||
-            (hash && p.id && (hash.includes(p.id) || p.id.includes(hash)))
+          const match = stored.find(
+            (p) =>
+              p.qrHash === activeCode ||
+              p.id === activeCode ||
+              (activeCode && p.qrHash && (activeCode.includes(p.qrHash) || p.qrHash.includes(activeCode))) ||
+              (activeCode && p.id && (activeCode.includes(p.id) || p.id.includes(activeCode)))
           );
           if (match) {
             if (!isCancelled) {
@@ -130,18 +167,20 @@ export default function PrescriptionVerifyPage() {
                   date: match.date,
                   status: match.status || 'ACTIVE',
                   authority: "Conseil National de l'Ordre des Médecins de Tunisie (CNOMT)",
-                  cnamConvention: match.cnamCode ? `Conventionné CNAM (${match.cnamCode})` : 'Conventionné CNAM — Filière C1',
-                  orderRegistration: match.orderNumber ? `TN-MED-${match.orderNumber}` : 'TN-MED-14092',
+                  cnamConvention: match.cnamCode ? `Conventionné CNAM (${match.cnamCode})` : 'Conventionné CNAM',
+                  orderRegistration: match.orderNumber ? `TN-MED-${match.orderNumber}` : '',
                   patient: {
-                    maskedName: match.patientName ? match.patientName.split(' ').map((p, i) => i === 0 ? p : p[0] + '***').join(' ') : 'Fatma B***',
+                    maskedName: match.patientName
+                      ? match.patientName.split(' ').map((p, i) => (i === 0 ? p : `${p[0]}***`)).join(' ')
+                      : (isAr ? 'مريض محمي' : 'Patient protégé'),
                     patientId: match.patientId || 'usr-patient'
                   },
                   doctor: {
-                    name: match.doctorName || 'Dr. Selim Ben Ali',
-                    specialty: match.specialty || 'Cardiologie & Maladies Vasculaires',
-                    address: match.cabinetAddress || 'Centre Médical Ennasr 2, Tunis',
-                    phone: match.cabinetPhone || '+216 71 830 900',
-                    orderNumber: match.orderNumber || '14092'
+                    name: match.doctorName || '',
+                    specialty: match.specialty || '',
+                    address: match.cabinetAddress || '',
+                    phone: match.cabinetPhone || '',
+                    orderNumber: match.orderNumber || ''
                   },
                   drugs: match.drugs || [],
                   medicalAdvice: match.medicalAdvice
@@ -150,46 +189,18 @@ export default function PrescriptionVerifyPage() {
             }
             return;
           }
-        } catch (e) {}
+        } catch {}
 
-        // If we already obtained a verified certificate from payload, don't error out
         if (parsedFromUrl) {
           return;
         }
 
-        // If demo
-        if (hash === 'demo' || !hash) {
-          if (!isCancelled) {
-            setData({
-              verified: true,
-              certificate: {
-                prescriptionId: 'ORD-2026-96460',
-                qrHash: 'sha256-a8f9c2e4b12d88',
-                date: new Date().toLocaleDateString('fr-TN'),
-                status: 'ACTIVE',
-                authority: "Conseil National de l'Ordre des Médecins de Tunisie (CNOMT)",
-                cnamConvention: 'Conventionné CNAM — Filière Privée C1',
-                orderRegistration: 'TN-MED-14092',
-                patient: { maskedName: 'Fatma B***' },
-                doctor: {
-                  name: 'Dr. Selim Ben Ali',
-                  specialty: 'Cardiologie & Maladies Vasculaires',
-                  address: 'Avenue Hédi Nouira, Ennasr 2, Tunis',
-                  phone: '+216 71 830 900'
-                },
-                drugs: [
-                  { name: 'KARDEGIC 160 mg', dose: '1 sachet / jour', moment: 'Le midi au milieu du repas', duration: '3 mois' },
-                  { name: 'INEXIUM 40 mg', dose: '1 gélule / jour', moment: 'Le matin à jeun', duration: '1 mois' },
-                  { name: 'TAHOR 20 mg', dose: '1 comprimé / jour', moment: 'Le soir au coucher', duration: '3 mois' }
-                ]
-              }
-            });
-          }
-          return;
-        }
-
         if (!isCancelled) {
-          setError(err.message || 'QR Code non reconnu ou ordonnance non répertoriée.');
+          setError(
+            isAr
+              ? 'رمز الوصفة غير موجود أو غير صالح. يرجى التأكد من الرمز المطبوع على الوصفة.'
+              : 'Code introuvable ou ordonnance non reconnue. Vérifiez le code imprimé sur le document.'
+          );
         }
       } finally {
         if (!isCancelled) setLoading(false);
@@ -201,158 +212,279 @@ export default function PrescriptionVerifyPage() {
     return () => {
       isCancelled = true;
     };
-  }, [hash, encodedPayload]);
+  }, [activeCode, encodedPayload, isAr]);
+
+  const handleVerifySubmit = (e) => {
+    e.preventDefault();
+    const cleaned = manualCode.trim();
+    if (!cleaned) return;
+    setActiveCode(cleaned);
+    navigate(`/verify/prescription/${encodeURIComponent(cleaned)}`, { replace: true });
+  };
 
   const cert = data?.certificate || data?.prescription;
   const doctor = cert?.doctor || {};
   const patientInfo = cert?.patient || {};
   const drugs = cert?.drugs || [];
+  const BackArrow = isAr ? ArrowRight : ArrowLeft;
 
   return (
-    <div className="flex-1 max-w-3xl w-full mx-auto px-4 py-8 sm:py-12 space-y-6">
-      
-      <div id="prescription-verify-sheet" className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 space-y-6 text-slate-800 dark:text-slate-100">
-        
-        {/* Verification Status Header */}
-        {loading ? (
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center gap-3">
-            <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Vérification cryptographique de l'ordonnance en cours...</span>
+    <div dir={isAr ? 'rtl' : 'ltr'} className="flex-1 max-w-2xl w-full mx-auto px-4 py-6 sm:py-10 pb-24 space-y-5">
+      <div
+        id="prescription-verify-sheet"
+        className="bg-white dark:bg-[#0c1a2e] rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200 dark:border-slate-800 space-y-5 text-slate-800 dark:text-slate-100"
+      >
+        {/* Top Header */}
+        <div className="flex items-start gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0086cd] to-[#00a896] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <QrCode className="w-6 h-6" />
+          </span>
+          <div className="text-start min-w-0">
+            <h1 className="text-base sm:text-xl font-black text-[#002b49] dark:text-white leading-tight">
+              {isAr ? 'التحقق من صحة الوصفة الطبية' : "Vérifier une ordonnance"}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed">
+              {isAr
+                ? 'أداة للمرضى والصيادلة للتأكد من أن الوصفة الإلكترونية صادرة رسمياً عن طبيب مسجل في موعدي.'
+                : "Permet aux patients et aux pharmaciens de vérifier qu'une ordonnance électronique est authentique et émise par un médecin Maw3idi."}
+            </p>
           </div>
-        ) : error ? (
-          <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 rounded-2xl flex items-center gap-3 text-rose-800 dark:text-rose-200">
-            <AlertTriangle className="w-8 h-8 text-rose-600 shrink-0" />
-            <div>
-              <h3 className="font-black text-sm">Alerte : Document Non Certifié ou Falsifié</h3>
-              <p className="text-xs text-rose-600 dark:text-rose-300 mt-0.5">{error}</p>
-            </div>
-          </div>
-        ) : (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-800 dark:text-emerald-200">
-            <ShieldCheck className="w-8 h-8 text-emerald-600 shrink-0" />
-            <div>
-              <h3 className="font-black text-sm flex items-center gap-1.5">
-                <span>✓ Ordonnance Officielle Certifiée Conforme</span>
-                <span className="text-[10px] bg-emerald-200/60 dark:bg-emerald-900/80 text-emerald-900 dark:text-emerald-100 px-2 py-0.5 rounded-full font-mono font-bold">AUTHENTIQUE</span>
-              </h3>
-              <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5">
-                {cert?.authority || "Conseil National de l'Ordre des Médecins de Tunisie (CNOMT)"} &bull; Système National Maw3idi
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Certificate Body */}
-        {cert && !error && (
-          <div className="p-6 border-2 border-slate-200 dark:border-slate-700 rounded-2xl space-y-4 text-xs bg-slate-50/50 dark:bg-slate-900/40">
-            
-            {/* Doctor Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-3 gap-2">
-              <div>
-                <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>{doctor.name || 'Dr. Selim Ben Ali'}</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                </h2>
-                <p className="text-teal-700 dark:text-teal-400 font-bold text-xs mt-0.5">
-                  {doctor.specialty || 'Cardiologie & Maladies Vasculaires'} &bull; {cert.orderRegistration || 'TN-MED-14092'}
-                </p>
-                <p className="text-slate-500 text-[11px] mt-0.5 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-slate-400" />
-                  <span>{doctor.address || 'Centre Médical Ennasr 2, Tunis'}</span>
-                </p>
-              </div>
-              <div className="text-left sm:text-right font-mono">
-                <span className="font-bold text-slate-400 text-[10px] block uppercase">Empreinte Cryptographique</span>
-                <p className="text-xs font-black text-[#00A896] break-all">{cert.qrHash || hash || 'sha256-verified'}</p>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Réf : {cert.prescriptionId || 'ORD-OFFICIELLE'}</span>
-              </div>
-            </div>
-
-            {/* Patient & Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Bénéficiaire</span>
-                <p className="font-black text-slate-800 dark:text-slate-100 text-xs mt-0.5">
-                  {patientInfo.maskedName || 'Patient Bénéficiaire'} <span className="text-[10px] font-normal text-slate-400">(Protégé Secret Médical)</span>
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Date de Délivrance</span>
-                <p className="font-black text-slate-800 dark:text-slate-100 text-xs mt-0.5">
-                  {cert.date || new Date().toLocaleDateString('fr-TN')}
-                </p>
-              </div>
-            </div>
-
-            {/* Prescribed Drugs */}
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
-              <h4 className="font-black text-xs text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
-                <span>💊</span>
-                <span>Prescription Médicamenteuse Validée ({drugs.length} médicament(s)) :</span>
-              </h4>
-
-              <div className="space-y-2">
-                {drugs.length > 0 ? (
-                  drugs.map((d, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border-l-4 border-teal-500 border border-slate-100 dark:border-slate-700 space-y-0.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-slate-800 dark:text-slate-100 text-xs">
-                          {idx + 1}. {d.name} {d.dose ? `— ${d.dose}` : ''}
-                        </span>
-                        {d.nonSubstituable && (
-                          <span className="text-[9px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 px-1.5 py-0.2 rounded">
-                            Non Substituable
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                        {d.moment ? `Posologie : ${d.moment}` : ''}
-                        {d.duration ? ` • Durée : ${d.duration}` : ''}
-                        {d.form ? ` (${d.form})` : ''}
-                      </p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-slate-500 italic text-xs">Aucun médicament répertorié.</p>
-                )}
-              </div>
-            </div>
-
-            {/* Medical Advice */}
-            {cert.medicalAdvice && (
-              <div className="p-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-xl border border-teal-200 dark:border-teal-800 text-[11px] text-teal-900 dark:text-teal-200">
-                <span className="font-bold block">📌 Recommandations du Médecin :</span>
-                <p className="mt-0.5 italic">{cert.medicalAdvice}</p>
-              </div>
-            )}
-
-            {/* Footer Seal & Actions */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
-              <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Vérification électronique certifiée &bull; {cert.cnamConvention || 'CNAM Conventionné'}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-[#00A896] hover:bg-[#008F80] text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95 text-xs print:hidden no-print"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Imprimer l'Attestation</span>
-              </button>
-            </div>
-
-          </div>
-        )}
-
-        <div className="text-center pt-2 print:hidden no-print">
-          <Link to="/" className="text-xs text-[#0086cd] hover:text-[#0070ab] font-bold hover:underline">
-            &larr; Retour à l'accueil Maw3idi (موعدي)
-          </Link>
         </div>
 
-      </div>
+        {/* Search / Manual Verification Code Form */}
+        <form onSubmit={handleVerifySubmit} className="space-y-2.5">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 text-start">
+            {isAr ? 'أدخل رمز الوصفة (الموجود أسفل رمز QR)' : "Saisissez le code de l'ordonnance (sous le QR Code)"}
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={manualCode}
+                onChange={(e) => setManualCode(e.target.value)}
+                placeholder={isAr ? 'مثال: ORD-2026-XXXXX' : 'Ex : ORD-2026-XXXXX'}
+                className="w-full h-11 ps-10 pe-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#071322] text-slate-900 dark:text-white placeholder-slate-400 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-[#00a896] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!manualCode.trim() || loading}
+              className="h-11 px-5 rounded-xl bg-gradient-to-r from-[#0086cd] to-[#00a896] hover:opacity-95 disabled:opacity-50 text-white text-xs sm:text-sm font-black shadow-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] transition-transform"
+            >
+              <FileCheck2 className="w-4 h-4" />
+              <span>{isAr ? 'تحقق الآن' : 'Vérifier'}</span>
+            </button>
+          </div>
+        </form>
 
+        {/* Empty / Guide State (when no code has been searched yet) */}
+        {!loading && !error && !cert && (
+          <div className="bg-slate-50/80 dark:bg-[#071322] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 space-y-3 text-start">
+            <h2 className="text-xs font-black text-slate-800 dark:text-slate-100">
+              {isAr ? 'كيف تعمل خدمة التحقق؟' : 'Comment utiliser la vérification ?'}
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                <span>
+                  {isAr
+                    ? 'كل وصفة يصدرها طبيب عبر موعدي تحتوي على رمز QR ورمز مرجعي فريد.'
+                    : 'Chaque ordonnance créée par un médecin sur Maw3idi porte un QR Code et un code unique.'}
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                <span>
+                  {isAr
+                    ? 'امسح رمز QR بكاميرا هاتفك أو أدخل الرمز أعلاه للتحقق الفوري من صحتها.'
+                    : 'Scannez le QR Code avec votre téléphone ou saisissez le code ci-dessus.'}
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                <span>
+                  {isAr
+                    ? 'تحمي هذه الخدمة المريض والصيدلي من أي تلاعب أو تزوير للوصفات الطبية.'
+                    : 'Cette vérification protège patients et pharmaciens contre toute falsification.'}
+                </span>
+              </li>
+            </ul>
+          </div>
+        )}
+
+        {/* Loading State */}
+        {loading && (
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center gap-3">
+            <div className="w-5 h-5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              {isAr ? 'جاري التحقق من الوصفة...' : "Vérification de l'ordonnance en cours..."}
+            </span>
+          </div>
+        )}
+
+        {/* Error State */}
+        {!loading && error && (
+          <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl flex items-start gap-3 text-rose-800 dark:text-rose-200 text-start">
+            <AlertTriangle className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-black text-xs sm:text-sm">
+                {isAr ? 'وصفة غير معتمدة أو غير موجودة' : 'Ordonnance non reconnue'}
+              </h3>
+              <p className="text-xs text-rose-600 dark:text-rose-300 mt-0.5 leading-relaxed">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Verified Certificate Result */}
+        {!loading && !error && cert && (
+          <>
+            <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-800 dark:text-emerald-200 text-start">
+              <ShieldCheck className="w-7 h-7 text-emerald-600 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="font-black text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+                  <span>{isAr ? '✓ وصفة طبية أصلية ومعتمدة' : '✓ Ordonnance Authentique & Validée'}</span>
+                </h3>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  {isAr ? 'مسجلة وموثقة عبر منصة موعدي الطبية' : 'Certifiée via la plateforme médicale Maw3idi'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-4 text-xs bg-slate-50/50 dark:bg-slate-900/40 text-start">
+              {/* Doctor Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-3 gap-2">
+                <div>
+                  <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>{doctor.name || (isAr ? 'طبيب موعدي' : 'Médecin Maw3idi')}</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                  </h2>
+                  {doctor.specialty && (
+                    <p className="text-teal-700 dark:text-teal-400 font-bold text-xs mt-0.5">
+                      {doctor.specialty}
+                      {cert.orderRegistration ? ` • ${cert.orderRegistration}` : ''}
+                    </p>
+                  )}
+                  {doctor.address && (
+                    <p className="text-slate-500 text-[11px] mt-0.5 flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span>{doctor.address}</span>
+                    </p>
+                  )}
+                </div>
+                <div className="text-start sm:text-end font-mono">
+                  <span className="font-bold text-slate-400 text-[10px] block uppercase">
+                    {isAr ? 'رمز التحقق' : 'Code de vérification'}
+                  </span>
+                  <p className="text-xs font-black text-[#00A896] break-all">
+                    {cert.prescriptionId || activeCode}
+                  </p>
+                </div>
+              </div>
+
+              {/* Patient & Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                    {isAr ? 'المريض' : 'Patient'}
+                  </span>
+                  <p className="font-black text-slate-800 dark:text-slate-100 text-xs mt-0.5">
+                    {patientInfo.maskedName || (isAr ? 'مريض محمي' : 'Patient protégé')}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                    {isAr ? 'تاريخ الوصفة' : 'Date de délivrance'}
+                  </span>
+                  <p className="font-black text-slate-800 dark:text-slate-100 text-xs mt-0.5">
+                    {cert.date || new Date().toLocaleDateString('fr-TN')}
+                  </p>
+                </div>
+              </div>
+
+              {/* Prescribed Drugs */}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
+                <h4 className="font-black text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <span>💊</span>
+                  <span>
+                    {isAr
+                      ? `الأدوية الموصوفة (${drugs.length})`
+                      : `Médicaments prescrits (${drugs.length})`}
+                  </span>
+                </h4>
+
+                <div className="space-y-2">
+                  {drugs.length > 0 ? (
+                    drugs.map((d, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border-s-4 border-teal-500 border border-slate-100 dark:border-slate-700 space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-slate-800 dark:text-slate-100 text-xs">
+                            {idx + 1}. {d.name} {d.dose ? `— ${d.dose}` : ''}
+                          </span>
+                          {d.nonSubstituable && (
+                            <span className="text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 px-1.5 py-0.5 rounded shrink-0">
+                              {isAr ? 'غير قابل للاستبدال' : 'Non substituable'}
+                            </span>
+                          )}
+                        </div>
+                        {(d.moment || d.duration || d.form) && (
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                            {d.moment ? `${isAr ? 'طريقة الاستعمال' : 'Posologie'} : ${d.moment}` : ''}
+                            {d.duration ? ` • ${isAr ? 'المدة' : 'Durée'} : ${d.duration}` : ''}
+                            {d.form ? ` (${d.form})` : ''}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-slate-500 italic text-xs">
+                      {isAr ? 'لا توجد أدوية مسجلة.' : 'Aucun médicament répertorié.'}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Medical Advice */}
+              {cert.medicalAdvice && (
+                <div className="p-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-xl border border-teal-200 dark:border-teal-800 text-[11px] text-teal-900 dark:text-teal-200">
+                  <span className="font-bold block">
+                    {isAr ? '📌 توصيات الطبيب :' : '📌 Recommandations du médecin :'}
+                  </span>
+                  <p className="mt-0.5 italic">{cert.medicalAdvice}</p>
+                </div>
+              )}
+
+              {/* Footer Actions */}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[10.5px] font-semibold text-slate-400">
+                  {cert.cnamConvention || 'Maw3idi'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3.5 py-2 bg-[#00A896] hover:bg-[#008F80] text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95 text-xs print:hidden no-print"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'طباعة الشهادة' : "Imprimer l'attestation"}</span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        <div className="text-center pt-1 print:hidden no-print">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs text-[#0086cd] hover:text-[#0070ab] font-bold hover:underline"
+          >
+            <BackArrow className="w-3.5 h-3.5" />
+            <span>{isAr ? 'العودة إلى الرئيسية' : "Retour à l'accueil"}</span>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
