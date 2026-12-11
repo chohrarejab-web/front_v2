@@ -912,18 +912,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
               {isAr ? 'مرحباً، ' : 'Bonjour, '}{user?.name || (demoMode ? (isAr ? 'فاطمة بن عبدالله' : 'Fatma Ben Abdallah') : (isAr ? 'مريض' : 'Patient'))} 👋
             </span>
-            {demoMode || user?.isVerified || user?.cnamIdentifiant ? (
-              <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                {isAr ? '✓ مريض معتمد في الكنام (CNAM)' : '✓ Patient Vérifié CNAM'}
-              </span>
-            ) : (
-              <span className="bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800">
-                {isAr ? 'حساب مريض نشط' : 'Compte Patient Actif'}
-              </span>
-            )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
-            <Shield className="w-3.5 h-3.5 text-teal-600" />
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             <span>{isAr ? 'ملف طبي رقمي محمي ومطابق لمعايير حماية المعطيات الشخصية بتونس (INPDP)' : 'Dossier Médical Numérique Protégé • Conforme loi INPDP Tunisie'}</span>
           </p>
         </div>
@@ -1028,12 +1018,6 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
         <div className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{isAr ? 'الموعد القادم' : 'Prochain RDV'}</span>
-            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${nextAppointment
-                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
-                : 'bg-slate-100 text-slate-500 border-slate-200'
-              }`}>
-              {nextAppointment ? (isAr ? 'مؤكد' : 'Confirmé') : (isAr ? 'لا يوجد' : 'Aucun')}
-            </span>
           </div>
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white truncate">
@@ -1131,9 +1115,6 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
         <div className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{isAr ? 'الدفتر الصحي' : 'Carnet de Santé'}</span>
-            <span className="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-900">
-              {healthRecord.bloodType || '--'}
-            </span>
           </div>
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">{isAr ? 'الملف الرقمي INPDP' : 'Dossier Numérique INPDP'}</h3>
