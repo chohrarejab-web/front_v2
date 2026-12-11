@@ -2196,8 +2196,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
       {/* ════════════════ 9. MODAL: MODIFIER CARNET DE SANTÉ ════════════════ */}
       {editCarnetOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-fadeIn">
-          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-[9990] animate-fadeIn">
+          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-5 pb-7 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>🩸</span> <span>{isAr ? 'تحديث الدفتر الصحي الرقمي' : 'Mettre à jour mon Carnet de Santé'}</span>
@@ -2230,7 +2230,7 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                             : 'bg-slate-50 dark:bg-[#071322] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-400'
                         }`}
                       >
-                        {bt}
+                        <span dir="ltr">{bt}</span>
                       </button>
                     );
                   })}
@@ -2325,8 +2325,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
       {/* ════════════════ 10. MODAL: AJOUTER UN PROCHE ════════════════ */}
       {addDependentOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-fadeIn">
-          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="fixed inset-0 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 z-[9990] animate-fadeIn">
+          <div className="gpu-sheet bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[88dvh] overflow-y-auto p-5 pb-7 sm:p-6 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>👨‍👩‍👧‍👦</span> <span>{isAr ? 'إضافة فرد من العائلة' : 'Ajouter un Membre de la Famille'}</span>
@@ -2401,7 +2401,7 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                             : 'bg-slate-50 dark:bg-[#071322] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-400'
                         }`}
                       >
-                        {bt}
+                        <span dir="ltr">{bt}</span>
                       </button>
                     );
                   })}
