@@ -582,10 +582,21 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
 
   // Scrollable tabs ref + scroll indicator state
   const tabsScrollRef = useRef(null);
+  const tabsSectionRef = useRef(null);
   const scrollTabsBy = (delta) => {
     const el = tabsScrollRef.current;
     if (!el) return;
     el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+  const openTabAndScroll = (tabId) => {
+    setActiveTab(tabId);
+    setTimeout(() => {
+      try {
+        tabsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const btn = document.getElementById('tab-btn-' + tabId);
+        btn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } catch {}
+    }, 60);
   };
 
   // Notifications for the current patient (strictly exclude pre-registration broadcasts & unrelated doctor delays)
@@ -1112,7 +1123,10 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
         })()}
 
         {/* Card 3: Carnet de Santé */}
-        <div className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
+        <div
+          onClick={() => openTabAndScroll('carnet')}
+          className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 cursor-pointer active:scale-[0.99] transition-transform"
+        >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{isAr ? 'الدفتر الصحي' : 'Carnet de Santé'}</span>
           </div>
@@ -1129,7 +1143,11 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
             <span className="text-emerald-600 dark:text-emerald-400 font-black">{isAr ? '✓ محمي وسري' : '✓ Sécurisé'}</span>
             <button
-              onClick={() => setActiveTab('carnet')}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openTabAndScroll('carnet');
+              }}
               className="text-[11px] font-extrabold text-[#0086cd] hover:underline cursor-pointer flex items-center gap-1"
             >
               <span>{isAr ? 'معاينة' : 'Consulter'}</span>
@@ -1139,7 +1157,10 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
         </div>
 
         {/* Card 4: Ordonnances Actives */}
-        <div className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
+        <div
+          onClick={() => openTabAndScroll('ordonnances')}
+          className="bg-white dark:bg-[#0c162d] p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 cursor-pointer active:scale-[0.99] transition-transform"
+        >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{isAr ? 'الوصفات الطبية' : 'Ordonnances'}</span>
             <span className="bg-teal-50 dark:bg-teal-950/60 text-[#00A896] text-[10px] font-black px-2 py-0.5 rounded-full border border-teal-200 dark:border-teal-800">
@@ -1155,7 +1176,11 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
             <span className="text-slate-500 dark:text-slate-400 font-bold">{isAr ? 'الصيدلية المركزية' : 'Pharmacie Centrale'}</span>
             <button
-              onClick={() => setActiveTab('ordonnances')}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openTabAndScroll('ordonnances');
+              }}
               className="text-[11px] font-extrabold text-[#00a896] hover:underline cursor-pointer flex items-center gap-1"
             >
               <span>{isAr ? 'عرض' : 'Voir'}</span>
@@ -1167,7 +1192,7 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
       </div>
 
       {/* ════════════════ 2. SEGMENTED NAVIGATION TABS WITH VISIBLE SCROLL ARROWS & BAR ════════════════ */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-3xl p-2 sm:p-2.5 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1.5">
+      <div ref={tabsSectionRef} className="scroll-mt-20 bg-white dark:bg-[#0c162d] rounded-3xl p-2 sm:p-2.5 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1.5">
         <div className="relative flex items-center gap-1">
           {/* Scroll Left Arrow */}
           <button
