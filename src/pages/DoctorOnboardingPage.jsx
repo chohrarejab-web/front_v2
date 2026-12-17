@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
-  PenTool, X,
+  PenTool, Stamp, ScanLine, X,
   Heart, Search, Loader2, Lock, Eye, EyeOff, MapPin, Building, Phone, DollarSign, 
   CheckCircle2, Shield, ArrowRight, ArrowLeft, Check, Award, Sparkles, Navigation, Globe, Map,
   Upload, Download, FileText, GraduationCap, Plus, Trash2, Camera, User, Stethoscope, ChevronDown,
@@ -13,6 +13,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import DayNightToggle from '../components/common/DayNightToggle';
+import DoctorBrandLogo from '../components/doctor/DoctorBrandLogo';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
 import SpecialtyDropdown from '../components/common/SpecialtyDropdown';
 import { translateText, isArabicText } from '../services/translator';
@@ -114,6 +115,8 @@ export default function DoctorOnboardingPage() {
       cvFileData: '',
       signature: '',
       signatureData: '',
+      stamp: '',
+      stampData: '',
       // Step 4: Subscription Plan
       offer: defaultPlan?.id || 'pro',
       billingCycle: 'monthly'
@@ -306,6 +309,10 @@ export default function DoctorOnboardingPage() {
   const signatureCanvasRef = useRef(null);
   const [showDrawSignatureModal, setShowDrawSignatureModal] = useState(false);
   const [isDrawingSig, setIsDrawingSig] = useState(false);
+  const stampFileInputRef = useRef(null);
+  const stampCanvasRef = useRef(null);
+  const [showDrawStampModal, setShowDrawStampModal] = useState(false);
+  const [isDrawingStamp, setIsDrawingStamp] = useState(false);
   const [newDiplomaInput, setNewDiplomaInput] = useState('');
   const [diplomaCategory, setDiplomaCategory] = useState('all'); // 'all', 'specialty', 'universal'
   const [diplomaSearch, setDiplomaSearch] = useState('');
@@ -360,6 +367,76 @@ export default function DoctorOnboardingPage() {
       localStorage.removeItem('sahatn_doctor_signature');
       window.dispatchEvent(new CustomEvent('sahatn:doctor-signature-updated', { detail: { signature: '' } }));
     } catch (e) {}
+  };
+
+  // ════════ CACHET MÉDICAL PROFESSIONNEL (UPLOAD & TRACÉ) ════════
+  const handleStampUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg(isAr ? 'حجم ملف الختم يتجاوز الحد الأقصى (10 ميغابايت).' : 'Le fichier de cachet dépasse la taille maximale (10 Mo).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const stampVal = reader.result;
+      setFormData(prev => ({ ...prev, stamp: stampVal, stampData: stampVal }));
+      setErrorMsg('');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleClearStamp = () => {
+    setFormData(prev => ({ ...prev, stamp: '', stampData: '' }));
+  };
+
+  const startDrawingStamp = (e) => {
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    ctx.beginPath();
+    ctx.moveTo((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+    ctx.strokeStyle = '#1e40af';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    setIsDrawingStamp(true);
+  };
+
+  const drawStamp = (e) => {
+    if (!isDrawingStamp) return;
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    ctx.lineTo((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+    ctx.stroke();
+  };
+
+  const stopDrawingStamp = () => setIsDrawingStamp(false);
+
+  const clearCanvasStamp = () => {
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const saveDrawnStamp = () => {
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const stampVal = canvas.toDataURL('image/png');
+    setFormData(prev => ({ ...prev, stamp: stampVal, stampData: stampVal }));
+    setShowDrawStampModal(false);
   };
 
   const startDrawingSig = (e) => {
@@ -908,6 +985,8 @@ export default function DoctorOnboardingPage() {
         cvFileData: formData.cvFileData,
         signature: formData.signature || formData.signatureData || '',
         signatureData: formData.signatureData || formData.signature || '',
+        stamp: formData.stamp || formData.stampData || '',
+        stampData: formData.stampData || formData.stamp || '',
         // Step 4 Subscription Plan
         offer: formData.offer,
         billingCycle: formData.billingCycle,
@@ -1002,13 +1081,8 @@ export default function DoctorOnboardingPage() {
       <header className="bg-white/80 dark:bg-[#0b1b2b]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 py-3.5 px-4 sm:px-8">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#00A896] to-[#0086cd] flex items-center justify-center text-white shadow-xs">
-              <Heart className="w-4 h-4 fill-white" />
-            </div>
-            <span className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white shrink-0">
-              {isAr ? 'موعدي' : <>Maw<span className="text-[#00A896]">3idi</span></>}
-            </span>
-            <span className="hidden sm:inline-block bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-teal-200 dark:border-teal-800 ml-2 rtl:ml-0 rtl:mr-2">
+            <DoctorBrandLogo lang={lang} size="sm" theme="light" showProBadge={true} />
+            <span className="hidden sm:inline-block bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-teal-200 dark:border-teal-800 ml-1 rtl:ml-0 rtl:mr-1">
               {isAr ? 'تفعيل حساب الطبيب' : 'Activation Praticien'}
             </span>
           </Link>
@@ -2137,7 +2211,7 @@ export default function DoctorOnboardingPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-1.5">
                       <PenTool className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                      <span>{isAr ? 'الإمضاء والختم الرقمي المهني' : 'Signature Numérique & Cachet Professionnel'}</span>
+                      <span>{isAr ? 'الإمضاء الرقمي المهني' : 'Signature Numérique Professionnelle'}</span>
                     </h4>
 
                     {/* Retracer Button on the same line as the title */}
@@ -2184,8 +2258,97 @@ export default function DoctorOnboardingPage() {
                   {/* Insertion Description Text */}
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
                     {isAr
-                      ? 'أدخل إمضاءك الرقمي أو ختمك الطبي لاعتماد الوصفات والشهادات الطبية الرسمية (صورة أو رسم مباشر باليد). ستوضع على وصفاتك الطبية.'
-                      : 'Insérez votre signature numérique officielle ou votre cachet médical (image ou tracé direct). Elle sera apposée sur vos ordonnances.'}
+                      ? 'أدخل إمضاءك الرقمي الرسمي (صورة أو رسم مباشر باليد). سيوضع على وصفاتك الطبية.'
+                      : 'Insérez votre signature numérique officielle (image ou tracé direct). Elle sera apposée sur vos ordonnances.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* 3B. CACHET MÉDICAL PROFESSIONNEL (SÉPARÉ) */}
+              <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col sm:flex-row items-center sm:items-start gap-3.5 transition-all">
+                <div className="relative group shrink-0">
+                  {(formData.stamp || formData.stampData) ? (
+                    <>
+                      <div className="w-20 sm:w-24 h-14 sm:h-16 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-500/40 dark:border-blue-600/50 p-1.5 flex items-center justify-center shadow-xs overflow-hidden">
+                        <img
+                          src={formData.stamp || formData.stampData}
+                          alt="Cachet Médical"
+                          className="w-full h-full object-contain select-none"
+                        />
+                      </div>
+                      <span className={`absolute -bottom-1 ${isAr ? '-left-1' : '-right-1'} w-4.5 h-4.5 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-white text-[8px] font-black shadow-xs`}>
+                        ✓
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-20 sm:w-24 h-14 sm:h-16 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border-2 border-dashed border-blue-500/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-xs transition-colors group-hover:border-blue-500">
+                        <Stamp className="w-6 h-6 sm:w-7 sm:h-7" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => stampFileInputRef.current?.click()}
+                        className="absolute inset-0 bg-black/45 backdrop-blur-[1px] rounded-2xl opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white text-[9px] font-bold transition-opacity cursor-pointer gap-0.5 p-1 text-center"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'إضافة' : 'Ajouter'}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <div className={`space-y-1.5 flex-1 text-center ${isAr ? 'sm:text-right' : 'sm:text-left'} w-full`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-1.5">
+                      <Stamp className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>{isAr ? 'الختم الطبي للعيادة' : 'Cachet Médical du Cabinet'}</span>
+                    </h4>
+
+                    {(formData.stamp || formData.stampData) ? (
+                      <div className="flex items-center justify-center sm:justify-end gap-1.5 self-center sm:self-auto shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => stampFileInputRef.current?.click()}
+                          className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                        >
+                          <ScanLine className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'إعادة المسح' : 'Re-scanner'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleClearStamp}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center sm:justify-end gap-1.5 self-center sm:self-auto shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => stampFileInputRef.current?.click()}
+                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+                        >
+                          <ScanLine className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'مسح ضوئي للختم (Scanner)' : 'Scanner le cachet'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    ref={stampFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleStampUpload}
+                    className="hidden"
+                  />
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
+                    {isAr
+                      ? 'قم بمسح الختم الطبي الرسمي لعيادتك ضوئياً (صورة أو كاميرا). يُحفظ بشكل مستقل في قاعدة البيانات.'
+                      : 'Scannez ou importez votre cachet médical officiel (scanner uniquement). Il est sauvegardé séparément en base de données.'}
                   </p>
                 </div>
               </div>
@@ -2779,6 +2942,57 @@ export default function DoctorOnboardingPage() {
                   className="px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white text-xs font-black shadow-sm cursor-pointer transition-all active:scale-95"
                 >
                   {isAr ? 'اعتماد الإمضاء' : 'Valider la Signature'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ MODAL TRACÉ DE CACHET MÉDICAL ════════ */}
+      {showDrawStampModal && (
+        <div
+          className="fixed inset-0 z-[100000] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setShowDrawStampModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Stamp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>{isAr ? 'ارسم الختم الطبي للعيادة' : 'Tracer votre Cachet Médical'}</span>
+              </h4>
+              <button type="button" onClick={() => setShowDrawStampModal(false)} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="border-2 border-dashed border-blue-300 dark:border-blue-700 rounded-2xl p-2 bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+              <canvas
+                ref={stampCanvasRef}
+                width={380}
+                height={160}
+                onMouseDown={startDrawingStamp}
+                onMouseMove={drawStamp}
+                onMouseUp={stopDrawingStamp}
+                onMouseLeave={stopDrawingStamp}
+                onTouchStart={startDrawingStamp}
+                onTouchMove={drawStamp}
+                onTouchEnd={stopDrawingStamp}
+                className="touch-none bg-white dark:bg-slate-900 rounded-xl cursor-crosshair w-full h-40 shadow-inner"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button type="button" onClick={clearCanvasStamp} className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">
+                {isAr ? 'مسح وإعادة' : 'Effacer'}
+              </button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setShowDrawStampModal(false)} className="px-3.5 py-2 rounded-xl text-slate-500 text-xs font-bold cursor-pointer">
+                  {isAr ? 'إلغاء' : 'Annuler'}
+                </button>
+                <button type="button" onClick={saveDrawnStamp} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer">
+                  {isAr ? 'اعتماد الختم' : 'Valider le Cachet'}
                 </button>
               </div>
             </div>

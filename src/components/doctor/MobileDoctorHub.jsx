@@ -10,6 +10,7 @@ import {
   formatExactNotificationTime
 } from '../../locales/notificationTranslator';
 import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
+import DoctorBrandLogo from './DoctorBrandLogo';
 
 function resolveDoctorAvatar(avatar) {
   if (!avatar) return '/images/doctor_selim.avif';
@@ -130,15 +131,7 @@ export default function MobileDoctorHub({
         {/* Top Row: Brand + Controls */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/images/logo.png"
-              alt="Maw3idi"
-              className="w-10 h-10 rounded-xl bg-white p-1 shadow-sm object-contain"
-            />
-            <div className="leading-tight">
-              <div className="text-lg font-black tracking-tight text-white">Maw3idi</div>
-              <div className="text-[11px] font-bold text-teal-100">موعدي</div>
-            </div>
+            <DoctorBrandLogo lang={lang} size="md" theme="dark" showSubtitle={true} showProBadge={true} />
           </div>
 
           <div className="flex items-center gap-2">

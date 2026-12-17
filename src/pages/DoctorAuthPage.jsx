@@ -10,6 +10,7 @@ import DayNightToggle from '../components/common/DayNightToggle';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { extractDocumentCredentials } from '../utils/documentOcr';
 import Footer from '../components/common/Footer';
+import DoctorBrandLogo from '../components/doctor/DoctorBrandLogo';
 import { fetchWithFallback } from '../services/api';
 
 export default function DoctorAuthPage() {
@@ -30,17 +31,18 @@ export default function DoctorAuthPage() {
   const [isSignupSuccess, setIsSignupSuccess] = useState(false);
   const [successRecord, setSuccessRecord] = useState(null);
 
-  // Auto-clean active doctor session on Auth page arrival to guarantee zero forward-arrow leak
+  // Only clear doctor session on Auth page if explicitly logged out or locked;
+  // otherwise keep active doctor sessions signed in smoothly.
   useEffect(() => {
-    localStorage.removeItem('sahatn_doctor_authenticated');
-    sessionStorage.removeItem('sahatn_doctor_authenticated');
-    sessionStorage.removeItem('sahatn_doctor_active_session');
-    localStorage.removeItem('sahatn_doctor_user');
-    sessionStorage.removeItem('sahatn_doctor_session_locked');
-    if (typeof logout === 'function') {
-      try { logout(); } catch (e) {}
-    }
     if (isLocked || isLoggedOut) {
+      localStorage.removeItem('sahatn_doctor_authenticated');
+      sessionStorage.removeItem('sahatn_doctor_authenticated');
+      sessionStorage.removeItem('sahatn_doctor_active_session');
+      localStorage.removeItem('sahatn_doctor_user');
+      sessionStorage.removeItem('sahatn_doctor_session_locked');
+      if (typeof logout === 'function') {
+        try { logout(); } catch (e) {}
+      }
       setFormMode('signin');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -602,7 +604,7 @@ trailer
         setShowLoginModal(true);
       } else {
         const role = (res?.user?.role || '').toUpperCase();
-        const isDoc = role === 'DOCTOR' || role === 'PRATICIEN' || role === 'ADMIN' || role === 'SUPER_ADMIN' || Boolean(res?.user?.doctorId);
+        const isDoc = role === 'DOCTOR' || role === 'PRATICIEN' || role === 'SECRETAIRE' || role === 'SECRETARY' || role === 'ADMIN' || role === 'SUPER_ADMIN' || Boolean(res?.user?.doctorId);
         if (!isDoc) {
           setUnapprovedModal({
             isOpen: true,
@@ -671,16 +673,9 @@ trailer
         <header className="w-full border-b border-white/15 py-3 sm:py-3.5 transition-all relative z-50">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
 
-            {/* Brand Logo */}
+            {/* Brand Logo (Doctor Zone Stethoscope Emblem) */}
             <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0 min-w-0">
-              <img
-                src="/images/logo.png"
-                alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105 duration-300 bg-white/95 p-0.5 shrink-0"
-              />
-              <span className="text-base sm:text-3xl font-black text-white tracking-tight whitespace-nowrap">
-                {lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-              </span>
+              <DoctorBrandLogo lang={lang} size="lg" theme="dark" showProBadge={true} />
             </Link>
 
             {/* Right Action Buttons */}
@@ -1806,7 +1801,7 @@ trailer
                       targetRole="DOCTOR"
                       onSuccess={(authenticatedUser) => {
                         const role = (authenticatedUser?.role || '').toUpperCase();
-                        const isDoc = role === 'DOCTOR' || role === 'PRATICIEN' || role === 'ADMIN' || role === 'SUPER_ADMIN' || Boolean(authenticatedUser?.doctorId);
+                        const isDoc = role === 'DOCTOR' || role === 'PRATICIEN' || role === 'SECRETAIRE' || role === 'SECRETARY' || role === 'ADMIN' || role === 'SUPER_ADMIN' || Boolean(authenticatedUser?.doctorId);
                         if (!isDoc) {
                           setUnapprovedModal({
                             isOpen: true,

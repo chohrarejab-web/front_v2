@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
+import { validateDaySchedule } from '../../../utils/scheduleValidation';
 
 const DAY_LABELS = {
   lundi: { fr: 'Lundi', ar: 'الإثنين' },
@@ -180,12 +181,15 @@ export default function CabinetScheduleSection({
           const dayLabel = DAY_LABELS[d.key]?.[isAr ? 'ar' : 'fr'] || d.label;
           const hasPause = d.pauseEnd && d.pauseStart && d.pauseStart !== 'Sans coupure' && d.pauseStart !== '--';
           const hasAprem = d.apremEnd && d.apremStart && d.apremStart !== 'Après-midi fermé' && d.apremStart !== '--';
+          const dayErrors = validateDaySchedule(d, isAr);
 
           return (
             <div
               key={d.key}
               className={`rounded-2xl border p-3.5 space-y-3 transition-colors ${
-                d.isWork
+                dayErrors.length > 0
+                  ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-300 dark:border-rose-800 shadow-2xs'
+                  : d.isWork
                   ? 'bg-white dark:bg-[#0c1a2e] border-teal-200/80 dark:border-teal-900/60 shadow-2xs'
                   : 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 opacity-85'
               }`}
@@ -233,12 +237,16 @@ export default function CabinetScheduleSection({
                     <div className="grid grid-cols-2 gap-2" dir="ltr">
                       <input
                         type="time"
+                        min="06:00"
+                        max="12:00"
                         value={d.matinStart || '08:30'}
                         onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinStart', e.target.value)}
                         className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
                       />
                       <input
                         type="time"
+                        min="07:00"
+                        max={hasAprem ? '14:00' : '16:00'}
                         value={d.matinEnd || '13:00'}
                         onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinEnd', e.target.value)}
                         className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
@@ -336,12 +344,16 @@ export default function CabinetScheduleSection({
                       <div className="grid grid-cols-2 gap-2" dir="ltr">
                         <input
                           type="time"
+                          min="12:00"
+                          max="19:00"
                           value={d.apremStart || '14:00'}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremStart', e.target.value)}
                           className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
                         />
                         <input
                           type="time"
+                          min="13:00"
+                          max="22:00"
                           value={d.apremEnd || '18:30'}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremEnd', e.target.value)}
                           className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#00A896] outline-none"
@@ -349,6 +361,13 @@ export default function CabinetScheduleSection({
                       </div>
                     )}
                   </div>
+                  {dayErrors.length > 0 && (
+                    <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-2 text-[11px] font-bold text-rose-700 dark:text-rose-300 space-y-0.5">
+                      {dayErrors.map((err, eIdx) => (
+                        <div key={eIdx}>⚠️ {err}</div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-[11px] font-semibold text-slate-400 text-center py-1">
@@ -378,11 +397,16 @@ export default function CabinetScheduleSection({
               const dayLabel = DAY_LABELS[d.key]?.[isAr ? 'ar' : 'fr'] || d.label;
               const hasPause = d.pauseEnd && d.pauseStart && d.pauseStart !== 'Sans coupure' && d.pauseStart !== '--';
               const hasAprem = d.apremEnd && d.apremStart && d.apremStart !== 'Après-midi fermé' && d.apremStart !== '--';
+              const dayErrors = validateDaySchedule(d, isAr);
 
               return (
+                <React.Fragment key={d.key}>
                 <tr
-                  key={d.key}
-                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  className={`transition-colors ${
+                    dayErrors.length > 0
+                      ? 'bg-rose-50/50 dark:bg-rose-950/20'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                  }`}
                 >
                   {/* Jour */}
                   <td className="py-3.5 px-5 font-black text-slate-800 dark:text-white">
@@ -410,15 +434,19 @@ export default function CabinetScheduleSection({
                     <div className="inline-flex items-center gap-1.5 font-mono text-xs" dir="ltr">
                       <input
                         type="time"
+                        min="06:00"
+                        max="12:00"
                         value={d.matinStart || '08:30'}
                         disabled={!d.isWork}
                         onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinStart', e.target.value)}
                         className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:border-[#00A896] focus:ring-1 focus:ring-[#00A896]/30 outline-none transition-all cursor-pointer"
-                        title={isAr ? 'بداية فترة الصباح' : 'Début plage matin'}
+                        title={isAr ? 'بداية فترة الصباح (06:00 - 12:00)' : 'Début plage matin (06:00 – 12:00)'}
                       />
                       <span className="text-slate-400 font-sans font-bold">→</span>
                       <input
                         type="time"
+                        min="07:00"
+                        max={hasAprem ? '14:00' : '16:00'}
                         value={d.matinEnd || '13:00'}
                         disabled={!d.isWork}
                         onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'matinEnd', e.target.value)}
@@ -434,15 +462,19 @@ export default function CabinetScheduleSection({
                       <div className="inline-flex items-center gap-1.5 font-mono text-xs" dir="ltr">
                         <input
                           type="time"
+                          min="11:00"
+                          max="15:30"
                           value={d.pauseStart || '13:00'}
                           disabled={!d.isWork}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'pauseStart', e.target.value)}
                           className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:border-[#00A896] focus:ring-1 focus:ring-[#00A896]/30 outline-none transition-all cursor-pointer"
-                          title={isAr ? 'بداية استراحة الغداء' : 'Début pause déjeuner'}
+                          title={isAr ? 'بداية استراحة الغداء (11:00 - 15:30)' : 'Début pause déjeuner (11:00 – 15:30)'}
                         />
                         <span className="text-slate-400 font-sans font-bold">→</span>
                         <input
                           type="time"
+                          min="11:30"
+                          max="16:30"
                           value={d.pauseEnd || '14:00'}
                           disabled={!d.isWork}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'pauseEnd', e.target.value)}
@@ -494,20 +526,24 @@ export default function CabinetScheduleSection({
                       <div className="inline-flex items-center gap-1.5 font-mono text-xs" dir="ltr">
                         <input
                           type="time"
+                          min="12:00"
+                          max="19:00"
                           value={d.apremStart || '14:00'}
                           disabled={!d.isWork}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremStart', e.target.value)}
                           className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:border-[#00A896] focus:ring-1 focus:ring-[#00A896]/30 outline-none transition-all cursor-pointer"
-                          title={isAr ? 'بداية فترة بعد الظهر' : 'Début plage après-midi'}
+                          title={isAr ? 'بداية فترة بعد الظهر (12:00 - 19:00)' : 'Début plage après-midi (12:00 – 19:00)'}
                         />
                         <span className="text-slate-400 font-sans font-bold">→</span>
                         <input
                           type="time"
+                          min="13:00"
+                          max="22:00"
                           value={d.apremEnd || '18:30'}
                           disabled={!d.isWork}
                           onChange={(e) => onUpdateTime && onUpdateTime(d.key, 'apremEnd', e.target.value)}
                           className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:border-[#00A896] focus:ring-1 focus:ring-[#00A896]/30 outline-none transition-all cursor-pointer"
-                          title={isAr ? 'نهاية فترة بعد الظهر' : 'Fin plage après-midi'}
+                          title={isAr ? 'نهاية فترة بعد الظهر (حتى 22:00)' : 'Fin plage après-midi (≤ 22:00)'}
                         />
                         {d.isWork && (
                           <button
@@ -558,6 +594,14 @@ export default function CabinetScheduleSection({
                     />
                   </td>
                 </tr>
+                {dayErrors.length > 0 && (
+                  <tr className="bg-rose-50/70 dark:bg-rose-950/30">
+                    <td colSpan={6} className="px-5 py-2 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                      ⚠️ {dayErrors.join(' · ')}
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               );
             })}
           </tbody>

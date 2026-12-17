@@ -7,6 +7,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import DayNightToggle from '../common/DayNightToggle';
+import AdminBrandLogo from './AdminBrandLogo';
 import { useLanguage } from '../../context/LanguageContext';
 import api from '../../services/api';
 import {
@@ -35,14 +36,8 @@ export default function AdminHeader({
   const navigate = useNavigate();
   const [animatingLang, setAnimatingLang] = useState(false);
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (e) {
-      console.warn('Logout notice:', e);
-    }
-    localStorage.removeItem('sahatn_token');
-    localStorage.removeItem('sahatn_user');
+  const handleLogout = () => {
+    logout();
     sessionStorage.clear();
     navigate('/', { replace: true });
   };
@@ -137,21 +132,7 @@ CREATE TABLE IF NOT EXISTS users (
             className="flex items-center gap-2.5 px-2 py-1 rounded-2xl hover:bg-white/10 transition-all cursor-pointer group"
             title={lang === 'ar' ? "لوحة تحكم المشرف (الصفحة الرئيسية)" : "Console Administrateur (Page principale)"}
           >
-            <img
-              src="/images/logo.png"
-              alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl object-contain shadow-xs p-0.5 shrink-0 group-hover:scale-105 transition-transform bg-white/95"
-            />
-
-            <div className="leading-tight">
-              <div className="flex items-center gap-1.5 font-black text-white text-base tracking-tight group-hover:text-teal-100 transition-colors">
-                <span>{lang === 'ar' ? 'موعدي' : 'Maw3idi'}</span>
-                {lang !== 'ar' && <span className="font-normal font-sans text-sm">موعدي</span>}
-              </div>
-              <div className="text-[10px] font-bold text-teal-100 tracking-wider uppercase opacity-95">
-                {t('admin_console_title', 'MAW2IDI CONSOLE')}
-              </div>
-            </div>
+            <AdminBrandLogo />
           </Link>
         </div>
 
@@ -169,25 +150,6 @@ CREATE TABLE IF NOT EXISTS users (
             <Home className="w-3.5 h-3.5 text-white" />
             <span className="hidden sm:inline">{lang === 'ar' ? 'الرئيسية العامة' : 'Accueil Maw3idi'}</span>
           </Link>
-
-          {/* Button: Refresh Data / Actualiser */}
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              id="admin-header-refresh-btn"
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0 disabled:opacity-50"
-              title={lang === 'ar' ? 'تحديث البيانات' : 'Actualiser les données'}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-white ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{lang === 'ar' ? 'تحديث' : 'Actualiser'}</span>
-            </button>
-          )}
-
-
-
-
 
           {/* Notification Bell */}
           <div className="relative" ref={notifRef}>

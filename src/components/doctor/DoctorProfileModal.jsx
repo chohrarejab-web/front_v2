@@ -4,15 +4,16 @@ import {
   X, Camera, Upload, Download, Eye, Trash2, Check, Save, User, Stethoscope, 
   MapPin, Phone, DollarSign, Shield, Video, Award, FileText, 
   ExternalLink, Sparkles, AlertCircle, ChevronDown,
-  GraduationCap, Microscope, Languages, Plus, PenTool,
+  GraduationCap, Microscope, Languages, Plus, PenTool, Stamp, ScanLine,
   Map, Crosshair, RotateCcw, Search, Loader2
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getActiveApiUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import VoiceMicButton from '../common/VoiceMicButton';
 import { 
   SPECIALTIES, GOVERNORATES_AR, LOCATIONS, TUNISIAN_GOVERNORATES,
   TUNISIA_COORDINATES, getCoordinatesByLocation, getDoctorCoordinates 
@@ -123,6 +124,60 @@ export default function DoctorProfileModal({
   const [showDrawSignatureModal, setShowDrawSignatureModal] = useState(false);
   const [isDrawingSig, setIsDrawingSig] = useState(false);
   const [savingSig, setSavingSig] = useState(false);
+  const stampFileInputRef = useRef(null);
+  const stampCanvasRef = useRef(null);
+  const [showDrawStampModal, setShowDrawStampModal] = useState(false);
+  const [isDrawingStamp, setIsDrawingStamp] = useState(false);
+  const [sigImgBroken, setSigImgBroken] = useState(false);
+  const [stampImgBroken, setStampImgBroken] = useState(false);
+
+  const resolveMediaSrc = (val) => {
+    if (!val || typeof val !== 'string') return '';
+    if (val.startsWith('data:') || val.startsWith('http://') || val.startsWith('https://')) return val;
+    if (val.startsWith('/api/')) {
+      const base = (getActiveApiUrl && getActiveApiUrl()) || '';
+      return base ? `${base.replace(/\/$/, '')}${val}` : val;
+    }
+    return val;
+  };
+
+  // Form states (declared before any hooks referencing formData to prevent TDZ)
+  const [formData, setFormData] = useState({
+    name: '',
+    title: '',
+    specialty: '',
+    specialty_fr: '',
+    specialty_ar: '',
+    city: 'Tunis',
+    delegation: '',
+    address: '',
+    lat: 36.8065,
+    lng: 10.1815,
+    phone: '',
+    email: '',
+    fee: '70',
+    cnam: true,
+    cnamCode: '',
+    telehealth: false,
+    avatar: '',
+    bio: '',
+    bioAr: '',
+    diplomas: [],
+    equipment: [],
+    languages: "Français, Arabe",
+    accessibility: "",
+    cvFileName: '',
+    cvFileData: '',
+    signature: '',
+    signatureData: '',
+    stamp: '',
+    stampData: '',
+    rating: '0.0',
+    reviewsCount: 0
+  });
+
+  useEffect(() => { setSigImgBroken(false); }, [formData.signature, formData.signatureData]);
+  useEffect(() => { setStampImgBroken(false); }, [formData.stamp, formData.stampData]);
   const closeTimeoutRef = useRef(null);
   const delegationWrapperRef = useRef(null);
 
@@ -131,6 +186,66 @@ export default function DoctorProfileModal({
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [activeTab, setActiveTab] = useState('general'); // 'general' | 'cabinet' | 'bio'
+  const formBodyScrollRef = useRef(null);
+  const initialSnapshotRef = useRef(null);
+  const [showUnsavedConfirm, setShowUnsavedConfirm] = useState(false);
+
+  const serializeComparableForm = (fd) => {
+    try {
+      return JSON.stringify({
+        name: fd.name || '',
+        title: fd.title || '',
+        specialty: fd.specialty || '',
+        city: fd.city || '',
+        delegation: fd.delegation || '',
+        address: fd.address || '',
+        phone: fd.phone || '',
+        email: fd.email || '',
+        fee: String(fd.fee ?? ''),
+        cnam: Boolean(fd.cnam),
+        cnamCode: fd.cnamCode || '',
+        telehealth: Boolean(fd.telehealth),
+        bio: fd.bio || '',
+        bioAr: fd.bioAr || '',
+        diplomas: fd.diplomas || [],
+        equipment: fd.equipment || [],
+        languages: fd.languages || '',
+        accessibility: fd.accessibility || '',
+        lat: fd.lat ?? null,
+        lng: fd.lng ?? null
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!initialSnapshotRef.current) return false;
+    return serializeComparableForm(formData) !== initialSnapshotRef.current;
+  }, [formData]);
+
+  const requestClose = () => {
+    if (hasUnsavedChanges && !saving) {
+      setShowUnsavedConfirm(true);
+      return;
+    }
+    setShowUnsavedConfirm(false);
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShowUnsavedConfirm(false);
+      initialSnapshotRef.current = null;
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (formBodyScrollRef.current) {
+      formBodyScrollRef.current.scrollTop = 0;
+      formBodyScrollRef.current.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [activeTab, isOpen]);
   const [showDelegationSuggestions, setShowDelegationSuggestions] = useState(false);
   const [citySheetOpen, setCitySheetOpen] = useState(false);
   const [citySheetSearch, setCitySheetSearch] = useState('');
@@ -153,12 +268,16 @@ export default function DoctorProfileModal({
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.key === 'Escape' || e.key === 'Esc') && isOpen) {
-        onClose();
+        if (showUnsavedConfirm) {
+          setShowUnsavedConfirm(false);
+        } else {
+          requestClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, hasUnsavedChanges, saving, showUnsavedConfirm]);
 
   // Cleanup auto-close timer on unmount
   useEffect(() => {
@@ -178,45 +297,6 @@ export default function DoctorProfileModal({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Form states
-  const [formData, setFormData] = useState({
-    name: 'Dr. Selim Ben Ali',
-    title: 'Ancien Interne des Hôpitaux de Tunis',
-    specialty: 'Cardiologie & Maladies Vasculaires',
-    specialty_fr: 'Cardiologie & Maladies Vasculaires',
-    specialty_ar: 'أخصائي أمراض القلب والأوعية الدموية',
-    city: 'Tunis',
-    delegation: 'Ennasr 2',
-    address: 'Avenue Hédi Nouira, Résidence Les Palmiers, Bloc B, Ennasr 2, 2037 Tunis',
-    lat: 36.8742,
-    lng: 10.1583,
-    phone: '+216 71 830 120',
-    email: 'drselimbenali@sahatn.tn',
-    fee: '70',
-    cnam: true,
-    telehealth: true,
-    avatar: '/images/doctor_selim.avif',
-    bio: 'Spécialiste en cardiologie clinique, échocardiographie Doppler haute résolution et suivi des pathologies cardiovasculaires. Consultation sur rendez-vous au cabinet ou téléconsultation sécurisée.',
-    bioAr: '',
-    diplomas: [
-      "Diplôme d'État de Docteur en Médecine",
-      "Diplôme d'Études Spécialisées",
-      "Membre de l'Ordre des Médecins de Tunisie"
-    ],
-    equipment: [
-      "Cabinet informatisé",
-      "Équipement d'examen spécialisé"
-    ],
-    languages: "Français, Arabe, Anglais",
-    accessibility: "Accès PMR / Ascenseur Étage 2",
-    cvFileName: '',
-    cvFileData: '',
-    signature: '',
-    signatureData: '',
-    rating: '4.95',
-    reviewsCount: 41
-  });
 
   const [newDiplomaInput, setNewDiplomaInput] = useState('');
   const [newEquipmentInput, setNewEquipmentInput] = useState('');
@@ -304,7 +384,8 @@ export default function DoctorProfileModal({
     const matchedSpec = rawSpec ? findBestSpecialtyMatch(rawSpec) : null;
     const resolvedCoords = getDoctorCoordinates(doc);
 
-    setFormData(prev => ({
+    setFormData(prev => {
+      const nextState = {
       ...prev,
       name: doc.name ? formatDoctorName(doc.name, isAr) : prev.name,
       title: doc.title || prev.title,
@@ -330,6 +411,7 @@ export default function DoctorProfileModal({
         return String(num);
       })(),
       cnam: doc.cnam !== undefined ? Boolean(doc.cnam) : prev.cnam,
+      cnamCode: doc.cnamCode || doc.cnam_code || prev.cnamCode || '',
       telehealth: doc.telehealth !== undefined ? Boolean(doc.telehealth) : prev.telehealth,
       avatar: doc.avatar || doc.image || prev.avatar,
       bio: doc.bio || doc.presentation || prev.bio,
@@ -353,9 +435,14 @@ export default function DoctorProfileModal({
       cvFileData: doc.cvFileData || doc.cv_file_data || prev.cvFileData || '',
       signature: doc.signature || doc.signatureData || (typeof localStorage !== 'undefined' ? localStorage.getItem(`sahatn_doctor_signature_${doc.id || doc.uuid || 'doc-1'}`) : '') || '',
       signatureData: doc.signatureData || doc.signature || (typeof localStorage !== 'undefined' ? localStorage.getItem(`sahatn_doctor_signature_${doc.id || doc.uuid || 'doc-1'}`) : '') || '',
+      stamp: doc.stamp || doc.stampData || (typeof localStorage !== 'undefined' ? localStorage.getItem(`sahatn_doctor_stamp_${doc.id || doc.uuid || 'doc-1'}`) : '') || '',
+      stampData: doc.stampData || doc.stamp || (typeof localStorage !== 'undefined' ? localStorage.getItem(`sahatn_doctor_stamp_${doc.id || doc.uuid || 'doc-1'}`) : '') || '',
       rating: doc.rating ? String(doc.rating) : prev.rating,
       reviewsCount: doc.reviews_count || doc.reviewsCount || prev.reviewsCount
-    }));
+    };
+    initialSnapshotRef.current = serializeComparableForm(nextState);
+    return nextState;
+    });
   };
 
   // ════════ REVERSE-GEOCODING & LOCATION EXTRACTION HANDLER ════════
@@ -719,6 +806,136 @@ export default function DoctorProfileModal({
     }
   };
 
+  // ════════ SEPARATED STAMP (CACHET) HANDLERS ════════
+  const handleStampUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg(isAr ? 'حجم صورة الختم يجب ألا يتجاوز 5 ميغابايت.' : 'La taille du cachet ne doit pas dépasser 5 Mo.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const stampVal = reader.result;
+      setFormData(prev => ({ ...prev, stamp: stampVal, stampData: stampVal }));
+      setErrorMsg('');
+      const currentDocId = formData.id || formData.uuid || doctorId || user?.doctorId || 'doc-1';
+      try {
+        localStorage.setItem(`sahatn_doctor_stamp_${currentDocId}`, stampVal);
+        window.dispatchEvent(new CustomEvent('sahatn:doctor-stamp-updated', { detail: { doctorId: currentDocId, stamp: stampVal } }));
+      } catch {}
+      try {
+        const res = await api.updateDoctor(currentDocId, { stamp: stampVal, stampData: stampVal });
+        if (res && res.success) {
+          setSuccessMsg(isAr ? 'تم حفظ الختم الطبي بنجاح في قاعدة البيانات !' : 'Cachet médical importé et enregistré dans la base de données !');
+          if (onDoctorUpdated) {
+            onDoctorUpdated(res.doctor || { ...formData, id: currentDocId, stamp: stampVal, stampData: stampVal });
+          }
+        }
+      } catch (err) {
+        console.warn('Erreur sauvegarde cachet en base:', err);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleClearStamp = async (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const currentDocId = formData.id || formData.uuid || doctorId || user?.doctorId || 'doc-1';
+    setFormData(prev => ({ ...prev, stamp: '', stampData: '' }));
+    try {
+      localStorage.removeItem(`sahatn_doctor_stamp_${currentDocId}`);
+      window.dispatchEvent(new CustomEvent('sahatn:doctor-stamp-updated', { detail: { doctorId: currentDocId, stamp: '' } }));
+    } catch {}
+    try {
+      const res = await api.updateDoctor(currentDocId, { stamp: '', stampData: '' });
+      if (res && res.success) {
+        setSuccessMsg(isAr ? 'تم حذف الختم الطبي من ملفك وقاعدة البيانات.' : 'Cachet médical supprimé du dossier et de la base de données.');
+        if (onDoctorUpdated) {
+          onDoctorUpdated(res.doctor || { ...formData, id: currentDocId, stamp: '', stampData: '' });
+        }
+      }
+    } catch (err) {
+      console.warn('Erreur suppression cachet en base:', err);
+    }
+  };
+
+  const startDrawingStamp = (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    ctx.beginPath();
+    ctx.moveTo((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+    ctx.strokeStyle = '#1e40af';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    setIsDrawingStamp(true);
+  };
+
+  const drawStamp = (e) => {
+    if (!isDrawingStamp) return;
+    if (e && e.stopPropagation) e.stopPropagation();
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    ctx.lineTo((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+    ctx.stroke();
+  };
+
+  const stopDrawingStamp = (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    setIsDrawingStamp(false);
+  };
+
+  const clearCanvasStamp = (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const saveDrawnStamp = async (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const canvas = stampCanvasRef.current;
+    if (!canvas) return;
+    const stampVal = canvas.toDataURL('image/png');
+    setSavingStamp(true);
+    setFormData(prev => ({ ...prev, stamp: stampVal, stampData: stampVal }));
+    const currentDocId = formData.id || formData.uuid || doctorId || user?.doctorId || 'doc-1';
+    try {
+      localStorage.setItem(`sahatn_doctor_stamp_${currentDocId}`, stampVal);
+      window.dispatchEvent(new CustomEvent('sahatn:doctor-stamp-updated', { detail: { doctorId: currentDocId, stamp: stampVal } }));
+    } catch {}
+    try {
+      const res = await api.updateDoctor(currentDocId, { stamp: stampVal, stampData: stampVal });
+      if (res && res.success) {
+        setSuccessMsg(isAr ? 'تم اعتماد وحفظ الختم الطبي بنجاح في قاعدة البيانات !' : 'Cachet médical validé et enregistré dans la base de données !');
+        if (onDoctorUpdated) {
+          onDoctorUpdated(res.doctor || { ...formData, id: currentDocId, stamp: stampVal, stampData: stampVal });
+        }
+      }
+    } catch (err) {
+      console.warn('Erreur sauvegarde cachet tracé:', err);
+    } finally {
+      setSavingStamp(false);
+      setShowDrawStampModal(false);
+    }
+  };
+
   const startDrawingSig = (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     const canvas = signatureCanvasRef.current;
@@ -1068,6 +1285,7 @@ export default function DoctorProfileModal({
         email: formData.email.trim(),
         fee: finalFee,
         cnam: formData.cnam,
+        cnamCode: formData.cnam ? String(formData.cnamCode || '').trim() : '',
         telehealth: formData.telehealth,
         avatar: formData.avatar,
         image: formData.avatar,
@@ -1082,14 +1300,21 @@ export default function DoctorProfileModal({
         cvFileName: formData.cvFileName || '',
         cvFileData: formData.cvFileData || '',
         signature: formData.signature || formData.signatureData || '',
-        signatureData: formData.signatureData || formData.signature || ''
+        signatureData: formData.signatureData || formData.signature || '',
+        stamp: formData.stamp || formData.stampData || '',
+        stampData: formData.stampData || formData.stamp || ''
       };
 
       if (payload.signature) {
         try {
-          localStorage.setItem('sahatn_doctor_signature', payload.signature);
           localStorage.setItem(`sahatn_doctor_signature_${targetDocId}`, payload.signature);
-          window.dispatchEvent(new CustomEvent('sahatn:doctor-signature-updated', { detail: { signature: payload.signature } }));
+          window.dispatchEvent(new CustomEvent('sahatn:doctor-signature-updated', { detail: { doctorId: targetDocId, signature: payload.signature } }));
+        } catch (e) {}
+      }
+      if (payload.stamp) {
+        try {
+          localStorage.setItem(`sahatn_doctor_stamp_${targetDocId}`, payload.stamp);
+          window.dispatchEvent(new CustomEvent('sahatn:doctor-stamp-updated', { detail: { doctorId: targetDocId, stamp: payload.stamp } }));
         } catch (e) {}
       }
 
@@ -1124,6 +1349,10 @@ export default function DoctorProfileModal({
           onDoctorUpdated(res.doctor || { ...formData, id: targetDocId });
         }
 
+        // Marquer le formulaire comme enregistré (plus de modifications en attente)
+        initialSnapshotRef.current = serializeComparableForm(formData);
+        setShowUnsavedConfirm(false);
+
         // Fermeture automatique du modal après enregistrement réussi
         closeTimeoutRef.current = setTimeout(() => {
           onClose();
@@ -1156,7 +1385,7 @@ export default function DoctorProfileModal({
   const modalContent = (
     <div 
       className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
+      onClick={requestClose}
     >
       
       <div 
@@ -1189,7 +1418,7 @@ export default function DoctorProfileModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
             >
@@ -1241,7 +1470,7 @@ export default function DoctorProfileModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        <form ref={formBodyScrollRef} onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
           
           {/* ════════ TAB 1: GÉNÉRAL & PHOTO ════════ */}
           {activeTab === 'general' && (
@@ -1345,19 +1574,20 @@ export default function DoctorProfileModal({
               <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col sm:flex-row items-center sm:items-start gap-3.5 transition-all">
                 {/* Signature Icon / Preview Box (+30% Width Landscape & Hover 'Aperçu') */}
                 <div className="relative group shrink-0">
-                  {(formData.signature || formData.signatureData) ? (
+                  {((formData.signature || formData.signatureData) && !sigImgBroken) ? (
                     <>
                       <div className="w-20 sm:w-24 h-14 sm:h-16 rounded-2xl bg-white dark:bg-slate-900 border-2 border-teal-500/40 dark:border-teal-600/50 p-1.5 flex items-center justify-center shadow-xs overflow-hidden">
                         <img
-                          src={formData.signature || formData.signatureData}
+                          src={resolveMediaSrc(formData.signature || formData.signatureData)}
                           alt="Signature Praticien"
+                          onError={() => setSigImgBroken(true)}
                           className="w-full h-full object-contain select-none"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const sig = formData.signature || formData.signatureData;
+                          const sig = resolveMediaSrc(formData.signature || formData.signatureData);
                           const w = window.open('');
                           if (w) {
                             w.document.write(`<img src="${sig}" style="max-width:300px; margin:40px auto; display:block; border:1px solid #ccc; padding:20px; border-radius:12px;" />`);
@@ -1398,7 +1628,7 @@ export default function DoctorProfileModal({
                     <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                       <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                         <PenTool className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                        <span>{isAr ? 'الإمضاء والختم الرقمي المهني' : 'Signature Numérique & Cachet Professionnel'}</span>
+                        <span>{isAr ? 'الإمضاء الرقمي المهني' : 'Signature Numérique Professionnelle'}</span>
                       </h3>
                       {(formData.signature || formData.signatureData) && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
@@ -1490,8 +1720,132 @@ export default function DoctorProfileModal({
                   {/* Insertion Description Text */}
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
                     {isAr
-                      ? 'أدخل إمضاءك الرقمي أو ختمك الطبي لاعتماد الوصفات والشهادات الطبية الرسمية (صورة أو رسم مباشر باليد). ستوضع على وصفاتك الطبية.'
-                      : 'Insérez votre signature numérique officielle ou votre cachet médical (image ou tracé direct). Elle sera apposée sur vos ordonnances.'}
+                      ? 'أدخل إمضاءك الرقمي الرسمي (صورة أو رسم مباشر باليد). سيوضع على وصفاتك الطبية.'
+                      : 'Insérez votre signature numérique officielle (image ou tracé direct). Elle sera apposée sur vos ordonnances.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Separated Cachet Médical Card */}
+              <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col sm:flex-row items-center sm:items-start gap-3.5 transition-all">
+                <div className="relative group shrink-0">
+                  {((formData.stamp || formData.stampData) && !stampImgBroken) ? (
+                    <>
+                      <div className="w-20 sm:w-24 h-14 sm:h-16 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-500/40 dark:border-blue-600/50 p-1.5 flex items-center justify-center shadow-xs overflow-hidden">
+                        <img
+                          src={resolveMediaSrc(formData.stamp || formData.stampData)}
+                          alt="Cachet Médical"
+                          onError={() => setStampImgBroken(true)}
+                          className="w-full h-full object-contain select-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const st = resolveMediaSrc(formData.stamp || formData.stampData);
+                          const w = window.open('');
+                          if (w) {
+                            w.document.write(`<img src="${st}" style="max-width:300px; margin:40px auto; display:block; border:1px solid #ccc; padding:20px; border-radius:12px;" />`);
+                          }
+                        }}
+                        className="absolute inset-0 bg-black/45 backdrop-blur-[1px] rounded-2xl opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white text-[9px] font-bold transition-opacity cursor-pointer gap-0.5"
+                        title={isAr ? 'معاينة الختم' : 'Aperçu du cachet'}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'معاينة' : 'Aperçu'}</span>
+                      </button>
+                      <span className={`absolute -bottom-1 ${isAr ? '-left-1' : '-right-1'} w-4.5 h-4.5 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full flex items-center justify-center text-white text-[8px] font-black shadow-xs`}>
+                        ✓
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-20 sm:w-24 h-14 sm:h-16 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border-2 border-dashed border-blue-500/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-xs transition-colors group-hover:border-blue-500">
+                        <Stamp className="w-6 h-6 sm:w-7 sm:h-7" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => stampFileInputRef.current?.click()}
+                        className="absolute inset-0 bg-black/45 backdrop-blur-[1px] rounded-2xl opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white text-[9px] font-bold transition-opacity cursor-pointer gap-0.5 p-1 text-center"
+                        title={isAr ? 'إضافة ختم طبي' : 'Ajouter un cachet'}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'إضافة' : 'Ajouter'}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <div className={`space-y-1.5 flex-1 text-center ${isAr ? 'sm:text-right' : 'sm:text-left'} w-full`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                      <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <Stamp className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <span>{isAr ? 'الختم الطبي للعيادة' : 'Cachet Médical du Cabinet'}</span>
+                      </h3>
+                      {(formData.stamp || formData.stampData) && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                          <Check className="w-3 h-3" />
+                          <span>{isAr ? 'مسجل بقاعدة البيانات' : 'Enregistré en base'}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {((formData.stamp || formData.stampData) && !stampImgBroken) ? (
+                      <div className="flex items-center justify-center sm:justify-end gap-1.5 self-center sm:self-auto shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            stampFileInputRef.current?.click();
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                        >
+                          <ScanLine className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'إعادة المسح الضوئي' : 'Re-scanner le cachet'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearStamp(e);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>{isAr ? 'حذف' : 'Supprimer'}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center sm:justify-end gap-1.5 self-center sm:self-auto shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            stampFileInputRef.current?.click();
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+                        >
+                          <ScanLine className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'مسح ضوئي للختم (Scanner)' : 'Scanner le cachet'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    ref={stampFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleStampUpload}
+                    className="hidden"
+                  />
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
+                    {isAr
+                      ? 'قم بمسح الختم الطبي الرسمي لعيادتك ضوئياً (صورة أو كاميرا). يُحفظ بشكل مستقل في قاعدة البيانات ويظهر بشكل عائم على الوصفات.'
+                      : 'Scannez ou importez la photo de votre cachet médical officiel (scanner uniquement). Il est sauvegardé en base et positionnable librement sur vos ordonnances.'}
                   </p>
                 </div>
               </div>
@@ -2046,6 +2400,24 @@ export default function DoctorProfileModal({
                   </div>
                 </div>
 
+                {/* CNAM Code Input (shown side-by-side ONLY when Conventionné CNAM is checked) */}
+                {formData.cnam && (
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/30 dark:bg-emerald-950/15 flex flex-col justify-center gap-1.5 animate-in fade-in duration-150">
+                    <label className="text-[11px] font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isAr ? 'رمز التعاقد مع الكنام (Code CNAM) :' : 'Code CNAM du Praticien :'}</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.cnamCode || ''}
+                      onChange={(e) => setFormData(prev => ({ ...prev, cnamCode: e.target.value }))}
+                      placeholder={isAr ? 'مثال: CNAM-CD-40912' : 'Ex: CNAM-CD-40912'}
+                      dir="ltr"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm font-bold text-slate-800 dark:text-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    />
+                  </div>
+                )}
+
                 {/* Teleconsultation (Hidden when feature flag is off) */}
                 {ENABLE_TELECONSULTATION && (
                 <div 
@@ -2093,16 +2465,23 @@ export default function DoctorProfileModal({
                         : 'Présentation du Praticien & Parcours Médical :'}
                     </span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleTranslateBioInModal}
-                    disabled={isTranslatingBioModal || !formData.bio?.trim()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 dark:bg-teal-950/40 text-[#00A896] dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-all cursor-pointer disabled:opacity-50"
-                    title="Traduire automatiquement la présentation en temps réel"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isTranslatingBioModal ? (isAr ? 'جاري الترجمة...' : 'Traduction...') : (isAr ? 'ترجمة فورية ✨' : 'Traduire en temps réel ✨')}</span>
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <VoiceMicButton
+                      compact
+                      value={formData.bio}
+                      onChange={(val) => setFormData(prev => ({ ...prev, bio: val }))}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleTranslateBioInModal}
+                      disabled={isTranslatingBioModal || !formData.bio?.trim()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 dark:bg-teal-950/40 text-[#00A896] dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-all cursor-pointer disabled:opacity-50"
+                      title="Traduire automatiquement la présentation en temps réel"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isTranslatingBioModal ? (isAr ? 'جاري الترجمة...' : 'Traduction...') : (isAr ? 'ترجمة فورية ✨' : 'Traduire en temps réel ✨')}</span>
+                    </button>
+                  </div>
                 </div>
                 <textarea
                   rows={4}
@@ -2610,7 +2989,7 @@ export default function DoctorProfileModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
                 {isAr ? 'إلغاء' : 'Annuler'}
@@ -2741,6 +3120,176 @@ export default function DoctorProfileModal({
                   )}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ POPUP TRACÉ DE CACHET MÉDICAL ════════ */}
+      {showDrawStampModal && (
+        <div
+          className="fixed inset-0 z-[100000] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowDrawStampModal(false);
+          }}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onMouseUp={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Stamp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>{isAr ? 'ارسم الختم الطبي للعيادة' : 'Tracer votre Cachet Médical'}</span>
+              </h4>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowDrawStampModal(false);
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isAr
+                ? 'استخدم إصبعك أو الفأرة لرسم الختم الطبي في الإطار أدناه :'
+                : 'Tracez votre cachet à la souris ou au doigt dans le cadre ci-dessous :'}
+            </p>
+
+            <div
+              className="border-2 border-dashed border-blue-300 dark:border-blue-700 rounded-2xl p-2 bg-slate-50 dark:bg-slate-950 flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
+            >
+              <canvas
+                ref={stampCanvasRef}
+                width={380}
+                height={160}
+                onMouseDown={startDrawingStamp}
+                onMouseMove={drawStamp}
+                onMouseUp={stopDrawingStamp}
+                onMouseLeave={stopDrawingStamp}
+                onTouchStart={startDrawingStamp}
+                onTouchMove={drawStamp}
+                onTouchEnd={stopDrawingStamp}
+                className="touch-none bg-white dark:bg-slate-900 rounded-xl cursor-crosshair w-full h-40 shadow-inner"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  clearCanvasStamp(e);
+                }}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-all cursor-pointer"
+              >
+                {isAr ? 'مسح وإعادة' : 'Effacer'}
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowDrawStampModal(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  {isAr ? 'إلغاء' : 'Annuler'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingStamp}
+                  onClick={saveDrawnStamp}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-black shadow-sm cursor-pointer transition-all active:scale-95 flex items-center gap-1.5"
+                >
+                  {savingStamp ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{isAr ? 'جارِ الحفظ...' : 'Enregistrement...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'اعتماد وحفظ الختم' : 'Valider & Sauvegarder'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ CONFIRMATION DE SORTIE SI MODIFICATIONS NON ENREGISTRÉES ════════ */}
+      {showUnsavedConfirm && (
+        <div
+          className="fixed inset-0 z-[100002] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowUnsavedConfirm(false);
+          }}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  {isAr ? 'تعديلات غير محفوظة' : 'Modifications non enregistrées'}
+                </h4>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {isAr
+                    ? 'لقد قمت بإجراء تعديلات على ملف الطبيب دون حفظها بعد. هل تريد حفظها قبل المغادرة؟'
+                    : 'Vous avez modifié des informations de votre fiche praticien sans enregistrer. Voulez-vous enregistrer avant de quitter ?'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnsavedConfirm(false);
+                  onClose();
+                }}
+                className="px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition-all cursor-pointer"
+              >
+                {isAr ? 'المغادرة بدون حفظ' : 'Quitter sans enregistrer'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUnsavedConfirm(false)}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-all cursor-pointer"
+              >
+                {isAr ? 'البقاء هنا' : 'Rester'}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setShowUnsavedConfirm(false);
+                  handleSubmit({ preventDefault: () => {} });
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{isAr ? 'حفظ والمغادرة' : 'Enregistrer & Fermer'}</span>
+              </button>
             </div>
           </div>
         </div>

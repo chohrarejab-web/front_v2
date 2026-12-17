@@ -15,10 +15,15 @@
 }
 
 :root {
+  color-scheme: light;
   --primary: #00b4b6;
   --secondary: #0086cd;
   --dark: #002b49;
   --bg-main: #edf7f9;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 html, body {
@@ -759,4 +764,138 @@ bdi,
   footer {
     display: none !important;
   }
+}
+
+/* ════════ OPTION 1: RICH MEDICAL EDITOR (TIPTAP OVERLEAF-STYLE) ════════ */
+.rich-medical-editor-content .ProseMirror {
+  outline: none;
+  min-height: 100%;
+  line-height: 1.65;
+}
+.rich-medical-editor-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+  font-weight: 500;
+}
+.rich-medical-editor-content .ProseMirror h2,
+.rich-clinical-viewer h2 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0.45rem 0 0.3rem;
+}
+.rich-medical-editor-content .ProseMirror h3,
+.rich-clinical-viewer h3 {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f766e;
+  margin: 0.4rem 0 0.25rem;
+}
+.dark .rich-medical-editor-content .ProseMirror h2,
+.dark .rich-clinical-viewer h2 {
+  color: #f8fafc;
+}
+.dark .rich-medical-editor-content .ProseMirror h3,
+.dark .rich-clinical-viewer h3 {
+  color: #2dd4bf;
+}
+.rich-medical-editor-content .ProseMirror ul,
+.rich-clinical-viewer ul {
+  list-style-type: disc;
+  padding-inline-start: 1.35rem;
+  margin: 0.35rem 0;
+}
+.rich-medical-editor-content .ProseMirror ol,
+.rich-clinical-viewer ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.35rem;
+  margin: 0.35rem 0;
+}
+.rich-medical-editor-content .ProseMirror li,
+.rich-clinical-viewer li {
+  margin: 0.15rem 0;
+}
+.rich-medical-editor-content .ProseMirror table,
+.rich-clinical-viewer table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.55rem 0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  font-size: 0.8rem;
+}
+.dark .rich-medical-editor-content .ProseMirror table,
+.dark .rich-clinical-viewer table {
+  border-color: #334155;
+}
+.rich-medical-editor-content .ProseMirror th,
+.rich-clinical-viewer th {
+  background: #f0fdfa;
+  color: #0f766e;
+  font-weight: 800;
+  text-align: left;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #ccfbf1;
+}
+.dark .rich-medical-editor-content .ProseMirror th,
+.dark .rich-clinical-viewer th {
+  background: rgba(15, 118, 110, 0.22);
+  color: #5eead4;
+  border-color: #1e293b;
+}
+.rich-medical-editor-content .ProseMirror td,
+.rich-clinical-viewer td {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+.dark .rich-medical-editor-content .ProseMirror td,
+.dark .rich-clinical-viewer td {
+  border-color: #1e293b;
+}
+
+/* High-visibility custom scrollbar for scrollable modal lists (acts & récapitulatif) */
+.maw3idi-visible-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #00A896 #e2e8f0;
+  scrollbar-gutter: stable;
+}
+.dark .maw3idi-visible-scroll {
+  scrollbar-color: #14b8a6 #1e293b;
+}
+.maw3idi-visible-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.maw3idi-visible-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 9999px;
+}
+.dark .maw3idi-visible-scroll::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+.maw3idi-visible-scroll::-webkit-scrollbar-thumb {
+  background: #00A896;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+}
+.dark .maw3idi-visible-scroll::-webkit-scrollbar-thumb {
+  background: #14b8a6;
+  border-color: #1e293b;
+}
+.maw3idi-visible-scroll::-webkit-scrollbar-thumb:hover {
+  background: #00897b;
+}
+
+/* iPhone-style jiggle animation for long-press delete mode */
+@keyframes maw3idi-jiggle {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg); }
+}
+.maw3idi-jiggle {
+  animation: maw3idi-jiggle 0.24s ease-in-out infinite;
 }

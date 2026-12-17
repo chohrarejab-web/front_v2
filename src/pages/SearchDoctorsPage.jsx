@@ -243,10 +243,10 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   const [showKeywordSuggestions, setShowKeywordSuggestions] = useState(false);
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
 
-  // Doctors & Data State
-  const [doctors, setDoctors] = useState(INITIAL_DOCTORS);
+  // Doctors & Data State (loaded 100% live from backend MySQL — no static fake doctors)
+  const [doctors, setDoctors] = useState([]);
   const [allAppointments, setAllAppointments] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [doctorWeekOffsets, setDoctorWeekOffsets] = useState({});
   const { socket } = useSocket();
 
@@ -289,31 +289,110 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   const userMarkerRef = useRef(null);
   const [highlightedDoctorId, setHighlightedDoctorId] = useState(null);
   const highlightTimeoutRef = useRef(null);
+  const highlightObserverRef = useRef(null);
+  const highlightFallbackRef = useRef(null);
+
+  const triggerDoctorGlow = (targetId) => {
+    setHighlightedDoctorId(null);
+    if (highlightTimeoutRef.current) {
+      clearTimeout(highlightTimeoutRef.current);
+    }
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setHighlightedDoctorId(targetId);
+        highlightTimeoutRef.current = setTimeout(() => {
+          setHighlightedDoctorId(null);
+        }, 2500);
+      });
+    });
+  };
 
   const scrollToDoctorCard = (docId) => {
     if (!docId) return;
     const targetId = String(docId);
     const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 1024;
+
+    if (highlightObserverRef.current) {
+      highlightObserverRef.current.disconnect();
+      highlightObserverRef.current = null;
+    }
+    if (highlightFallbackRef.current) {
+      clearTimeout(highlightFallbackRef.current);
+      highlightFallbackRef.current = null;
+    }
+    setHighlightedDoctorId(null);
+
     if (isMobileViewport) {
       // Automatically close mobile map modal when a doctor is selected
       setMapRevealed(false);
     }
-    setTimeout(() => {
+
+    // If target doctor is beyond current paginated visibleCount, expand list so its card mounts in DOM
+    if (typeof document !== 'undefined' && !document.getElementById(`doctor-card-${targetId}`)) {
+      setVisibleCount((prev) => Math.max(prev, 500));
+    }
+
+    let attempts = 0;
+    const locateAndScroll = () => {
       const cardEl = document.getElementById(`doctor-card-${targetId}`);
-      if (cardEl) {
-        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setHighlightedDoctorId(null);
-        if (highlightTimeoutRef.current) {
-          clearTimeout(highlightTimeoutRef.current);
+      if (!cardEl) {
+        attempts += 1;
+        if (attempts < 30) {
+          requestAnimationFrame(locateAndScroll);
         }
-        requestAnimationFrame(() => {
-          setHighlightedDoctorId(targetId);
-          highlightTimeoutRef.current = setTimeout(() => {
-            setHighlightedDoctorId(null);
-          }, 2300);
-        });
+        return;
       }
-    }, isMobileViewport ? 120 : 0);
+
+      // Check if card is already comfortably inside viewport
+      const rect = cardEl.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const alreadyVisible = rect.top >= 70 && rect.bottom <= vh - 40;
+
+      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      if (alreadyVisible) {
+        // Card is already visible: launch glow right away
+        setTimeout(() => triggerDoctorGlow(targetId), 120);
+        return;
+      }
+
+      // Launch the glowing animation ONLY AFTER scrolling brings the doctor card into view
+      let glowFired = false;
+      const fireOnce = () => {
+        if (glowFired) return;
+        glowFired = true;
+        if (highlightObserverRef.current) {
+          highlightObserverRef.current.disconnect();
+          highlightObserverRef.current = null;
+        }
+        if (highlightFallbackRef.current) {
+          clearTimeout(highlightFallbackRef.current);
+          highlightFallbackRef.current = null;
+        }
+        // Small 180ms settle pause so smooth-scroll finishes centering the card before glow starts
+        setTimeout(() => triggerDoctorGlow(targetId), 180);
+      };
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        const obs = new IntersectionObserver(
+          (entries) => {
+            if (entries[0]?.isIntersecting) {
+              fireOnce();
+            }
+          },
+          { threshold: 0.45 }
+        );
+        obs.observe(cardEl);
+        highlightObserverRef.current = obs;
+      }
+
+      // Safety fallback in case smooth scroll takes a moment or observer doesn't fire
+      highlightFallbackRef.current = setTimeout(fireOnce, 750);
+    };
+
+    setTimeout(() => {
+      requestAnimationFrame(locateAndScroll);
+    }, isMobileViewport ? 140 : 20);
   };
 
   useEffect(() => {
@@ -321,6 +400,8 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
     return () => {
       delete window.sahatnScrollToDoctor;
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+      if (highlightObserverRef.current) highlightObserverRef.current.disconnect();
+      if (highlightFallbackRef.current) clearTimeout(highlightFallbackRef.current);
     };
   }, []);
 
@@ -1348,26 +1429,56 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
 
                         {/* RIGHT COLUMN: Quick-Book Slots & Action Button (Fiche cabinet) */}
                         <div className="w-full lg:w-auto shrink-0 flex flex-col justify-center gap-2 sm:gap-2.5 self-stretch lg:self-center lg:min-w-[240px] pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
-                          {/* 2-Tap Quick Slot Pills */}
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
-                              ⚡ {isAr ? 'أقرب المواعيد:' : 'Créneaux :'}
-                            </span>
-                            {(Array.isArray(doc.slots) && doc.slots.length > 0 ? doc.slots : ['09:30', '10:30', '14:30']).slice(0, 3).map((slot, sIdx) => (
-                              <button
-                                key={sIdx}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  triggerHaptic('light');
-                                  navigate(`/soignant/${doc.id}`, { state: { doctor: doc, preselectedSlot: slot } });
-                                }}
-                                className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 hover:bg-[#0086cd] hover:text-white text-[#0086cd] dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/70 text-[10.5px] sm:text-[11px] font-black tabular-nums active:scale-95 transition-transform cursor-pointer"
-                              >
-                                {slot}
-                              </button>
-                            ))}
-                          </div>
+                          {/* Live Availability Status OR Next 3 Upcoming Real Slots */}
+                          {doc.availabilityStatus === 'CLOSED' ? (
+                            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-[11px] font-black">
+                              <span>🔒</span>
+                              <span>{isAr ? (doc.availabilityLabelAr || 'العيادة مغلقة / في راحة') : (doc.availabilityLabelFr || 'Cabinet fermé / En repos')}</span>
+                            </div>
+                          ) : doc.availabilityStatus === 'ON_LEAVE' ? (
+                            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 text-[11px] font-black">
+                              <span>🌴</span>
+                              <span>{isAr ? (doc.availabilityLabelAr || 'الطبيب في إجازة') : (doc.availabilityLabelFr || 'Médecin en congé')}</span>
+                            </div>
+                          ) : doc.availabilityStatus === 'FULL' ? (
+                            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-black">
+                              <span>📅</span>
+                              <span>{isAr ? (doc.availabilityLabelAr || 'غير متاح حالياً') : (doc.availabilityLabelFr || 'Complet / Indisponible')}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
+                                {doc.nextAvailableDayLabelFr
+                                  ? `⚡ ${isAr ? doc.nextAvailableDayLabelAr : doc.nextAvailableDayLabelFr} :`
+                                  : `⚡ ${isAr ? 'أقرب المواعيد:' : 'Créneaux :'}`}
+                              </span>
+                              {(Array.isArray(doc.nextSlots) && doc.nextSlots.length > 0
+                                ? doc.nextSlots
+                                : Array.isArray(doc.slots) && doc.slots.length > 0
+                                ? doc.slots
+                                : []
+                              ).slice(0, 3).map((slot, sIdx) => (
+                                <button
+                                  key={sIdx}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    triggerHaptic('light');
+                                    navigate(`/soignant/${doc.id}`, {
+                                      state: {
+                                        doctor: doc,
+                                        preselectedSlot: slot,
+                                        preselectedDateIso: doc.nextAvailableDateIso || null
+                                      }
+                                    });
+                                  }}
+                                  className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 hover:bg-[#0086cd] hover:text-white text-[#0086cd] dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/70 text-[10.5px] sm:text-[11px] font-black tabular-nums active:scale-95 transition-transform cursor-pointer"
+                                >
+                                  {slot}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           <Link
                             to={`/soignant/${doc.id}`}
                             state={{ doctor: doc }}

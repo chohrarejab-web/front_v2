@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { 
   ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Calendar as CalendarIcon, 
   Search, Plus, Zap, Lock, Unlock, Volume2, FileText, Folder, 
-  MessageSquare, CheckCircle, Clock, Users, X, Phone, User, Check, History
+  MessageSquare, CheckCircle, Clock, Users, X, Phone, User, Check, History,
+  LayoutGrid, List
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
@@ -346,10 +347,11 @@ const sortWaitingPatientsFifo = (list) => {
   });
 };
 
-// Robust helper to retrieve completed sessions cache to prevent completed consultations from resurrecting
+// Robust helper to retrieve completed session IDs cache to prevent completed consultations from resurrecting
+// IMPORTANT: Match strictly by appointment/queue/receipt ID — NEVER by patient name alone,
+// otherwise returning patients who book a new appointment get marked COMPLETED immediately!
 const getCompletedSessionSet = (docId) => {
   const docKey = docId || 'doc-1';
-  const completedNames = new Set();
   const completedIds = new Set();
   try {
     const raw = localStorage.getItem(`sahatn_completed_sessions_${docKey}`);
@@ -357,15 +359,15 @@ const getCompletedSessionSet = (docId) => {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) {
         list.forEach(item => {
-          if (item.patient) completedNames.add(item.patient.toLowerCase().trim());
-          if (item.name) completedNames.add(item.name.toLowerCase().trim());
-          if (item.id) completedIds.add(String(item.id));
+          if (item.id && !String(item.id).startsWith('SNC-')) completedIds.add(String(item.id));
           if (item.appointmentId) completedIds.add(String(item.appointmentId));
+          if (item.recuId && !String(item.recuId).startsWith('REC-00')) completedIds.add(String(item.recuId));
+          if (item.queueId) completedIds.add(String(item.queueId));
         });
       }
     }
   } catch (e) {}
-  return { completedNames, completedIds };
+  return { completedIds };
 };
 
 // Generate realistic slots per date synchronized with doctor schedule & DB appointments
@@ -375,7 +377,7 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
   const dayKeyMap = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const dayKey = dayKeyMap[dayOfWeek];
 
-  const { completedNames, completedIds } = getCompletedSessionSet(doctorId);
+  const { completedIds } = getCompletedSessionSet(doctorId);
 
   const dayConfig = schedule?.days?.[dayKey] || {
     isOpen: dayOfWeek !== 0,
@@ -389,25 +391,28 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
 
   if (!dayConfig.isOpen) {
     return [
-      { time: '08:30', status: 'BLOCKED', patient: 'Cabinet Fermé', act: 'Repos Hebdomadaire' },
-      { time: '14:00', status: 'BLOCKED', patient: 'Cabinet Fermé', act: 'Fermé' }
+      { time: '08:30', status: 'BLOCKED', isCabinetClosed: true, patient: 'Cabinet Fermé', act: 'Repos Hebdomadaire' },
+      { time: '14:00', status: 'BLOCKED', isCabinetClosed: true, patient: 'Cabinet Fermé', act: 'Repos Hebdomadaire' }
     ];
   }
 
   const activeLeave = getDoctorLeaveForDate(schedule, dateKey);
   if (activeLeave) {
     return [
-      { time: '08:30', status: 'BLOCKED', patient: 'Cabinet en Congé', act: activeLeave.reason || 'Congé exceptionnel' },
-      { time: '11:00', status: 'BLOCKED', patient: 'Cabinet en Congé', act: 'Fermé' },
-      { time: '14:00', status: 'BLOCKED', patient: 'Cabinet en Congé', act: 'Fermé' },
-      { time: '17:00', status: 'BLOCKED', patient: 'Cabinet en Congé', act: 'Fermé' }
+      { time: '08:30', status: 'BLOCKED', isCabinetClosed: true, patient: 'Cabinet en Congé', act: activeLeave.reason || 'Congé exceptionnel' },
+      { time: '14:00', status: 'BLOCKED', isCabinetClosed: true, patient: 'Cabinet en Congé', act: activeLeave.reason || 'Congé exceptionnel' }
     ];
   }
 
   const parseMins = (tStr) => {
-    if (!tStr || tStr === '--' || tStr.includes('Sans') || tStr.includes('fermé')) return null;
-    const parts = tStr.replace('h', ':').split(':');
-    return parseInt(parts[0], 10) * 60 + parseInt(parts[1] || '0', 10);
+    if (!tStr || typeof tStr !== 'string') return null;
+    const trimmed = tStr.trim();
+    if (!trimmed || trimmed === '--' || /sans|ferm[eé]/i.test(trimmed)) return null;
+    const parts = trimmed.replace('h', ':').split(':');
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1] || '0', 10);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+    return h * 60 + m;
   };
 
   const fmtTime = (m) => {
@@ -416,35 +421,65 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
     return `${h}:${min}`;
   };
 
-  const matinStart = parseMins(dayConfig.matinStart) ?? (8 * 60 + 30);
-  const matinEnd = parseMins(dayConfig.matinEnd) ?? (13 * 60);
+  const hasExplicitMatin = dayConfig.matinStart !== undefined || dayConfig.matinEnd !== undefined;
+  const hasExplicitAprem = dayConfig.apremStart !== undefined || dayConfig.apremEnd !== undefined;
+
+  const matinStart = hasExplicitMatin ? parseMins(dayConfig.matinStart) : (8 * 60 + 30);
+  const matinEnd = hasExplicitMatin ? parseMins(dayConfig.matinEnd) : (13 * 60);
   const pauseStart = parseMins(dayConfig.pauseStart);
   const pauseEnd = parseMins(dayConfig.pauseEnd);
-  const apremStart = parseMins(dayConfig.apremStart) ?? (14 * 60);
-  const apremEnd = parseMins(dayConfig.apremEnd) ?? (18 * 60 + 30);
+  const apremStart = hasExplicitAprem ? parseMins(dayConfig.apremStart) : (14 * 60);
+  const apremEnd = hasExplicitAprem ? parseMins(dayConfig.apremEnd) : (18 * 60 + 30);
+
+  const hasMorning = matinStart !== null && matinEnd !== null && matinEnd > matinStart;
+  const hasAfternoon = apremStart !== null && apremEnd !== null && apremEnd > apremStart;
 
   const times = [];
+  const seenTimes = new Set();
+  const pushSlotTime = (tMin, isPause = false, pauseLabel = '') => {
+    const formatted = fmtTime(tMin);
+    if (seenTimes.has(formatted)) return;
+    seenTimes.add(formatted);
+    times.push({ time: formatted, isPause, pauseLabel });
+  };
+
   // Morning 30 min intervals
-  for (let t = matinStart; t < matinEnd; t += 30) {
-    times.push({ time: fmtTime(t), isPause: false });
+  if (hasMorning) {
+    for (let t = matinStart; t < matinEnd; t += 30) {
+      pushSlotTime(t, false);
+    }
   }
 
-  // Lunch Pause
-  if (pauseStart !== null && pauseEnd !== null && pauseEnd > pauseStart) {
-    times.push({ time: fmtTime(pauseStart), isPause: true });
+  // Lunch Pause (only when a valid pause exists, or between morning & afternoon)
+  const effectivePauseStart = (pauseStart !== null && pauseEnd !== null && pauseEnd > pauseStart)
+    ? pauseStart
+    : (hasMorning && hasAfternoon && apremStart > matinEnd ? matinEnd : null);
+  const effectivePauseEnd = (pauseStart !== null && pauseEnd !== null && pauseEnd > pauseStart)
+    ? pauseEnd
+    : (hasMorning && hasAfternoon && apremStart > matinEnd ? apremStart : null);
+
+  if (effectivePauseStart !== null && effectivePauseEnd !== null && effectivePauseEnd > effectivePauseStart) {
+    pushSlotTime(effectivePauseStart, true, `${fmtTime(effectivePauseStart)} - ${fmtTime(effectivePauseEnd)}`);
   }
 
-  // Afternoon 30 min intervals
-  if (apremStart !== null && apremEnd !== null) {
+  // Afternoon 30 min intervals (strictly after morning/pause, never duplicating existing times)
+  if (hasAfternoon) {
     for (let t = apremStart; t < apremEnd; t += 30) {
-      times.push({ time: fmtTime(t), isPause: false });
+      pushSlotTime(t, false);
     }
   }
 
   // Map appointments to slots
-  const mapped = times.map(({ time, isPause }) => {
+  const mapped = times.map(({ time, isPause, pauseLabel }) => {
     if (isPause) {
-      return { time, status: 'BLOCKED', patient: 'Pause Déjeuner Cabinet', act: 'Fermé' };
+      return {
+        time,
+        status: 'BLOCKED',
+        isCabinetClosed: true,
+        isLunchPause: true,
+        patient: 'Pause Déjeuner Cabinet',
+        act: pauseLabel || 'Pause Déjeuner'
+      };
     }
 
     const normTime = time.replace(/^0/, '');
@@ -472,8 +507,6 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
         };
       }
       const isAptCompleted = (apt.status === 'COMPLETED' || apt.status === 'TERMINE') ||
-        (apt.patientName && completedNames.has(apt.patientName.toLowerCase().trim())) ||
-        (apt.patient && completedNames.has(apt.patient.toLowerCase().trim())) ||
         (apt.id && completedIds.has(String(apt.id)));
 
       return {
@@ -485,22 +518,6 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
         act: apt.motif || apt.type || 'Consultation Cardiologie',
         appointment: apt
       };
-    }
-
-    // Default mock patient for initial date 2026-10-20 or today ONLY for demo doc-1 if no DB appointments
-    if (doctorId === 'doc-1' && (dateKey === '2026-10-20' || isSameDay(dateObj, new Date())) && dbAppointments.length === 0) {
-      if (time === '10:00') {
-        const p = 'Sami Mansour';
-        return { time, status: completedNames.has(p.toLowerCase()) ? 'COMPLETED' : 'OCCUPIED', patient: p, phone: '+216 55 123 456', act: 'Consultation + ECG' };
-      }
-      if (time === '10:30') {
-        const p = 'Fatma Ben Abdallah';
-        return { time, status: completedNames.has(p.toLowerCase()) ? 'COMPLETED' : 'OCCUPIED', patient: p, phone: '+216 98 123 456', act: 'Consultation Cardiologie' };
-      }
-      if (time === '11:00') {
-        const p = 'Yassine Mansour';
-        return { time, status: completedNames.has(p.toLowerCase()) ? 'COMPLETED' : 'OCCUPIED', patient: p, phone: '+216 22 456 789', act: 'Contrôle Tension' };
-      }
     }
 
     return { time, status: 'FREE', patient: null, act: null };
@@ -524,8 +541,6 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
     const alreadyMapped = (apt.id && mappedAptIds.has(apt.id)) || mappedTimePatients.has(tpKey);
     if (matchesDate && !alreadyMapped) {
       const isAptCompleted = (apt.status === 'COMPLETED' || apt.status === 'TERMINE') ||
-        (apt.patientName && completedNames.has(apt.patientName.toLowerCase().trim())) ||
-        (apt.patient && completedNames.has(apt.patient.toLowerCase().trim())) ||
         (apt.id && completedIds.has(String(apt.id)));
 
       const slotId = apt.id || `apt-extra-${dateKey}-${cleanTime}-${idx}`;
@@ -566,10 +581,13 @@ export default function DoctorAgendaTab({
   onEndConsultation,
   playChime,
   onSelectTab,
+  onOpenPatientEhr,
   doctorId = 'doc-1',
   doctorName = 'Dr. Selim Ben Ali',
   doctorSpecialty = 'Cardiologie',
-  doctorProfile = null
+  doctorProfile = null,
+  isSecretary = false,
+  allowedTabs = null
 }) {
   const { t, isRtl, lang } = useLanguage();
   const isAr = lang === 'ar';
@@ -759,19 +777,38 @@ export default function DoctorAgendaTab({
     return Array.from(map.values());
   }, [allDoctorAppointments, dbAppointments]);
 
-  // Fast O(1) appointment counts by YYYY-MM-DD
+  // Reusable closed/rest/leave day check for any date
+  const isDateClosedInSchedule = useCallback((dateObj, isoStr) => {
+    if (!isoStr && !dateObj) return false;
+    const resolvedIso = isoStr || getISODate(dateObj);
+    if (getDoctorLeaveForDate(schedule, resolvedIso)) return true;
+    let d = dateObj;
+    if (!d && resolvedIso) {
+      const [y, m, day] = resolvedIso.split('-').map(Number);
+      if (y && m && day) d = new Date(y, m - 1, day);
+    }
+    if (!d || Number.isNaN(d.getTime())) return false;
+    const dayNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const dayKey = dayNames[d.getDay()];
+    const dayConfig = schedule?.days?.[dayKey];
+    if (dayConfig && dayConfig.isOpen === false) return true;
+    if (!dayConfig && dayKey === 'dimanche') return true;
+    return false;
+  }, [schedule]);
+
+  // Fast O(1) appointment counts by YYYY-MM-DD (exclude cancelled, blocked & closed/rest days)
   const appointmentCountsByIso = useMemo(() => {
     const counts = {};
     combinedAllAppointments.forEach(apt => {
-      if (apt.status === 'CANCELLED') return;
+      if (apt.status === 'CANCELLED' || apt.status === 'BLOCKED') return;
       const targetDate = parseAppointmentToDate(apt);
       const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
-      if (iso) {
+      if (iso && !isDateClosedInSchedule(targetDate, iso)) {
         counts[iso] = (counts[iso] || 0) + 1;
       }
     });
     return counts;
-  }, [combinedAllAppointments]);
+  }, [combinedAllAppointments, isDateClosedInSchedule]);
 
   // Calendar Popover Month Navigation & Grid Helpers
   const handlePrevCalendarMonth = () => {
@@ -842,17 +879,16 @@ export default function DoctorAgendaTab({
 
   // Active slots for selected date
   const slots = useMemo(() => {
-    const { completedNames, completedIds } = getCompletedSessionSet(doctorId);
+    const { completedIds } = getCompletedSessionSet(doctorId);
     const rawList = slotsMap[currentDateKey] 
       ? slotsMap[currentDateKey] 
       : getDefaultSlotsForDate(selectedDate, schedule, combinedAllAppointments, doctorId);
 
-    // Overlay: ensure any slot whose patient or id has completed consultation reflects COMPLETED immediately
+    // Overlay: ensure any slot whose exact appointment ID has completed consultation reflects COMPLETED immediately
     return rawList.map(s => {
       if (s.status === 'OCCUPIED') {
-        const pName = (s.patient || '').toLowerCase().trim();
         const pId = String(s.appointment?.id || s.id || '');
-        if ((pName && completedNames.has(pName)) || (pId && completedIds.has(pId))) {
+        if (pId && completedIds.has(pId)) {
           return { ...s, status: 'COMPLETED' };
         }
       }
@@ -860,40 +896,33 @@ export default function DoctorAgendaTab({
     });
   }, [slotsMap, currentDateKey, selectedDate, schedule, combinedAllAppointments, doctorId, ticker]);
 
-  // Active leave for selected date
+  // Active leave & closed-day check for selected date
   const activeLeave = useMemo(() => {
     return getDoctorLeaveForDate(schedule, currentDateKey);
   }, [schedule, currentDateKey]);
 
+  const isSelectedDayClosed = useMemo(() => {
+    if (activeLeave) return true;
+    const dayNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const dayKey = dayNames[selectedDate.getDay()];
+    const dayConfig = schedule?.days?.[dayKey];
+    if (dayConfig && dayConfig.isOpen === false) return true;
+    if (!dayConfig && dayKey === 'dimanche') return true;
+    return false;
+  }, [schedule, selectedDate, activeLeave]);
+
   const [filterState, setFilterState] = useState('Tous'); // Tous, Confirmés, En Attente, Terminés, Bloqués
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Agenda View Version:
-  // 'v1' = Version 1 (Actuelle/Complète - keeps all slots as is)
-  // 'v2' = Version 2 (Hides past empty slots, keeps all real appointments & remaining future slots for the day)
-  const [agendaVersion, setAgendaVersion] = useState(() => {
-    try {
-      return localStorage.getItem('sahatn_doctor_agenda_version') || 'v1';
-    } catch (e) {
-      return 'v1';
-    }
-  });
-
-  const handleSetAgendaVersion = (version) => {
-    setAgendaVersion(version);
-    try {
-      localStorage.setItem('sahatn_doctor_agenda_version', version);
-    } catch (e) {}
-  };
 
   // Active in-consultation patient (dynamically bound to real appointment or live time)
   const [activeConsultation, setActiveConsultation] = useState(() => {
     if (currentPatient) {
-      const { completedNames } = getCompletedSessionSet(doctorId);
-      if (completedNames.has(currentPatient.toLowerCase().trim())) {
+      const { completedIds } = getCompletedSessionSet(doctorId);
+      const matched = (queue || []).find(a => (a.patientName === currentPatient || a.patient === currentPatient));
+      const matchedId = String(matched?.appointmentId || matched?.id || matched?.uuid || '');
+      if (matchedId && completedIds.has(matchedId)) {
         return null;
       }
-      const matched = (queue || []).find(a => (a.patientName === currentPatient || a.patient === currentPatient));
       const fallbackTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       return { 
         id: matched?.id || matched?.appointmentId,
@@ -910,12 +939,14 @@ export default function DoctorAgendaTab({
   });
 
   useEffect(() => {
-    const { completedNames, completedIds } = getCompletedSessionSet(doctorId);
+    const { completedIds } = getCompletedSessionSet(doctorId);
     const isCompleted = (a) => {
       if (!a) return false;
-      const pName = (a.patient || a.patientName || '').toLowerCase().trim();
-      const pId = String(a.id || a.uuid || a.appointmentId || '');
-      return completedNames.has(pName) || (pId && completedIds.has(pId));
+      if (a.status === 'COMPLETED' || a.status === 'TERMINE' || a.stage === 'TERMINE') return true;
+      const pId = String(a.id || '');
+      const uId = String(a.uuid || '');
+      const aId = String(a.appointmentId || '');
+      return (pId && completedIds.has(pId)) || (uId && completedIds.has(uId)) || (aId && completedIds.has(aId));
     };
 
     const inConsultFromQueue = (queue || []).find(a => 
@@ -930,8 +961,7 @@ export default function DoctorAgendaTab({
 
     const candidateName = currentPatient || activeApt?.patientName || activeApt?.patient;
     const isCandidateCompleted = candidateName && (
-      candidateName === endedPatientRef.current || 
-      completedNames.has(candidateName.toLowerCase().trim())
+      candidateName === endedPatientRef.current
     );
 
     const patientName = (!isCandidateCompleted && candidateName) ? candidateName : null;
@@ -1009,7 +1039,7 @@ export default function DoctorAgendaTab({
       : (Array.isArray(dbAppointments) ? dbAppointments : []);
 
     // Filter out completed, cancelled or in-consultation IDs (from BOTH backend & completed-sessions cache)
-    const { completedNames, completedIds } = getCompletedSessionSet(doctorId);
+    const { completedIds } = getCompletedSessionSet(doctorId);
     const finishedIds = new Set([
       ...sourceList
         .filter(a => a.status === 'COMPLETED' || a.status === 'TERMINE' || a.status === 'CANCELLED' || a.status === 'IN_CONSULTATION')
@@ -1017,10 +1047,8 @@ export default function DoctorAgendaTab({
       ...Array.from(completedIds)
     ]);
 
-    const isAlreadyDone = (idVal, nameVal) => {
+    const isAlreadyDone = (idVal) => {
       if (idVal && finishedIds.has(String(idVal))) return true;
-      const n = (nameVal || '').toLowerCase().trim();
-      if (n && completedNames.has(n)) return true;
       return false;
     };
 
@@ -1077,6 +1105,21 @@ export default function DoctorAgendaTab({
   const [modalNewRdvSlot, setModalNewRdvSlot] = useState(null);
   const [modalPointageOpen, setModalPointageOpen] = useState(false);
   const [modalBlockOpen, setModalBlockOpen] = useState(false);
+  const agendaViewStorageKey = `sahatn_doctor_agenda_view_${doctorId || 'doc-1'}`;
+  const [agendaViewMode, setAgendaViewModeState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(agendaViewStorageKey);
+      return saved === 'list' || saved === 'grid' ? saved : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+  const setAgendaViewMode = (mode) => {
+    setAgendaViewModeState(mode);
+    try {
+      localStorage.setItem(agendaViewStorageKey, mode);
+    } catch {}
+  };
 
   // Form inputs (Pointage Comptoir)
   const [newPatientName, setNewPatientName] = useState('');
@@ -1095,6 +1138,34 @@ export default function DoctorAgendaTab({
   const [consultType, setConsultType] = useState('CABINET'); // 'CABINET' | 'TELECONSULTATION'
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingSuccessData, setBookingSuccessData] = useState(null);
+
+  // Keyboard shortcuts for Agenda modals & calendar popover (Escape to close, Enter on success screen)
+  useEffect(() => {
+    const anyOpen = Boolean(modalBlockOpen || modalPointageOpen || modalNewRdvSlot || openCalendarPopover);
+    if (!anyOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (modalBlockOpen) { setModalBlockOpen(false); return; }
+        if (modalPointageOpen) { setModalPointageOpen(false); setBookingSuccessData(null); return; }
+        if (modalNewRdvSlot) { setModalNewRdvSlot(null); setBookingSuccessData(null); return; }
+        if (openCalendarPopover) { setOpenCalendarPopover(false); return; }
+      } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.defaultPrevented) return;
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a') return;
+        if (bookingSuccessData) {
+          e.preventDefault();
+          setModalPointageOpen(false);
+          setModalNewRdvSlot(null);
+          setBookingSuccessData(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalBlockOpen, modalPointageOpen, modalNewRdvSlot, openCalendarPopover, bookingSuccessData]);
   const [bookingError, setBookingError] = useState('');
 
   // Open & Close Booking Modal handlers
@@ -1261,9 +1332,9 @@ export default function DoctorAgendaTab({
     }
   };
 
-  // Open session billing modal before completing active consultation
+  // Open session billing modal before completing active consultation (Médecin uniquement)
   const handleEndSession = () => {
-    if (!activeConsultation) return;
+    if (isSecretary || !activeConsultation) return;
     setCompletionTarget({ kind: 'active', data: { ...activeConsultation } });
   };
 
@@ -1272,7 +1343,7 @@ export default function DoctorAgendaTab({
     if (!finishing) return;
     const docKey = doctorId || 'doc-1';
     const consultFee = billing?.total !== undefined ? Number(billing.total) : (Number(finishing.fee) || 70);
-    const partPatient = billing?.partPatient !== undefined ? Number(billing.partPatient) : Math.round(consultFee * 0.3);
+    const partPatient = billing?.partPatient !== undefined ? Number(billing.partPatient) : consultFee;
     const partCnam = billing?.partCnam !== undefined ? Number(billing.partCnam) : Math.round(consultFee * 0.7);
     const payMode = billing?.mode || 'Espèces';
     const isUnpaid = billing?.paymentStatus === 'UNPAID' || payMode === 'Impayé';
@@ -1463,9 +1534,9 @@ export default function DoctorAgendaTab({
     }
   };
 
-  // Open session billing modal before completing an occupied slot directly from agenda list
+  // Open session billing modal before completing an occupied slot directly from agenda list (Médecin uniquement)
   const handleCompleteSlot = (slot) => {
-    if (!slot) return;
+    if (isSecretary || !slot) return;
     setCompletionTarget({ kind: 'slot', data: slot });
   };
 
@@ -1658,6 +1729,11 @@ export default function DoctorAgendaTab({
   const handleBookSlotSubmit = async (e) => {
     e.preventDefault();
     if (!modalNewRdvSlot) return;
+
+    if (isSelectedDayClosed) {
+      setBookingError(isAr ? 'العيادة مغلقة أو في يوم راحة/عطلة في هذا التاريخ.' : 'Impossible de réserver : le cabinet est fermé (repos ou congé) à cette date.');
+      return;
+    }
 
     if (isSlotPast(modalNewRdvSlot, selectedDate)) {
       setBookingError(isAr ? 'لا يمكن حجز موعد في توقيت قد مضى. يرجى اختيار موعد قادم.' : 'Impossible de réserver un créneau horaire déjà passé. Veuillez choisir un créneau ultérieur.');
@@ -1872,7 +1948,9 @@ export default function DoctorAgendaTab({
 
     // Handle slot block/unblock with immediate database synchronization
   const handleBlockSlot = async (timeToBlock) => {
+    if (isSelectedDayClosed || isPastDay) return;
     const curSlot = slots.find(s => s.time === timeToBlock);
+    if (curSlot?.isCabinetClosed) return;
     if (curSlot && curSlot.status === 'BLOCKED' && curSlot.id) {
       try {
         await api.unblockSlot(curSlot.id, {
@@ -1900,29 +1978,8 @@ export default function DoctorAgendaTab({
     await fetchSlotsAndAppointments();
   };
 
-  // Number of past empty slots hidden in Version 2
-  const pastSlotsCount = useMemo(() => {
-    return slots.filter(s => {
-      const isPast = isSlotPast(s.time, selectedDate);
-      const isRealAppointment = s.status === 'OCCUPIED' || s.status === 'COMPLETED' || s.status === 'IN_CONSULTATION' || Boolean(s.patient);
-      return isPast && !isRealAppointment;
-    }).length;
-  }, [slots, selectedDate]);
-
   // Filter slots
   const filteredSlots = slots.filter(s => {
-    // Version 2 filtering:
-    // - Hide empty past slots (FREE)
-    // - Keep and display all past RDVs (OCCUPIED, COMPLETED, IN_CONSULTATION, or patient)
-    // - Keep and display all remaining future slots
-    if (agendaVersion === 'v2') {
-      const isPast = isSlotPast(s.time, selectedDate);
-      const isRealAppointment = s.status === 'OCCUPIED' || s.status === 'COMPLETED' || s.status === 'IN_CONSULTATION' || Boolean(s.patient);
-      if (isPast && !isRealAppointment) {
-        return false; // Hide only empty past slot, KEEP real past appointments!
-      }
-    }
-
     // Search
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -1946,15 +2003,18 @@ export default function DoctorAgendaTab({
   const confirmedCount = slots.filter(s => s.status === 'OCCUPIED').length;
   const waitingCount = waitingPatients.length;
 
-  // Valid upcoming appointments across all dates for this doctor (strictly future or ongoing, non-expired)
+  // Valid upcoming appointments across all dates for this doctor (strictly future or ongoing, non-expired, open days only)
   const validUpcomingAppointments = useMemo(() => {
     return (allDoctorAppointments || []).filter(a => {
-      if (a.status === 'CANCELLED' || a.status === 'COMPLETED' || a.status === 'ARCHIVED') {
+      if (a.status === 'CANCELLED' || a.status === 'COMPLETED' || a.status === 'ARCHIVED' || a.status === 'BLOCKED') {
         return false;
       }
+      const targetDate = parseAppointmentToDate(a);
+      const iso = a.dateIso || (targetDate ? getISODate(targetDate) : null);
+      if (iso && isDateClosedInSchedule(targetDate, iso)) return false;
       return !isAppointmentExpired(a);
     });
-  }, [allDoctorAppointments, ticker]);
+  }, [allDoctorAppointments, ticker, isDateClosedInSchedule]);
 
   const totalUpcomingAppointments = useMemo(() => {
     return [...validUpcomingAppointments].sort((a, b) => {
@@ -1969,14 +2029,14 @@ export default function DoctorAgendaTab({
     return totalUpcomingAppointments[0] || null;
   }, [totalUpcomingAppointments]);
 
-  // Unique days that have confirmed upcoming appointments
+  // Unique days that have confirmed upcoming appointments (open days only)
   const daysWithAppointments = useMemo(() => {
     const map = {};
     combinedAllAppointments.forEach(apt => {
-      if (apt.status !== 'CANCELLED' && !isAppointmentExpired(apt)) {
+      if (apt.status !== 'CANCELLED' && apt.status !== 'BLOCKED' && !isAppointmentExpired(apt)) {
         const targetDate = parseAppointmentToDate(apt);
         const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
-        if (iso) {
+        if (iso && !isDateClosedInSchedule(targetDate, iso)) {
           if (!map[iso]) {
             map[iso] = { 
               dateIso: iso, 
@@ -1990,17 +2050,17 @@ export default function DoctorAgendaTab({
       }
     });
     return Object.values(map).sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-  }, [combinedAllAppointments, isAr, ticker]);
+  }, [combinedAllAppointments, isAr, ticker, isDateClosedInSchedule]);
 
   // Unique past days that had appointments (for historical quick jump via calendar list)
   const pastDaysWithAppointments = useMemo(() => {
     const map = {};
     const todayIso = getISODate(new Date());
     combinedAllAppointments.forEach(apt => {
-      if (apt.status !== 'CANCELLED') {
+      if (apt.status !== 'CANCELLED' && apt.status !== 'BLOCKED') {
         const targetDate = parseAppointmentToDate(apt);
         const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
-        if (iso && iso < todayIso) {
+        if (iso && iso < todayIso && !isDateClosedInSchedule(targetDate, iso)) {
           if (!map[iso]) {
             map[iso] = { 
               dateIso: iso, 
@@ -2014,7 +2074,7 @@ export default function DoctorAgendaTab({
       }
     });
     return Object.values(map).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
-  }, [combinedAllAppointments, isAr, ticker]);
+  }, [combinedAllAppointments, isAr, ticker, isDateClosedInSchedule]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -2345,9 +2405,15 @@ export default function DoctorAgendaTab({
               )}
             </div>
 
-            {/* 4 Action Buttons matching screenshot! */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              {/* Button 1: Prescrire Ordonnance */}
+            {/* Action Buttons (Medical actions & Terminer Séance hidden for secretary) */}
+            {(() => {
+              const showWhatsappBtn = !isSecretary || (Array.isArray(allowedTabs) && allowedTabs.includes('whatsapp'));
+              if (isSecretary && !showWhatsappBtn) return null;
+              const gridCols = isSecretary ? 'grid-cols-1' : 'grid-cols-2';
+              return (
+            <div className={`grid ${gridCols} gap-2.5 pt-2`}>
+              {/* Button 1: Prescrire Ordonnance (Médecin uniquement — acte médical) */}
+              {!isSecretary && (
               <button
                 type="button"
                 onClick={() => onSelectTab && onSelectTab('ordonnance')}
@@ -2356,18 +2422,49 @@ export default function DoctorAgendaTab({
                 <FileText className="w-3.5 h-3.5" />
                 <span>{t('doc_btn_prescribe', 'Prescrire Ordonnance')}</span>
               </button>
+              )}
 
-              {/* Button 2: Dossier Médical */}
+              {/* Button 2: Dossier Médical (Médecin uniquement — secret médical) */}
+              {!isSecretary && typeof onOpenPatientEhr === 'function' && (
               <button
                 type="button"
-                onClick={() => onSelectTab && onSelectTab('ehr')}
+                onClick={() => {
+                  if (activeConsultation) {
+                    const searchPool = [
+                      ...(Array.isArray(queue) ? queue : []),
+                      ...(Array.isArray(dbAppointments) ? dbAppointments : []),
+                      ...(Array.isArray(allDoctorAppointments) ? allDoctorAppointments : [])
+                    ];
+                    const matchedApt = searchPool.find(
+                      (q) =>
+                        (activeConsultation.id && (q.id === activeConsultation.id || q.uuid === activeConsultation.id)) ||
+                        (activeConsultation.appointmentId && (q.id === activeConsultation.appointmentId || q.uuid === activeConsultation.appointmentId)) ||
+                        ((q.patientName || q.name || '').trim().toLowerCase() === (activeConsultation.name || '').trim().toLowerCase())
+                    ) || null;
+                    onOpenPatientEhr({
+                      id: activeConsultation.id || matchedApt?.patientId || matchedApt?.id || '',
+                      name: activeConsultation.name || matchedApt?.patientName || matchedApt?.name || '',
+                      phone: activeConsultation.phone || activeConsultation.patientPhone || matchedApt?.patientPhone || matchedApt?.phone || '',
+                      age: activeConsultation.age || matchedApt?.age || matchedApt?.patientAge || '',
+                      gender: activeConsultation.gender || matchedApt?.gender || '',
+                      bloodGroup: activeConsultation.bloodGroup || matchedApt?.bloodGroup || '',
+                      cnamNumber: activeConsultation.cnamNumber || matchedApt?.cnamCarnet || matchedApt?.cnamNumber || '',
+                      allergies: activeConsultation.allergies || matchedApt?.allergies || '',
+                      history: activeConsultation.history || matchedApt?.history || matchedApt?.motif || ''
+                    });
+                  } else if (onSelectTab) {
+                    onSelectTab('ehr');
+                  }
+                }}
                 className="p-2.5 rounded-xl bg-[#0c2238] hover:bg-[#122e4c] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all border border-teal-900"
               >
                 <Folder className="w-3.5 h-3.5 text-amber-400" />
                 <span>{t('doc_btn_ehr', 'Dossier Médical')}</span>
               </button>
+              )}
 
               {/* Button 3: Notifier Message */}
+              {showWhatsappBtn && (
               <button
                 type="button"
                 onClick={() => onSelectTab && onSelectTab('whatsapp')}
@@ -2376,8 +2473,10 @@ export default function DoctorAgendaTab({
                 <MessageSquare className="w-3.5 h-3.5 text-teal-600" />
                 <span>{t('doc_btn_notify', 'Notifier Message')}</span>
               </button>
+              )}
 
-              {/* Button 4: Terminer Séance */}
+              {/* Button 4: Terminer Séance (Médecin uniquement) */}
+              {!isSecretary && (
               <button
                 type="button"
                 onClick={handleEndSession}
@@ -2391,7 +2490,10 @@ export default function DoctorAgendaTab({
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>{t('doc_btn_finish', 'Terminer Séance')}</span>
               </button>
+              )}
             </div>
+              );
+            })()}
 
           </div>
 
@@ -2633,63 +2735,10 @@ export default function DoctorAgendaTab({
 
       </div>
 
-      {/* ════════════════ 3. AGENDA & PLANNING JOURNALIER (Exact Screenshot 1) ════════════════ */}
+      {/* ════════════════ 3. AGENDA & PLANNING JOURNALIER ════════════════ */}
       <div data-tour="agenda-slots-planning" className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-5">
-        
-        {/* ── VERSION SWITCHER BAR (Version 1 vs Version 2) ── */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 font-black text-sm shadow-xs shrink-0">
-              ⏱️
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-                  {isAr ? 'طريقة عرض جدول المواعيد :' : "Mode d'affichage de l'agenda :"}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {agendaVersion === 'v2'
-                  ? (isAr ? 'تم إخفاء الفترات الفارغة المنقضية — يتم عرض المواعيد فقط والفترات المتبقية لليوم.' : 'Créneaux passés vides masqués — seuls les rendez-vous et les créneaux restants du jour sont affichés.')
-                  : (isAr ? 'النسخة الأصلية الكاملة مع كافة الفترات الزمنية لليوم (بما فيها الفترات الفارغة)' : 'Version complète originale affichant tous les créneaux et rendez-vous de la journée.')}
-              </p>
-            </div>
-          </div>
 
-          {/* Version 1 & Version 2 Toggle Buttons */}
-          <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-inner shrink-0 self-stretch sm:self-auto">
-            <button
-              type="button"
-              onClick={() => handleSetAgendaVersion('v1')}
-              className={`flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                agendaVersion === 'v1'
-                  ? 'bg-white dark:bg-[#0086cd] text-[#0086cd] dark:text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title={isAr ? 'الإصدار 1: إبقاء نفس العرض الحالي الكامل' : 'Version 1 : Garder la même version actuelle complète avec tous les créneaux et rendez-vous'}
-            >
-              <span>📋</span>
-              <span>{isAr ? 'الإصدار 1 (الكامل)' : 'Version 1 (Actuelle)'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSetAgendaVersion('v2')}
-              className={`flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                agendaVersion === 'v2'
-                  ? 'bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title={isAr ? 'الإصدار 2: إخفاء الفترات الفارغة المنقضية وعرض المواعيد والأوقات المتبقية قبل إغلاق العيادة' : 'Version 2 : Masquer les créneaux passés vides et afficher les RDV passés ainsi que les créneaux restants'}
-            >
-              <span>⚡</span>
-              <span>{isAr ? 'الإصدار 2 (المواعيد والأوقات المتبقية)' : 'Version 2 (Filtrée)'}</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-            </button>
-          </div>
-        </div>
-
-        {/* Top Navigation Row (Screenshot 1) */}
+        {/* Top Navigation Row */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           
           {/* Left: Interactive Date Switcher Controls */}
@@ -2747,19 +2796,11 @@ export default function DoctorAgendaTab({
             </button>
 
             {/* Full text Date */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white px-1 tracking-tight">
-                {fullDateStr}
-              </h3>
-              {isPastDay && (
-                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-[#0086cd] dark:text-sky-300 border border-sky-200 dark:border-sky-800 flex items-center gap-1 self-center">
-                  <span>🕒</span>
-                  <span>{isAr ? 'سجل المواعيد المنقضية' : 'Historique RDV Passés'}</span>
-                </span>
-              )}
-            </div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white px-1 tracking-tight">
+              {fullDateStr}
+            </h3>
 
-            {/* Interactive Calendar Popover Trigger Button */}
+            {/* Interactive Calendar Popover Trigger Button (placed BEFORE Historique badge) */}
             <div ref={calendarPopoverRef} className="relative inline-block">
               <button
                 type="button"
@@ -3042,6 +3083,13 @@ export default function DoctorAgendaTab({
               )}
             </div>
 
+            {/* Historique RDV Passés Badge (placed AFTER Calendar button) */}
+            {isPastDay && (
+              <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 text-[#0086cd] dark:text-sky-300 border border-sky-200 dark:border-sky-800 flex items-center gap-1 self-center">
+                <span>🕒</span>
+                <span>{isAr ? 'سجل المواعيد المنقضية' : 'Historique RDV Passés'}</span>
+              </span>
+            )}
 
           </div>
 
@@ -3057,41 +3105,47 @@ export default function DoctorAgendaTab({
               <span>{t('doc_btn_pointage', 'Pointage Comptoir')}</span>
             </button>
 
-            {/* + Nouveau RDV */}
-            <button
-              type="button"
-              onClick={() => {
-                const nextAvailSlot = slots.find(s => s.status === 'FREE' && !isSlotPast(s.time, selectedDate))?.time;
-                if (nextAvailSlot) {
-                  handleOpenBookSlot(nextAvailSlot);
-                } else {
-                  alert(isAr ? 'لا توجد مواعيد شاغرة قادمة متاحة للحجز لهذا اليوم.' : 'Aucun créneau libre à venir disponible pour cette date.');
-                }
-              }}
-              className="bg-[#00A896] hover:bg-[#008F80] active:scale-95 text-white font-black text-xs px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t('doc_btn_new_rdv', 'Nouveau RDV')}</span>
-            </button>
-
             {/* Bloquer */}
             <button
               type="button"
-              onClick={() => setModalBlockOpen(true)}
-              className="bg-[#fef2f2] dark:bg-rose-950/40 hover:bg-[#fee2e2] text-[#ef4444] border border-[#fecaca] dark:border-rose-900 font-black text-xs px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
+              disabled={isPastDay || isSelectedDayClosed}
+              onClick={() => {
+                if (!isPastDay && !isSelectedDayClosed) setModalBlockOpen(true);
+              }}
+              className="bg-[#fef2f2] dark:bg-rose-950/40 hover:bg-[#fee2e2] disabled:opacity-45 disabled:cursor-not-allowed text-[#ef4444] border border-[#fecaca] dark:border-rose-900 font-black text-xs px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
             >
               <Zap className="w-3.5 h-3.5" />
               <span>{t('doc_btn_block', 'Bloquer')}</span>
             </button>
 
-            {/* Grid icon toggle */}
-            <button
-              type="button"
-              className="p-2.5 rounded-2xl bg-[#eff6ff] dark:bg-slate-900 text-[#3b82f6] border border-[#dbeafe] dark:border-slate-800 cursor-pointer shadow-xs"
-              title="Affichage Grille"
-            >
-              <span className="text-xs">⊞</span>
-            </button>
+            {/* Calendar Grid 5x5 / List View Switcher */}
+            <div className="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setAgendaViewMode('grid')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all ${
+                  agendaViewMode === 'grid'
+                    ? 'bg-white dark:bg-slate-800 text-[#00A896] shadow-xs'
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                }`}
+                title={isAr ? 'عرض تقويم مربعات (5×5)' : 'Affichage Calendrier (Carreaux 5×5)'}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isAr ? 'تقويم 5×5' : 'Grille 5×5'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAgendaViewMode('list')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all ${
+                  agendaViewMode === 'list'
+                    ? 'bg-white dark:bg-slate-800 text-[#00A896] shadow-xs'
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                }`}
+                title={isAr ? 'عرض قائمة' : 'Affichage Liste'}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
         </div>
@@ -3164,18 +3218,360 @@ export default function DoctorAgendaTab({
 
         </div>
 
-        {/* Slots List (Screenshot 1) */}
-        <div className="space-y-2.5 pt-2">
-          {filteredSlots.map((slot) => {
-            const isPast = isSlotPast(slot.time, selectedDate);
-            const isFree = slot.status === 'FREE';
+        {/* Calendar Summary Header Bar */}
+        {filteredSlots.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 mt-2 rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-200">
+              <CalendarIcon className="w-4 h-4 text-[#00A896]" />
+              <span>
+                {isAr ? 'لوحة تقويم اليوم' : 'Planche Calendrier du Jour'}
+              </span>
+              <span className="text-[11px] font-bold text-slate-400">
+                ({filteredSlots.length} {isAr ? 'فترة' : 'créneaux'})
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                {filteredSlots.filter(s => s.status === 'FREE' && !isSlotPast(s.time, selectedDate)).length} {isAr ? 'شاغر' : 'Libres'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-[#0086CD] dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0086CD]"></span>
+                {filteredSlots.filter(s => s.status === 'OCCUPIED').length} {isAr ? 'محجوز' : 'Confirmés'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+                {filteredSlots.filter(s => s.status === 'COMPLETED').length} {isAr ? 'مكتمل' : 'Terminés'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                {filteredSlots.filter(s => s.status === 'BLOCKED').length} {isAr ? 'مغلق' : 'Bloqués'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Slots Display: Modern 5x5 Calendar Tile Grid (Default) or Classic List */}
+        <div
+          className={
+            agendaViewMode === 'grid'
+              ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 pt-2'
+              : 'space-y-2.5 pt-2'
+          }
+        >
+          {filteredSlots.map((slot, slotIdx) => {
+            const isPast = isPastDay || isSlotPast(slot.time, selectedDate);
+            const isFree = slot.status === 'FREE' && !isSelectedDayClosed;
             const isOccupied = slot.status === 'OCCUPIED';
             const isBlocked = slot.status === 'BLOCKED';
             const isCompleted = slot.status === 'COMPLETED';
+            const hourNum = parseInt(String(slot.time || '09:00').split(':')[0], 10) || 9;
+            const isAfternoon = hourNum >= 13;
 
+            const triggerCallPatient = () => {
+              if (playChime) playChime();
+              endedPatientRef.current = null;
+              const currentCallTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+              const aptId = slot.appointment?.id || slot.id;
+              try {
+                const docKey = doctorId || 'doc-1';
+                const key = `sahatn_completed_sessions_${docKey}`;
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                  const list = JSON.parse(raw);
+                  const filtered = list.filter(s => (s.patient || s.name || '').toLowerCase().trim() !== (slot.patient || '').toLowerCase().trim());
+                  localStorage.setItem(key, JSON.stringify(filtered));
+                }
+              } catch (e) {}
+              if (typeof onCallPatient === 'function') {
+                onCallPatient(slot.patient);
+              }
+              setActiveConsultation({
+                id: aptId,
+                appointmentId: aptId,
+                name: slot.patient,
+                time: currentCallTime,
+                callTime: currentCallTime,
+                scheduledTime: slot.time,
+                startedAt: new Date().toISOString(),
+                phone: slot.phone,
+                act: slot.act || `Consultation ${doctorSpecialty || 'Médicale'}`,
+                cnam: slot.cnam || 'Filière Privée',
+                fee: slot.fee || 70
+              });
+              if (aptId) {
+                api.updateAppointment(aptId, {
+                  status: 'IN_CONSULTATION',
+                  callTime: currentCallTime,
+                  calledAt: new Date().toISOString(),
+                  patientName: slot.patient,
+                  patient: slot.patient,
+                  doctorId: doctorId || 'doc-1'
+                }).catch(() => null);
+              }
+            };
+
+            const resolvedAct =
+              slot.act === 'Consultation + ECG' ? t('doc_act_ecg', slot.act) :
+              slot.act === 'Consultation Cardiologie' ? t('doc_consult_cardio', slot.act) :
+              slot.act === 'Contrôle Tension' ? t('doc_act_tension', slot.act) : (slot.act || 'Consultation');
+
+            const patientInitials = String(slot.patient || 'P')
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map(w => w[0]?.toUpperCase() || '')
+              .join('');
+
+            /* ════════ MODERN 5x5 CALENDAR TILE ("CARREAU CALENDRIER") ════════ */
+            if (agendaViewMode === 'grid') {
+              return (
+                <div
+                  key={`${currentDateKey}-${slot.id || slot.time}-${slot.status}-${slotIdx}`}
+                  onClick={() => {
+                    if (isFree && !isPast && !isSelectedDayClosed) handleOpenBookSlot(slot.time);
+                  }}
+                  className={`group relative rounded-2xl border border-t-4 flex flex-col justify-between min-h-[146px] overflow-hidden transition-all duration-200 ${
+                    isFree && isPast
+                      ? 'bg-slate-50/80 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70 border-t-slate-300 dark:border-t-slate-700 opacity-65'
+                      : isFree
+                      ? 'bg-white dark:bg-[#0c162d] border-slate-200/90 dark:border-slate-800 border-t-[#00A896] hover:border-[#00A896] hover:shadow-md hover:-translate-y-0.5 cursor-pointer'
+                      : isBlocked
+                      ? 'bg-gradient-to-b from-rose-50/80 to-white dark:from-rose-950/30 dark:to-[#0c162d] border-rose-200/90 dark:border-rose-900/70 border-t-rose-400 shadow-xs'
+                      : isCompleted
+                      ? 'bg-gradient-to-b from-emerald-50/70 to-white dark:from-emerald-950/30 dark:to-[#0c162d] border-emerald-200/90 dark:border-emerald-900/70 border-t-emerald-500 shadow-xs'
+                      : 'bg-gradient-to-b from-sky-50/85 to-white dark:from-sky-950/40 dark:to-[#0c162d] border-sky-200/90 dark:border-sky-800/80 border-t-[#0086CD] shadow-sm hover:shadow-md'
+                  }`}
+                >
+                  {/* 1. Calendar Tile Top Header Ribbon */}
+                  <div className="flex items-center justify-between gap-1.5 px-3 pt-2.5 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`font-mono font-black text-sm tracking-tight px-2 py-0.5 rounded-lg ${
+                          isOccupied
+                            ? 'bg-[#0086CD] text-white shadow-2xs'
+                            : isCompleted
+                            ? 'bg-emerald-600 text-white'
+                            : isBlocked
+                            ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300'
+                            : isPast
+                            ? 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 line-through'
+                            : 'bg-teal-50 dark:bg-teal-950/70 text-[#00897B] dark:text-teal-300 group-hover:bg-[#00A896] group-hover:text-white transition-colors'
+                        }`}
+                      >
+                        {slot.time}
+                      </span>
+                      <span className="text-[10px] opacity-70" title={isAfternoon ? 'Après-midi' : 'Matin'}>
+                        {isAfternoon ? '🌤️' : '☀️'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {isFree && !isPast && (
+                        <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200/70 dark:border-emerald-800/70">
+                          {isAr ? 'شاغر' : 'Libre'}
+                        </span>
+                      )}
+                      {isFree && isPast && (
+                        <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded-full">
+                          {isAr ? 'منقضٍ' : 'Passé'}
+                        </span>
+                      )}
+                      {isOccupied && (
+                        <span className="text-[9px] font-black text-[#0086CD] dark:text-sky-300 bg-sky-100/80 dark:bg-sky-950/80 px-2 py-0.5 rounded-full">
+                          {isPast ? (isAr ? 'منقضٍ' : 'Passé') : (isAr ? 'مؤكد' : 'RDV')}
+                        </span>
+                      )}
+                      {isCompleted && (
+                        <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                          <Check className="w-2.5 h-2.5" />
+                          {isAr ? 'تم' : 'Fait'}
+                        </span>
+                      )}
+                      {isBlocked && (
+                        <span className="text-[9px] font-black text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 px-2 py-0.5 rounded-full">
+                          {isAr ? 'مغلق' : 'Fermé'}
+                        </span>
+                      )}
+
+                      {isFree && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleBlockSlot(slot.time);
+                          }}
+                          className="p-1 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                          title={t('doc_slot_block', 'Bloquer ce créneau')}
+                        >
+                          <Lock className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 2. Calendar Tile Center Body */}
+                  <div className="px-3 py-2.5 flex-1 flex flex-col justify-center">
+                    {isFree && (
+                      <div className="text-center space-y-1">
+                        <p className={`text-xs font-bold ${isPast ? 'text-slate-400 dark:text-slate-500' : 'text-slate-600 dark:text-slate-300'}`}>
+                          {isPast
+                            ? (isAr ? 'فترة منقضية' : 'Créneau passé')
+                            : t('doc_slot_free', 'Créneau Libre')}
+                        </p>
+                        {!isPast && (
+                          <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                            {isAr ? 'اضغط للحجز الفوري' : 'Cliquer pour planifier'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {isOccupied && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-[#0086CD] to-[#00A896] text-white text-[10px] font-black flex items-center justify-center shrink-0 shadow-2xs">
+                            {patientInitials}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-black text-slate-900 dark:text-white truncate" title={slot.patient}>
+                              {slot.patient}
+                            </p>
+                            {slot.phone && (
+                              <p className="text-[10px] font-semibold text-slate-400 truncate">
+                                <bdi dir="ltr">{slot.phone}</bdi>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-[10px] font-bold text-sky-800 dark:text-sky-200 bg-sky-100/60 dark:bg-sky-950/50 px-2 py-0.5 rounded-lg truncate">
+                          {resolvedAct}
+                        </div>
+                      </div>
+                    )}
+
+                    {isCompleted && (
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-black flex items-center justify-center shrink-0">
+                            {patientInitials}
+                          </div>
+                          <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 truncate" title={slot.patient}>
+                            {slot.patient}
+                          </p>
+                        </div>
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold truncate">
+                          ✓ {resolvedAct}
+                        </p>
+                      </div>
+                    )}
+
+                    {isBlocked && (
+                      <div className="text-center space-y-1">
+                        <span className="text-base block leading-none">
+                          {slot.patient === 'Pause Déjeuner Cabinet' ? '☕' : '🔒'}
+                        </span>
+                        <p className="text-[11px] font-extrabold text-rose-700 dark:text-rose-300 line-clamp-2 leading-snug">
+                          {slot.patient === 'Pause Déjeuner Cabinet' ? t('doc_slot_lunch', 'Pause Déjeuner') : slot.patient}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Calendar Tile Footer Action */}
+                  <div className="px-2.5 pb-2.5 pt-1">
+                    {isFree && !isPast && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenBookSlot(slot.time);
+                        }}
+                        className="w-full py-1.5 px-2.5 rounded-xl text-[11px] font-black bg-teal-50/90 dark:bg-teal-950/50 text-[#00897B] dark:text-teal-300 group-hover:bg-[#00A896] group-hover:text-white border border-teal-200/70 dark:border-teal-800/70 transition-all flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{t('doc_slot_book', 'Réserver')}</span>
+                      </button>
+                    )}
+
+                    {isFree && isPast && (
+                      <div className="w-full py-1.5 px-2 rounded-xl text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100/80 dark:bg-slate-800/60 text-center select-none">
+                        {isAr ? 'غير متاح' : 'Indisponible'}
+                      </div>
+                    )}
+
+                    {isOccupied && (
+                      <div className={`grid ${isSecretary ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5`}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerCallPatient();
+                          }}
+                          className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                        >
+                          <Volume2 className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{t('doc_call_btn', 'Appeler')}</span>
+                        </button>
+                        {!isSecretary && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCompleteSlot(slot);
+                            }}
+                            className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                            title="Terminer la séance"
+                          >
+                            <CheckCircle className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{t('doc_btn_finish', 'Terminer')}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {isCompleted && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectTab && onSelectTab('caisse');
+                        }}
+                        className="w-full py-1.5 px-2.5 rounded-xl text-[10px] font-black bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-all flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <History className="w-3 h-3" />
+                        <span>{t('doc_btn_view_caisse', 'Voir en Caisse')}</span>
+                      </button>
+                    )}
+
+                    {isBlocked && (
+                      slot.isCabinetClosed ? (
+                        <div className="w-full py-1.5 px-2.5 rounded-xl text-[10px] font-bold text-rose-600/80 dark:text-rose-300/80 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/60 text-center select-none">
+                          {slot.act || (isAr ? 'يوم راحة' : 'Jour de repos')}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleBlockSlot(slot.time);
+                          }}
+                          className="w-full py-1.5 px-2.5 rounded-xl text-[10px] font-extrabold text-rose-700 dark:text-rose-300 bg-rose-100/70 dark:bg-rose-950/60 hover:bg-rose-200/70 border border-rose-200/80 dark:border-rose-800/70 transition-colors cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <Unlock className="w-3 h-3" />
+                          <span>{t('doc_slot_unblock', 'Débloquer')}</span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            /* ════════ OPTIONAL COMPACT LIST FALLBACK ════════ */
             return (
               <div
-                key={slot.id ? `${slot.id}-${slot.time}` : slot.time}
+                key={`${currentDateKey}-list-${slot.id || slot.time}-${slot.status}-${slotIdx}`}
                 className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                   isFree && isPast
                     ? 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-60'
@@ -3219,9 +3615,7 @@ export default function DoctorAgendaTab({
                       </strong>
                       <span className="text-slate-400">·</span>
                       <span className="text-slate-600 dark:text-slate-300 font-medium">
-                        {slot.act === 'Consultation + ECG' ? t('doc_act_ecg', slot.act) :
-                         slot.act === 'Consultation Cardiologie' ? t('doc_consult_cardio', slot.act) :
-                         slot.act === 'Contrôle Tension' ? t('doc_act_tension', slot.act) : slot.act}
+                        {resolvedAct}
                       </span>
                       <span className="text-slate-400 text-[11px]">(<bdi dir="ltr">{slot.phone}</bdi>)</span>
                       {isPast && (
@@ -3304,63 +3698,24 @@ export default function DoctorAgendaTab({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (playChime) playChime();
-                          endedPatientRef.current = null;
-                          const currentCallTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-                          const aptId = slot.appointment?.id || slot.id;
-                          try {
-                            const docKey = doctorId || 'doc-1';
-                            const key = `sahatn_completed_sessions_${docKey}`;
-                            const raw = localStorage.getItem(key);
-                            if (raw) {
-                              const list = JSON.parse(raw);
-                              const filtered = list.filter(s => (s.patient || s.name || '').toLowerCase().trim() !== (slot.patient || '').toLowerCase().trim());
-                              localStorage.setItem(key, JSON.stringify(filtered));
-                            }
-                          } catch (e) {}
-                          if (typeof onCallPatient === 'function') {
-                            onCallPatient(slot.patient);
-                          }
-                          setActiveConsultation({
-                            id: aptId,
-                            appointmentId: aptId,
-                            name: slot.patient,
-                            time: currentCallTime, // Real call time
-                            callTime: currentCallTime,
-                            scheduledTime: slot.time,
-                            startedAt: new Date().toISOString(),
-                            phone: slot.phone,
-                            act: slot.act || `Consultation ${doctorSpecialty || 'Médicale'}`,
-                            cnam: slot.cnam || 'Filière Privée',
-                            fee: slot.fee || 70
-                          });
-                          if (aptId) {
-                            api.updateAppointment(aptId, { 
-                              status: 'IN_CONSULTATION',
-                              callTime: currentCallTime,
-                              calledAt: new Date().toISOString(),
-                              patientName: slot.patient,
-                              patient: slot.patient,
-                              doctorId: doctorId || 'doc-1'
-                            }).catch(() => null);
-                          }
-                        }}
+                        onClick={triggerCallPatient}
                         className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                         <span>{t('doc_call_btn', 'Appeler')}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleCompleteSlot(slot)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
-                        title="Marquer la séance comme terminée & synchroniser avec la caisse"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        <span>{t('doc_btn_finish', 'Terminer')}</span>
-                      </button>
+                      {!isSecretary && (
+                        <button
+                          type="button"
+                          onClick={() => handleCompleteSlot(slot)}
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
+                          title="Marquer la séance comme terminée & synchroniser avec la caisse"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>{t('doc_btn_finish', 'Terminer')}</span>
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -3392,20 +3747,16 @@ export default function DoctorAgendaTab({
           })}
 
           {filteredSlots.length === 0 && (
-            <div className="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 space-y-3">
+            <div className="col-span-full text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 space-y-3">
               <span className="text-3xl block">{isPastDay ? '📁' : '☕'}</span>
               <p className="text-sm font-black text-slate-700 dark:text-slate-200">
                 {isPastDay
                   ? (isAr ? 'لا توجد مواعيد مسجلة لهذا اليوم المنقضي.' : 'Aucun rendez-vous enregistré pour cette journée passée.')
-                  : agendaVersion === 'v2'
-                  ? (isAr ? 'لا توجد فترات متبقية قبل إغلاق العيادة لهذا اليوم.' : 'Aucun créneau restant avant la fermeture du cabinet pour cette journée.')
                   : (isAr ? 'لا توجد فترات مطابقة في هذا اليوم.' : 'Aucun créneau correspondant pour cette date.')}
               </p>
               <p className="text-xs text-slate-400">
                 {isPastDay
-                  ? (isAr ? '(تم إخفاء الفترات الفارغة غير المحجوزة في الإصدار 2)' : '(Les créneaux passés vides sont masqués en Version 2)')
-                  : agendaVersion === 'v2'
-                  ? (isAr ? '(تم إخفاء الفترات الفارغة المنقضية بموجب الإصدار 2)' : '(Les créneaux passés vides sont masqués en Version 2)')
+                  ? (isAr ? 'يمكنك العودة إلى تاريخ اليوم لإدارة المواعيد القادمة.' : 'Revenez à aujourd\'hui pour gérer vos prochains rendez-vous.')
                   : (isAr ? 'حاول تغيير معايير البحث أو اختيار يوم آخر' : 'Essayez de changer les critères de filtre ou de sélectionner un autre jour')}
               </p>
               <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
@@ -3417,16 +3768,6 @@ export default function DoctorAgendaTab({
                   <span>🔄</span>
                   <span>{isAr ? "العودة إلى اليوم" : "Revenir à aujourd'hui"}</span>
                 </button>
-                {agendaVersion === 'v2' && !isPastDay && (
-                  <button
-                    type="button"
-                    onClick={() => handleSetAgendaVersion('v1')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-[#0086cd] border border-sky-200 dark:border-sky-800 text-xs font-black hover:bg-sky-100 transition-all cursor-pointer"
-                  >
-                    <span>📋</span>
-                    <span>{isAr ? 'التبديل إلى الإصدار 1 الكامل' : 'Basculer en Version 1 (Complète)'}</span>
-                  </button>
-                )}
               </div>
             </div>
           )}
@@ -3543,7 +3884,7 @@ export default function DoctorAgendaTab({
                       {isAr ? 'تعريفة الفحص :' : 'Honoraires consultation :'}
                     </span>
                     <span className="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">
-                      {doctorProfile?.fee || 70} TND
+                      {String(doctorProfile?.fee || 70).replace(/\s*TND\s*$/i, '')} TND
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800/60 pt-2">
@@ -3921,7 +4262,7 @@ export default function DoctorAgendaTab({
                       {isAr ? 'تعريفة الفحص :' : 'Honoraires consultation :'}
                     </span>
                     <span className="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">
-                      {doctorProfile?.fee || 70} TND
+                      {String(doctorProfile?.fee || 70).replace(/\s*TND\s*$/i, '')} TND
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800/60 pt-2">
@@ -4205,6 +4546,8 @@ export default function DoctorAgendaTab({
       <CompleteSessionModal
         isOpen={Boolean(completionTarget)}
         onClose={() => setCompletionTarget(null)}
+        doctorId={doctorId}
+        isSecretary={isSecretary}
         patientName={
           completionTarget?.kind === 'active'
             ? (completionTarget.data?.name || 'Patient')
@@ -4236,6 +4579,60 @@ export default function DoctorAgendaTab({
           } else {
             await executeCompleteSlot(target.data, billing);
           }
+        }}
+        onSendToSecretary={isSecretary ? null : async (billing) => {
+          const target = completionTarget;
+          setCompletionTarget(null);
+          if (!target) return;
+          const isActive = target.kind === 'active';
+          const pName = isActive ? (target.data?.name || 'Patient') : (target.data?.patient || 'Patient');
+          const pPhone = isActive ? (target.data?.phone || '') : (target.data?.phone || target.data?.appointment?.patientPhone || '');
+          const aptId = isActive
+            ? (target.data?.appointmentId || target.data?.id || null)
+            : (target.data?.appointment?.id || target.data?.id || null);
+
+          // 1. Send real-time checkout instruction to Secretary's desk FIRST (must succeed before closing)
+          try {
+            const chkRes = await api.createSecretaryCheckout({
+              doctorId,
+              appointmentId: aptId,
+              patientName: pName,
+              patientPhone: pPhone,
+              acte: billing.acte,
+              baseFee: billing.baseFee,
+              extraActs: billing.extraActs,
+              total: billing.total,
+              cnam: billing.cnam,
+              partCnam: billing.partCnam,
+              partPatient: billing.partPatient,
+              isFreeControl: billing.isFreeControl,
+              noteForSecretary: billing.notes,
+              createdBy: activeDocName
+            });
+            if (chkRes && chkRes.success === false) {
+              throw new Error(chkRes.message || 'Échec de l’envoi au secrétariat');
+            }
+          } catch (err) {
+            setLiveToast({
+              title: isAr ? 'تعذر الإرسال إلى السكرتيرة' : 'Envoi au secrétariat refusé',
+              desc: err?.message || (isAr ? 'يرجى التثبت من المبلغ والمحاولة مجدداً.' : 'Vérifiez le montant (max 100 000 TND) et réessayez.')
+            });
+            return;
+          }
+
+          // 2. Complete the consultation in Agenda so doctor can call next patient
+          if (isActive) {
+            await executeEndSession(target.data, billing);
+          } else {
+            await executeCompleteSlot(target.data, billing);
+          }
+
+          setLiveToast({
+            title: isAr ? 'تم الإرسال إلى السكرتيرة' : 'Envoyé à la Secrétaire',
+            desc: isAr
+              ? `${pName} — المبلغ المطلوب: ${billing.total} د.ت`
+              : `${pName} — À encaisser au comptoir : ${billing.total} TND${billing.notes ? ` • ${billing.notes}` : ''}`
+          });
         }}
       />
 

@@ -104,6 +104,27 @@ export const SocketProvider = ({ children }) => {
     return notif.space === 'public' || notif.space === 'all';
   }, []);
 
+  // Track already-notified IDs so we trigger native Android phone tray notifications once per new unread item
+  const notifiedIdsRef = useRef(new Set());
+  const hasSeededNotifsRef = useRef(false);
+
+  const pushToNativeTray = useCallback((notif) => {
+    try {
+      if (!notif || !userRef.current.isAuthenticated) return;
+      if (typeof window === 'undefined' || !window.Maw2idiNotify?.postMessage) return;
+      const nid = String(notif.id || `${notif.title}-${notif.createdAt || Date.now()}`);
+      if (notifiedIdsRef.current.has(nid)) return;
+      notifiedIdsRef.current.add(nid);
+      window.Maw2idiNotify.postMessage(JSON.stringify({
+        id: nid,
+        title: notif.title || 'Maw3idi',
+        message: notif.message || '',
+        category: notif.category || 'queue',
+        route: notif.actionUrl || (userRef.current.role === 'DOCTOR' ? '/doctor/dashboard' : '/patient/dashboard')
+      }));
+    } catch {}
+  }, []);
+
   // Central fetch method to synchronize notifications with database
   const refreshNotifications = useCallback(async (customParams = null) => {
     try {
@@ -112,6 +133,16 @@ export const SocketProvider = ({ children }) => {
       const res = await api.getNotifications(params);
       const list = res?.notifications || res?.data || [];
       if (Array.isArray(list)) {
+        if (!hasSeededNotifsRef.current) {
+          list.forEach(item => {
+            if (item?.id) notifiedIdsRef.current.add(String(item.id));
+          });
+          hasSeededNotifsRef.current = true;
+        } else {
+          // Any brand-new unread notification discovered via HTTP sync also triggers native Android tray alert
+          const freshUnread = list.filter(item => item && !item.read && item.id && !notifiedIdsRef.current.has(String(item.id)));
+          freshUnread.slice(0, 3).forEach(item => pushToNativeTray(item));
+        }
         setNotifications(list);
       }
     } catch (err) {
@@ -119,16 +150,33 @@ export const SocketProvider = ({ children }) => {
     } finally {
       setLoadingNotifs(false);
     }
-  }, [getFilterParams]);
+  }, [getFilterParams, pushToNativeTray]);
 
-  // Initial and reactive fetch on auth changes + re-authenticate Socket.io handshake with fresh JWT
+  // Initial and reactive fetch on auth changes + re-authenticate Socket.io handshake + sync FCM token with Flutter
   useEffect(() => {
+    hasSeededNotifsRef.current = false;
+    notifiedIdsRef.current.clear();
     refreshNotifications();
+    // Immediately sync logged-in account & JWT to Flutter so FCM token binds to the active user right away
+    try {
+      if (typeof window !== 'undefined' && window.Maw2idiAuth?.postMessage) {
+        const token = localStorage.getItem('sahatn_token') || '';
+        if (isAuthenticated && token) {
+          window.Maw2idiAuth.postMessage(JSON.stringify({
+            action: 'LOGIN',
+            token,
+            userId: user?.id || user?.uuid || null,
+            doctorId: user?.doctorId || user?.doctor_id || null,
+            lang: localStorage.getItem('sahatn_lang') || 'fr'
+          }));
+        }
+      }
+    } catch {}
     if (socket && typeof socket.disconnect === 'function' && typeof socket.connect === 'function') {
       joinedRoomsRef.current.clear();
       socket.disconnect().connect();
     }
-  }, [refreshNotifications, isAuthenticated, role, socket]);
+  }, [refreshNotifications, isAuthenticated, role, user?.id, user?.uuid, user?.doctorId, socket]);
 
   // Callback ref to access latest functions without re-triggering WebSocket connection
   const callbacksRef = useRef({});
@@ -187,9 +235,15 @@ export const SocketProvider = ({ children }) => {
         joinedRoomsRef.current.add(`cabinet:${docId}`);
         s.emit('join:doctor', docId);
         s.emit('join:cabinet', docId);
-      } else if (cur.user?.id) {
-        joinedRoomsRef.current.add(`patient:${cur.user.id}`);
-        s.emit('join:patient', cur.user.id);
+      } else if (cur.user?.id || cur.user?.uuid) {
+        if (cur.user?.id) {
+          joinedRoomsRef.current.add(`patient:${cur.user.id}`);
+          s.emit('join:patient', cur.user.id);
+        }
+        if (cur.user?.uuid && cur.user.uuid !== cur.user?.id) {
+          joinedRoomsRef.current.add(`patient:${cur.user.uuid}`);
+          s.emit('join:patient', cur.user.uuid);
+        }
       }
     });
 
@@ -247,17 +301,7 @@ export const SocketProvider = ({ children }) => {
             return prev;
           }
           // Trigger native phone notification banner in Flutter when user is logged in
-          try {
-            if (userRef.current.isAuthenticated && typeof window !== 'undefined' && window.Maw2idiNotify?.postMessage) {
-              window.Maw2idiNotify.postMessage(JSON.stringify({
-                id: notif.id || String(Date.now()),
-                title: notif.title || 'Maw3idi',
-                message: notif.message || '',
-                category: notif.category || 'system',
-                route: notif.actionUrl || (userRef.current.role === 'DOCTOR' ? '/doctor/dashboard' : '/patient/dashboard')
-              }));
-            }
-          } catch {}
+          pushToNativeTray(notif);
           return [notif, ...prev];
         });
       }
@@ -385,9 +429,21 @@ export const SocketProvider = ({ children }) => {
   // Synchronized user actions with useCallback
   const markAsRead = useCallback(async (id, read = true) => {
     if (!id) return;
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read } : n));
+    let campaignIdToTrack = null;
+    setNotifications(prev => prev.map(n => {
+      if (n.id === id) {
+        if (read && !n.read && n.campaignId) {
+          campaignIdToTrack = n.campaignId;
+        }
+        return { ...n, read };
+      }
+      return n;
+    }));
     try {
       await api.markNotificationRead(id, read);
+      if (campaignIdToTrack) {
+        api.trackCampaignClick(campaignIdToTrack);
+      }
     } catch (err) {
       console.warn('[SocketContext] Error marking notif read:', err.message);
     }

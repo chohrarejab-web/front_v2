@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Check } from 'lucide-react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { validateWeeklySchedule } from '../../utils/scheduleValidation';
+import ToastNotification from '../common/ToastNotification';
 import {
   CabinetProfileSection,
   CabinetSaveButton,
   CabinetScheduleSection,
   CabinetLeavesSection,
-  CabinetBlockedSlotsSection
+  CabinetBlockedSlotsSection,
+  CabinetSecretarySection
 } from './cabinet';
 
 export default function DoctorCabinetTab({
@@ -16,8 +20,10 @@ export default function DoctorCabinetTab({
   doctorSpecialty = '',
   doctorProfile = null
 }) {
+  const { user } = useAuth();
   const { lang } = useLanguage();
   const isAr = lang === 'ar';
+  const isSecretary = ['SECRETAIRE', 'SECRETARY'].includes(String(user?.role || '').toUpperCase());
 
   const isDemo = (!doctorId || doctorId === 'doc-1') && (!doctorName || doctorName.toLowerCase().includes('selim'));
 
@@ -114,13 +120,20 @@ export default function DoctorCabinetTab({
 
   // Toast / Statut de sauvegarde
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // ════════ ÉTATS DE NAVIGATION DES 4 PARTIES DE MON CABINET ════════
+  // ════════ ÉTATS DE NAVIGATION DES PARTIES DE MON CABINET ════════
   const [activeCabinetSection, setActiveCabinetSection] = useState(() => {
     try {
       const saved = localStorage.getItem('sahatn_doctor_cabinet_section');
-      return (saved && saved !== 'all') ? saved : 'profile';
+      if (saved && saved !== 'all') {
+        if (saved === 'secretary' && ['SECRETAIRE', 'SECRETARY'].includes(String(user?.role || '').toUpperCase())) {
+          return 'profile';
+        }
+        return saved;
+      }
+      return 'profile';
     } catch (e) {
       return 'profile';
     }
@@ -491,6 +504,17 @@ export default function DoctorCabinetTab({
 
   // ════════ ENREGISTREMENT GLOBAL DU CABINET & HORAIRES ════════
   const handleSave = async () => {
+    const check = validateWeeklySchedule(days, isAr);
+    if (!check.valid) {
+      setScheduleError(
+        check.firstError ||
+          (isAr ? 'يرجى تصحيح أوقات العمل المحددة بالأحمر.' : 'Veuillez corriger les plages horaires signalées en rouge.')
+      );
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setScheduleError('');
+
     setIsSaving(true);
     try {
       const scheduleDays = {};
@@ -559,18 +583,49 @@ export default function DoctorCabinetTab({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
-      {/* Notification Toast de Succès */}
+      {/* Unified Top-Fixed Floating Toast Notifications */}
+      {scheduleError && (
+        <ToastNotification
+          type="error"
+          title={isAr ? 'أوقات العمل غير صالحة' : 'Horaires de travail invalides'}
+          message={scheduleError}
+          duration={5500}
+          onClose={() => setScheduleError('')}
+        />
+      )}
+
       {savedSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm font-bold flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm">
-          <div className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-            <Check className="w-4 h-4" />
-          </div>
-          <span>
-            {isAr
+        <ToastNotification
+          type="success"
+          title={isAr ? 'تم حفظ إعدادات العيادة' : 'Cabinet & Horaires Enregistrés'}
+          message={
+            isAr
               ? 'تم حفظ إعدادات العيادة وجدول أوقات العمل بنجاح على موعيدي!'
-              : 'Configuration du cabinet et grille des horaires enregistrées avec succès sur Maw3idi !'}
-          </span>
-        </div>
+              : 'Configuration du cabinet et grille des horaires enregistrées avec succès sur Maw3idi !'
+          }
+          duration={4500}
+          onClose={() => setSavedSuccess(false)}
+        />
+      )}
+
+      {congeSuccess && (
+        <ToastNotification
+          type="success"
+          title={isAr ? 'تم تحديث الإجازة' : 'Congé Enregistré'}
+          message={congeSuccess}
+          duration={4000}
+          onClose={() => setCongeSuccess('')}
+        />
+      )}
+
+      {congeError && (
+        <ToastNotification
+          type="error"
+          title={isAr ? 'تنبيه الإجازة' : 'Erreur Congé'}
+          message={congeError}
+          duration={4500}
+          onClose={() => setCongeError('')}
+        />
       )}
 
       {/* ════════════════════════════════════════════════════════════════
@@ -586,7 +641,7 @@ export default function DoctorCabinetTab({
               <h2 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>{isAr ? 'أقسام وإعدادات العيادة :' : 'Navigation & Sections du Cabinet :'}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-800">
-                  4 {isAr ? 'أقسام' : 'parties'}
+                  {isSecretary ? '4' : '5'} {isAr ? 'أقسام' : 'parties'}
                 </span>
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -598,8 +653,8 @@ export default function DoctorCabinetTab({
           </div>
         </div>
 
-        {/* 4 Boutons Principaux pour chaque partie */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        {/* Boutons Principaux pour chaque partie */}
+        <div className={`grid grid-cols-2 ${isSecretary ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80`}>
           {/* Bouton 1: Profil & Informations */}
           <button
             type="button"
@@ -687,6 +742,30 @@ export default function DoctorCabinetTab({
               <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'إخفاء ساعات معينة من الحجز' : 'Heure et date spécifiques verrouillées'}</p>
             </div>
           </button>
+
+          {/* Bouton 5: Secrétariat du Cabinet (Médecin uniquement) */}
+          {!isSecretary && (
+            <button
+              type="button"
+              onClick={() => handleSelectSection('secretary')}
+              className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 col-span-2 md:col-span-1 ${
+                activeCabinetSection === 'secretary'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 text-indigo-900 dark:text-indigo-100 shadow-xs ring-2 ring-indigo-400/20'
+                  : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xl">👩‍💼</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
+                  {isAr ? 'القسم 5' : 'Partie 5'}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs font-black truncate">{isAr ? 'حساب السكرتيرة' : 'Secrétariat'}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'إنشاء حساب وصلاحيات' : 'Comptes & permissions'}</p>
+              </div>
+            </button>
+          )}
         </div>
       </div>
 
@@ -763,7 +842,15 @@ export default function DoctorCabinetTab({
         </div>
       )}
 
+      {/* ════════ SECTION 5: GESTION DU SECRÉTARIAT (Médecin uniquement) ════════ */}
+      {!isSecretary && activeCabinetSection === 'secretary' && (
+        <div className="animate-in fade-in duration-200">
+          <CabinetSecretarySection doctorId={doctorId} />
+        </div>
+      )}
+
       {/* ════════ BARRE FIXE D'ENREGISTREMENT FLOTTANTE ANCRÉE AU-DESSUS DU MENU MOBILE ════════ */}
+      {activeCabinetSection !== 'secretary' && (
       <div className="sticky bottom-20 sm:bottom-3 z-40 w-full pt-2 pb-20 sm:pb-0">
         <div className="bg-[#0B1E33]/95 dark:bg-[#07131e]/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-700/80 shadow-2xl shadow-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-white animate-in slide-in-from-bottom-2 duration-300">
           <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -789,6 +876,7 @@ export default function DoctorCabinetTab({
           />
         </div>
       </div>
+      )}
     </div>
   );
 }

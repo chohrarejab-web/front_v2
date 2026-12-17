@@ -326,8 +326,19 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       };
     }
 
-    // Default fallback ONLY when no ID was passed or for doc-1
-    return INITIAL_DOCTORS[0];
+    // Safe placeholder while live API doctor profile is loading
+    return INITIAL_DOCTORS[0] || {
+      id: id || 'doc-1',
+      name: 'Dr. Praticien',
+      nameAr: 'د. طبيب',
+      specialty: '',
+      specialtyFr: '',
+      specialtyAr: '',
+      city: 'Tunis',
+      address: '',
+      fee: 70,
+      slots: []
+    };
   }, [id, apiDoctor, stateDoctor]);
 
   const activeUser = user || (typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('sahatn_user_v2') || localStorage.getItem('sahatn_user') || 'null') : null);
@@ -421,6 +432,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
   const [doctorAppointments, setDoctorAppointments] = useState([]);
   const [showAllSlots, setShowAllSlots] = useState(false);
   const [slotPeriodFilter, setSlotPeriodFilter] = useState('all'); // 'all', 'morning', 'afternoon'
+  const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const { socket, delayMinutes = 0 } = useSocket() || {};
 
   // Booking Modal State
@@ -727,9 +739,9 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
     };
   }, [doctor, isAr]);
 
-  // Calendar Days
+  // Calendar Days (3 consecutive days visible, sliding by 3)
   const calendarDays = useMemo(() => {
-    return get5ConsecutiveDays(calendarOffset, isAr);
+    return get5ConsecutiveDays(calendarOffset, isAr).slice(0, 3);
   }, [calendarOffset, isAr]);
 
   // Race-condition protection refs: AbortControllers, synchronous submit mutex, Idempotency-Key & live modal tracker
@@ -1228,6 +1240,36 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       setCheckingSlot(false);
     }
   };
+
+  // Auto-open Booking Modal when arriving from an exterior quick-slot click (SearchDoctorsPage)
+  const preselectedSlotHandledRef = useRef(null);
+  useEffect(() => {
+    const preSlot = location.state?.preselectedSlot;
+    if (!preSlot || !doctor?.id) return;
+    const handleKey = `${location.key || 'nav'}-${doctor.id}-${preSlot}`;
+    if (preselectedSlotHandledRef.current === handleKey) return;
+
+    // Pick the exact preselectedDateIso if passed, or the first open day with this slot available
+    const preDateIso = location.state?.preselectedDateIso;
+    const allUpcomingDays = get5ConsecutiveDays(0, isAr);
+    const matchingDay =
+      (preDateIso && (calendarDaysWithSlots.find((d) => d.iso === preDateIso) || allUpcomingDays.find((d) => d.iso === preDateIso))) ||
+      calendarDaysWithSlots.find(
+        (d) => !d.isClosed && Array.isArray(d.slots) && d.slots.includes(preSlot)
+      ) ||
+      calendarDaysWithSlots.find((d) => !d.isClosed) ||
+      allUpcomingDays.find((d) => d.dayKey !== 'dimanche') ||
+      calendarDays[0];
+
+    if (!matchingDay) return;
+    preselectedSlotHandledRef.current = handleKey;
+
+    const timer = setTimeout(() => {
+      handleOpenBooking(matchingDay, preSlot);
+    }, 180);
+
+    return () => clearTimeout(timer);
+  }, [location.state?.preselectedSlot, location.key, doctor?.id, calendarDaysWithSlots, calendarDays, isAr]);
 
   // Submit Appointment Booking (synchronous useRef double-submit lock + Idempotency-Key)
   const handleConfirmBooking = async (e) => {
@@ -2260,164 +2302,185 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                   {isAr ? 'اختر موعداً متاحاً في الجدول أدناه' : 'Choisissez un créneau horaire disponible ci-dessous'}
                 </p>
 
-                {/* Real-time Delay Synchronization Status */}
-                <div className="pt-1 flex items-center justify-center">
-                  {delayMinutes > 0 ? (
+                {/* Real-time Delay Synchronization Status (only shown when doctor reports a delay) */}
+                {delayMinutes > 0 && (
+                  <div className="pt-1 flex items-center justify-center">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 animate-in fade-in">
                       <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                       <span>{isAr ? `⏱️ تأخير بالعيادة اليوم: +${delayMinutes} دقيقة` : `⏱️ Retard estimé au cabinet : +${delayMinutes} min`}</span>
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <span>{isAr ? '🟢 العيادة تعمل في الموعد المحدد' : '🟢 Le cabinet fonctionne à l\'heure'}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Days Header & Sliding Navigator */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between pb-1">
-                  <button
-                    type="button"
-                    onClick={() => setCalendarOffset((prev) => Math.max(0, prev - 5))}
-                    disabled={calendarOffset === 0}
-                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-[#0086cd] dark:hover:text-cyan-400 disabled:opacity-30 disabled:pointer-events-none rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all font-black text-sm"
-                    title={isAr ? 'الأيام السابقة' : 'Jours précédents'}
-                  >
-                    ‹ {isAr ? 'السابق' : 'Préc.'}
-                  </button>
-
-                  <span className="text-[11px] sm:text-xs font-bold text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800">
-                    {isAr ? '📅 5 أيام متتالية' : '📅 5 jours disponibles'}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => setCalendarOffset((prev) => prev + 5)}
-                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-[#0086cd] dark:hover:text-cyan-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all font-black text-sm"
-                    title={isAr ? 'الأيام التالية' : 'Jours suivants'}
-                  >
-                    {isAr ? 'التالي' : 'Suiv.'} ›
-                  </button>
-                </div>
-
-                {/* 5-Day Columns Header */}
-                <div className="grid grid-cols-5 gap-1.5 text-center border-b border-slate-200/60 dark:border-slate-800 pb-3" id="calendar-header-grid">
-                  {calendarDays.map((d, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-1.5 rounded-xl border ${
-                        d.isToday
-                          ? 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-200 dark:border-cyan-800 text-[#0086cd] dark:text-cyan-300'
-                          : 'bg-slate-50 dark:bg-[#071322] border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <div className="text-[10.5px] sm:text-[11px] font-bold uppercase truncate">{d.dayName}</div>
-                      <div className="text-xs sm:text-sm font-black mt-0.5">{d.dateNum}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Period Selector Filter when expanded */}
-                {showAllSlots && (
-                  <div className="flex items-center justify-center gap-1.5 pt-1 pb-1 animate-in fade-in duration-200">
-                    <button
-                      type="button"
-                      onClick={() => setSlotPeriodFilter('all')}
-                      className={`px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-extrabold transition-all cursor-pointer ${
-                        slotPeriodFilter === 'all'
-                          ? 'bg-[#0086cd] text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {isAr ? 'الكل' : 'Tous'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSlotPeriodFilter('morning')}
-                      className={`px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-extrabold transition-all cursor-pointer flex items-center gap-1 ${
-                        slotPeriodFilter === 'morning'
-                          ? 'bg-[#0086cd] text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      <span>🌅</span>
-                      <span>{isAr ? 'الصباح' : 'Matin'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSlotPeriodFilter('afternoon')}
-                      className={`px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-extrabold transition-all cursor-pointer flex items-center gap-1 ${
-                        slotPeriodFilter === 'afternoon'
-                          ? 'bg-[#0086cd] text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      <span>🌇</span>
-                      <span>{isAr ? 'بعد الظهر' : 'Après-midi'}</span>
-                    </button>
                   </div>
                 )}
+              </div>
 
-                {/* Time Slots Grid with Controlled Scrollbar Container */}
-                <div
-                  className={`pt-1 transition-all ${
-                    showAllSlots
-                      ? 'max-h-[260px] overflow-y-auto pr-1 select-none scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 hover:scrollbar-thumb-[#0086cd]'
-                      : ''
-                  }`}
-                  style={showAllSlots ? { scrollbarWidth: 'thin', scrollbarColor: '#0086cd #f1f5f9' } : {}}
-                >
-                  <div className="grid grid-cols-5 gap-1.5 text-center" id="calendar-slots-grid">
-                    {calendarDaysWithSlots.map((d, colIdx) => {
-                      if (d.isClosed) {
-                        return (
-                          <div key={colIdx} className="space-y-1.5 min-w-0">
-                            <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 py-2.5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800" title="Cabinet fermé ce jour">
-                              {isAr ? 'مغلق' : 'Fermé'}
-                            </div>
-                          </div>
-                        );
-                      }
+              {/* Period Selector Filter (Always visible, larger & clearly styled ABOVE the 3-day calendar) */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSlotPeriodFilter('all')}
+                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 ${
+                      slotPeriodFilter === 'all'
+                        ? 'bg-[#0086cd] text-white border-[#0086cd] shadow-md shadow-cyan-500/25'
+                        : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span>{isAr ? 'الكل' : 'Tous'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSlotPeriodFilter('morning')}
+                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 ${
+                      slotPeriodFilter === 'morning'
+                        ? 'bg-[#0086cd] text-white border-[#0086cd] shadow-md shadow-cyan-500/25'
+                        : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span className="text-sm">🌅</span>
+                    <span>{isAr ? 'الصباح' : 'Matin'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSlotPeriodFilter('afternoon')}
+                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 ${
+                      slotPeriodFilter === 'afternoon'
+                        ? 'bg-[#0086cd] text-white border-[#0086cd] shadow-md shadow-cyan-500/25'
+                        : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span className="text-sm">🌇</span>
+                    <span>{isAr ? 'بعد الظهر' : 'Après-midi'}</span>
+                  </button>
+                </div>
 
-                      if (d.onLeave) {
-                        return (
-                          <div key={colIdx} className="space-y-1.5 min-w-0">
-                            <div className="text-[10.5px] sm:text-[11px] font-bold text-amber-700 dark:text-amber-300 py-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900" title={d.leaveReason || 'En congé'}>
-                              {isAr ? 'عطلة' : 'En congé'}
-                            </div>
-                          </div>
-                        );
-                      }
+                {/* 3-Day Clickable Selector with Inline Préc. / Suiv. Arrows (Rest days in Red) */}
+                <div className="grid grid-cols-5 gap-1.5 text-center border-b border-slate-200/60 dark:border-slate-800 pb-3 items-stretch" id="calendar-header-grid">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalendarOffset((prev) => Math.max(0, prev - 3));
+                      setSelectedDayIdx(0);
+                    }}
+                    disabled={calendarOffset === 0}
+                    className="p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#071322] text-slate-600 dark:text-slate-300 hover:text-[#0086cd] dark:hover:text-cyan-400 hover:border-[#0086cd]/40 hover:bg-cyan-50/50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all font-black text-xs flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95"
+                    title={isAr ? 'الأيام السابقة' : 'Jours précédents'}
+                  >
+                    <span className="text-base leading-none">{isAr ? '›' : '‹'}</span>
+                    <span className="text-[10px] sm:text-[11px]">{isAr ? 'السابق' : 'Préc.'}</span>
+                  </button>
 
-                      let periodSlots = d.slots || [];
-                      if (showAllSlots && slotPeriodFilter === 'morning') {
-                        periodSlots = periodSlots.filter(s => {
-                          const h = parseInt(s.time.split(':')[0], 10);
-                          return h < 13;
-                        });
-                      } else if (showAllSlots && slotPeriodFilter === 'afternoon') {
-                        periodSlots = periodSlots.filter(s => {
-                          const h = parseInt(s.time.split(':')[0], 10);
-                          return h >= 13;
-                        });
-                      }
+                  {calendarDaysWithSlots.map((d, idx) => {
+                    const isSelected = idx === selectedDayIdx;
+                    const isRestOrLeave = Boolean(d.isClosed || d.onLeave);
+                    return (
+                      <button
+                        key={d.dateIso || idx}
+                        type="button"
+                        onClick={() => setSelectedDayIdx(idx)}
+                        className={`p-1.5 rounded-xl border flex flex-col items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                          isRestOrLeave
+                            ? isSelected
+                              ? 'bg-rose-600 border-rose-600 text-white shadow-md shadow-rose-500/25 ring-2 ring-rose-300/60'
+                              : 'bg-rose-50 dark:bg-rose-950/45 border-rose-200 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/70'
+                            : isSelected
+                            ? 'bg-[#0086cd] border-[#0086cd] text-white shadow-md shadow-cyan-500/25 ring-2 ring-cyan-300/50'
+                            : 'bg-slate-50 dark:bg-[#071322] border-slate-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#0086cd]/50 hover:bg-cyan-50/50 dark:hover:bg-slate-800'
+                        }`}
+                        title={
+                          d.isClosed
+                            ? (isAr ? 'يوم راحة (مغلق)' : 'Jour de repos (Fermé)')
+                            : d.onLeave
+                            ? (d.leaveReason || (isAr ? 'في عطلة' : 'En congé'))
+                            : (isAr ? `اختيار ${d.dayName} ${d.dateNum}` : `Sélectionner ${d.dayName} ${d.dateNum}`)
+                        }
+                      >
+                        <div className="text-[10px] sm:text-[11px] font-bold uppercase truncate w-full">{d.dayName}</div>
+                        <div className="text-xs sm:text-sm font-black mt-0.5">{d.dateNum}</div>
+                        {isRestOrLeave && (
+                          <span className={`text-[9px] font-extrabold leading-none mt-0.5 ${isSelected ? 'text-rose-100' : 'text-rose-500 dark:text-rose-400'}`}>
+                            {d.onLeave ? (isAr ? 'عطلة' : 'Congé') : (isAr ? 'راحة' : 'Repos')}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
 
-                      const visibleSlots = showAllSlots ? periodSlots : (d.slots || []).slice(0, 4);
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalendarOffset((prev) => prev + 3);
+                      setSelectedDayIdx(0);
+                    }}
+                    className="p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#071322] text-slate-600 dark:text-slate-300 hover:text-[#0086cd] dark:hover:text-cyan-400 hover:border-[#0086cd]/40 hover:bg-cyan-50/50 dark:hover:bg-slate-800 transition-all font-black text-xs flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95"
+                    title={isAr ? 'الأيام التالية' : 'Jours suivants'}
+                  >
+                    <span className="text-base leading-none">{isAr ? '‹' : '›'}</span>
+                    <span className="text-[10px] sm:text-[11px]">{isAr ? 'التالي' : 'Suiv.'}</span>
+                  </button>
+                </div>
 
-                      return (
-                        <div key={colIdx} className="space-y-1.5 min-w-0">
-                          {visibleSlots.length > 0 ? (
-                            visibleSlots.map((slot, sIdx) => {
+                {/* Selected Single-Day Time Slots Container */}
+                {(() => {
+                  const activeDay = calendarDaysWithSlots[selectedDayIdx] || calendarDaysWithSlots[0];
+                  if (!activeDay) return null;
+
+                  if (activeDay.isClosed) {
+                    return (
+                      <div className="py-5 px-4 rounded-2xl bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/80 text-center space-y-1.5">
+                        <div className="text-sm font-black text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5">
+                          <span>🔒</span>
+                          <span>{isAr ? 'العيادة مغلقة — يوم راحة' : 'Cabinet fermé — Jour de repos'}</span>
+                        </div>
+                        <p className="text-[11px] font-medium text-rose-500/85 dark:text-rose-300/80">
+                          {isAr ? 'اختر يوماً آخر متاحاً لحجز موعدك.' : 'Sélectionnez un autre jour disponible ci-dessus pour prendre rendez-vous.'}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  if (activeDay.onLeave) {
+                    return (
+                      <div className="py-5 px-4 rounded-2xl bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/80 text-center space-y-1.5">
+                        <div className="text-sm font-black text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5">
+                          <span>🌴</span>
+                          <span>{isAr ? 'الطبيب في عطلة هذا اليوم' : `Cabinet en congé${activeDay.leaveReason ? ` — ${activeDay.leaveReason}` : ''}`}</span>
+                        </div>
+                        <p className="text-[11px] font-medium text-rose-500/85 dark:text-rose-300/80">
+                          {isAr ? 'اختر يوماً آخر متاحاً لحجز موعدك.' : 'Sélectionnez un autre jour disponible ci-dessus pour prendre rendez-vous.'}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  let periodSlots = activeDay.slots || [];
+                  if (slotPeriodFilter === 'morning') {
+                    periodSlots = periodSlots.filter(s => parseInt(s.time.split(':')[0], 10) < 13);
+                  } else if (slotPeriodFilter === 'afternoon') {
+                    periodSlots = periodSlots.filter(s => parseInt(s.time.split(':')[0], 10) >= 13);
+                  }
+
+                  const visibleSlots = showAllSlots ? periodSlots : periodSlots.slice(0, 9);
+
+                  return (
+                    <>
+                      <div
+                        className={`pt-1 transition-all ${
+                          showAllSlots
+                            ? 'max-h-[260px] overflow-y-auto pr-1 select-none scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 hover:scrollbar-thumb-[#0086cd]'
+                            : ''
+                        }`}
+                        style={showAllSlots ? { scrollbarWidth: 'thin', scrollbarColor: '#0086cd #f1f5f9' } : {}}
+                      >
+                        {visibleSlots.length > 0 ? (
+                          <div className="grid grid-cols-3 gap-2 text-center" id="calendar-slots-grid">
+                            {visibleSlots.map((slot, sIdx) => {
                               if (slot.isBooked) {
                                 return (
                                   <button
                                     key={sIdx}
                                     type="button"
                                     disabled
-                                    className="w-full py-1.5 px-0.5 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 cursor-not-allowed line-through text-center opacity-85 select-none"
+                                    className="w-full py-2 px-1 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 cursor-not-allowed line-through text-center opacity-80 select-none"
                                     title={isAr ? `الموعد ${slot.time} محجوز مسبقاً` : `Créneau de ${slot.time} déjà réservé`}
                                   >
                                     {slot.time}
@@ -2431,8 +2494,8 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                                     key={sIdx}
                                     type="button"
                                     disabled
-                                    className="w-full py-1.5 px-0.5 bg-rose-50 dark:bg-rose-950/40 text-rose-400 dark:text-rose-400 rounded-lg text-xs font-bold border border-rose-200/60 dark:border-rose-900/60 cursor-not-allowed text-center select-none"
-                                    title={isAr ? `الموعد ${slot.time} غير متاح (محظور من العيادة)` : `Créneau de ${slot.time} indisponible (bloqué par le médecin)`}
+                                    className="w-full py-2 px-1 bg-rose-50 dark:bg-rose-950/40 text-rose-400 dark:text-rose-400 rounded-xl text-xs font-bold border border-rose-200/60 dark:border-rose-900/60 cursor-not-allowed text-center select-none"
+                                    title={isAr ? `الموعد ${slot.time} غير متاح` : `Créneau de ${slot.time} indisponible`}
                                   >
                                     {slot.time} 🔒
                                   </button>
@@ -2445,7 +2508,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                                     key={sIdx}
                                     type="button"
                                     disabled
-                                    className="w-full py-1.5 px-0.5 bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 rounded-lg text-xs font-medium cursor-not-allowed text-center select-none"
+                                    className="w-full py-2 px-1 bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 rounded-xl text-xs font-medium cursor-not-allowed line-through text-center select-none"
                                     title={isAr ? 'موعد ماضٍ' : 'Créneau passé'}
                                   >
                                     {slot.time}
@@ -2457,50 +2520,46 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                                 <button
                                   key={sIdx}
                                   type="button"
-                                  onClick={() => handleOpenBooking(d, slot.time)}
-                                  className="w-full py-1.5 px-1 bg-[#0086cd]/10 dark:bg-cyan-950/50 hover:bg-[#0086cd] dark:hover:bg-[#0086cd] text-[#0086cd] dark:text-cyan-300 hover:text-white dark:hover:text-white rounded-lg text-xs font-extrabold transition-all border border-cyan-200 dark:border-cyan-800 shadow-2xs hover:scale-105 cursor-pointer text-center"
+                                  onClick={() => handleOpenBooking(activeDay, slot.time)}
+                                  className="w-full py-2 px-1 bg-[#0086cd]/10 dark:bg-cyan-950/50 hover:bg-[#0086cd] dark:hover:bg-[#0086cd] text-[#0086cd] dark:text-cyan-300 hover:text-white dark:hover:text-white rounded-xl text-xs font-extrabold transition-all border border-cyan-200 dark:border-cyan-800 shadow-2xs hover:scale-[1.03] cursor-pointer text-center"
                                   title={isAr ? `حجز موعد الساعة ${slot.time}` : `Réserver ce créneau à ${slot.time}`}
                                 >
                                   {slot.time}
                                 </button>
                               );
-                            })
-                          ) : (
-                            <div className="text-[11px] text-slate-400 dark:text-slate-600 font-bold py-2 bg-slate-50/60 dark:bg-slate-900/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 select-none">
-                              {isAr ? 'لا يوجد' : '—'}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                            })}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-slate-400 dark:text-slate-500 font-bold py-5 text-center bg-slate-50/70 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 select-none">
+                            {isAr ? 'لا توجد مواعيد متاحة في هذه الفترة.' : 'Aucun créneau disponible sur cette période.'}
+                          </div>
+                        )}
+                      </div>
 
-                {/* Show more/less slots toggle button if any day has > 4 slots */}
-                {calendarDaysWithSlots.some(d => d.slots && d.slots.length > 4) && (
-                  <div className="text-center pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAllSlots(!showAllSlots);
-                        if (!showAllSlots) setSlotPeriodFilter('all');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-[#0086cd] dark:text-cyan-300 text-[11px] font-extrabold cursor-pointer transition-all border border-cyan-200/80 dark:border-cyan-800/80 active:scale-95 shadow-2xs"
-                    >
-                      {showAllSlots ? (
-                        <>
-                          <span>▲</span>
-                          <span>{isAr ? 'تقليص العرض (4 مواعيد)' : 'Réduire les créneaux'}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>▼</span>
-                          <span>{isAr ? 'عرض جميع المواعيد المتاحة' : 'Voir tous les créneaux disponibles'}</span>
-                        </>
+                      {periodSlots.length > 9 && (
+                        <div className="text-center pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllSlots(!showAllSlots)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-[#0086cd] dark:text-cyan-300 text-[11px] font-extrabold cursor-pointer transition-all border border-cyan-200/80 dark:border-cyan-800/80 active:scale-95 shadow-2xs"
+                          >
+                            {showAllSlots ? (
+                              <>
+                                <span>▲</span>
+                                <span>{isAr ? 'تقليص العرض' : 'Réduire les créneaux'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>▼</span>
+                                <span>{isAr ? `عرض جميع المواعيد (${periodSlots.length})` : `Voir tous les créneaux (${periodSlots.length})`}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       )}
-                    </button>
-                  </div>
-                )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Call Secretary Box */}

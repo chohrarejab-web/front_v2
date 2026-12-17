@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   Plus, FileText, Download, Printer, CheckCircle, X, Search, 
-  ShieldCheck, History, Calendar, Clock, User, Stethoscope, Eye, Check, RefreshCw 
+  ShieldCheck, History, Calendar, Clock, User, Stethoscope, Eye, Check, RefreshCw,
+  SlidersHorizontal, ArrowUp, ArrowDown, ArrowUpDown, UserCheck, ChevronDown, CreditCard
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
+import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 
 export const getExactPaymentDate = (row) => {
@@ -53,6 +55,131 @@ const isSessionToday = (session) => {
   const todayDMY = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   return getExactPaymentDate(session) === todayDMY;
 };
+
+// Human-readable French/Arabic number formatter for large amounts (e.g. "1,25 Milles", "1,08 Million")
+function formatReadableAmount(val, isAr = false) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return { value: '0', suffix: '' };
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  const fmt = (num) => {
+    const rounded = Math.round(num * 100) / 100;
+    return rounded.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  };
+  if (abs >= 1e12) {
+    return { value: `${sign}>999`, suffix: isAr ? 'مليار' : 'Milliards' };
+  }
+  if (abs >= 1e9) {
+    const v = abs / 1e9;
+    return { value: `${sign}${fmt(v)}`, suffix: isAr ? 'مليار' : (v >= 2 ? 'Milliards' : 'Milliard') };
+  }
+  if (abs >= 1e6) {
+    const v = abs / 1e6;
+    return { value: `${sign}${fmt(v)}`, suffix: isAr ? 'مليون' : (v >= 2 ? 'Millions' : 'Million') };
+  }
+  if (abs >= 1e3) {
+    const v = abs / 1e3;
+    return { value: `${sign}${fmt(v)}`, suffix: isAr ? 'ألف' : 'Milles' };
+  }
+  return { value: `${sign}${fmt(abs)}`, suffix: '' };
+}
+
+// Smart compact formatter for TND amounts (never overflows table width)
+function formatCompactTnd(val, isAr = false) {
+  const { value, suffix } = formatReadableAmount(val, isAr);
+  return suffix ? `${value} ${suffix} TND` : `${value} TND`;
+}
+
+// Parse combined acte string ("Consultation + ECG + Scanner") into clean chips
+function parseActChips(acteStr) {
+  const raw = String(acteStr || 'Consultation').trim();
+  if (!raw) return ['Consultation'];
+  const parts = raw.split(/\s*\+\s*/).map((s) => s.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [raw];
+}
+
+function CaisseFilterDropdown({ label, icon: Icon, value, options, onChange, isActive = false }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const currentOpt = options.find((o) => o.value === value) || options[0];
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+        {label}
+      </label>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs ${
+          open || isActive
+            ? 'bg-teal-50/70 dark:bg-teal-950/40 border-[#00A896] text-slate-900 dark:text-white ring-2 ring-[#00A896]/15'
+            : 'bg-white dark:bg-[#0c162d] border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-[#00A896]/60'
+        }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && (
+            <Icon className={`w-3.5 h-3.5 shrink-0 ${open || isActive ? 'text-[#00A896]' : 'text-slate-400'}`} />
+          )}
+          {currentOpt?.dot && (
+            <span className={`w-2 h-2 rounded-full shrink-0 ${currentOpt.dot}`} />
+          )}
+          <span className="truncate">{currentOpt?.label || ''}</span>
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${open ? 'rotate-180 text-[#00A896]' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white dark:bg-[#0B172A] border border-slate-200/90 dark:border-slate-700/80 shadow-xl shadow-slate-900/15 dark:shadow-black/50 p-1.5 max-h-56 overflow-y-auto maw3idi-visible-scroll animate-in fade-in zoom-in-95 duration-150">
+          {options.map((opt) => {
+            const selected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer text-start ${
+                  selected
+                    ? 'bg-teal-50 dark:bg-teal-950/60 text-[#008F80] dark:text-teal-300 font-black'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  {opt.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`} />}
+                  {opt.emoji && <span className="text-sm leading-none shrink-0">{opt.emoji}</span>}
+                  <span className="truncate">{opt.label}</span>
+                </span>
+                {selected && <Check className="w-3.5 h-3.5 text-[#00A896] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const DEFAULT_SESSIONS = [
   {
@@ -166,6 +293,36 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const { t, lang } = useLanguage();
   const isAr = lang === 'ar';
   const { socket } = useSocket();
+  const { user } = useAuth();
+
+  // Search, Filters & Column Sorting for the main Caisse table
+  const [tableSearch, setTableSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterMode, setFilterMode] = useState('all');
+  const [filterStatut, setFilterStatut] = useState('all');
+  const [filterCollector, setFilterCollector] = useState('all');
+  const [filterDate, setFilterDate] = useState(''); // YYYY-MM-DD
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [expandedActRows, setExpandedActRows] = useState({});
+
+  const toggleExpandActs = (rowId) => {
+    setExpandedActRows((prev) => ({ ...prev, [rowId]: !prev[rowId] }));
+  };
+
+  const getCollectorName = useCallback((row) => {
+    const name = String(row?.collectedBy || row?.secretaryName || row?.validatedBy || '').trim();
+    if (name) return name;
+    return doctorName || (isAr ? 'السكرتارية' : 'Secrétariat');
+  }, [doctorName, isAr]);
+
+  const handleSortColumn = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
+      }
+      return { key, direction: 'asc' };
+    });
+  };
 
   const [encaissements, setEncaissements] = useState(() => {
     try {
@@ -207,6 +364,37 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const [modalInvoice, setModalInvoice] = useState(false);
   const [modalSessionsHistory, setModalSessionsHistory] = useState(false);
   const [sessionDetailModal, setSessionDetailModal] = useState(null);
+
+  // Global keyboard shortcuts (Escape to close topmost modal, Enter for primary action / close)
+  useEffect(() => {
+    const anyModalOpen = Boolean(modalReceipt || sessionDetailModal || modalInvoice || modalNewOpen || modalSessionsHistory);
+    if (!anyModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (modalReceipt) { setModalReceipt(null); return; }
+        if (sessionDetailModal) { setSessionDetailModal(null); return; }
+        if (modalInvoice) { setModalInvoice(false); return; }
+        if (modalNewOpen) { setModalNewOpen(false); return; }
+        if (modalSessionsHistory) { setModalSessionsHistory(false); return; }
+      } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.defaultPrevented) return;
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a') return;
+        if (modalReceipt) {
+          e.preventDefault();
+          window.print();
+          setModalReceipt(null);
+        } else if (sessionDetailModal) {
+          e.preventDefault();
+          setSessionDetailModal(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalReceipt, sessionDetailModal, modalInvoice, modalNewOpen, modalSessionsHistory]);
   const [sessionFilter, setSessionFilter] = useState('all'); // 'all' | 'today' | 'cnam'
   const [sessionSearch, setSessionSearch] = useState('');
 
@@ -261,14 +449,90 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
 
       let baseList = localSessions.length > 0 ? [...localSessions] : (doctorId === 'doc-1' ? [...DEFAULT_SESSIONS] : []);
 
-      // Fetch appointments & queue strictly for this doctor
-      const [aptsRes, queueRes] = await Promise.all([
+      // Fetch appointments, queue & secretary checkout handoffs strictly for this doctor
+      const [aptsRes, queueRes, checkoutsRes] = await Promise.all([
         api.getAppointments({ doctorId }).catch(() => null),
-        api.getQueue(doctorId).catch(() => null)
+        api.getQueue(doctorId).catch(() => null),
+        api.getSecretaryCheckouts(doctorId, 'ALL').catch(() => null)
       ]);
 
       const apts = Array.isArray(aptsRes?.data) ? aptsRes.data : [];
       const queue = Array.isArray(queueRes?.queue || queueRes?.data) ? (queueRes.queue || queueRes.data) : [];
+      const paidCheckouts = Array.isArray(checkoutsRes?.data)
+        ? checkoutsRes.data.filter((c) => String(c.status || '').toUpperCase() === 'PAID')
+        : [];
+
+      // Overlay authoritative PAID checkout handoffs (with secretary nursing acts & updated totals) onto local baseList
+      paidCheckouts.forEach((chk) => {
+        const chkActs = Array.isArray(chk.extraActs)
+          ? chk.extraActs
+          : (typeof chk.extraActs === 'string' ? (() => { try { return JSON.parse(chk.extraActs); } catch { return []; } })() : []);
+        const chkTotal = Number(chk.total ?? 0);
+        const chkExtraSum = chkActs.reduce((s, a) => s + (Number(a?.price) || 0), 0);
+        const chkBaseFee = chk.baseFee !== undefined && chk.baseFee !== null
+          ? Number(chk.baseFee)
+          : Math.max(0, chkTotal - chkExtraSum);
+        const chkMode = chk.paymentMode || 'Espèces';
+        const chkUnpaid = chkMode === 'Impayé';
+        const matchIdx = baseList.findIndex((s) =>
+          (chk.appointmentId && (String(s.appointmentId) === String(chk.appointmentId) || String(s.recuId) === String(chk.appointmentId) || String(s.id) === String(chk.appointmentId)))
+          || (String(s.recuId) === String(chk.id) || String(s.id) === String(chk.id))
+        );
+        if (matchIdx >= 0) {
+          const prev = baseList[matchIdx];
+          baseList[matchIdx] = {
+            ...prev,
+            acte: chk.acte || prev.acte,
+            baseFee: chkBaseFee,
+            extraActs: chkActs.length > 0 ? chkActs : (prev.extraActs || []),
+            isFreeControl: chk.isFreeControl !== undefined ? Boolean(chk.isFreeControl) : Boolean(prev.isFreeControl),
+            total: chkTotal,
+            partPatient: chkTotal,
+            partCnam: Number(chk.partCnam ?? prev.partCnam ?? 0),
+            mode: chkMode,
+            paid: !chkUnpaid,
+            paymentStatus: chkUnpaid ? 'UNPAID' : 'PAID',
+            statut: chkUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
+            collectedBy: chk.collectedBy || prev.collectedBy || 'Secrétariat',
+            completedAt: chk.collectedAt || prev.completedAt
+          };
+        } else {
+          const chkDate = chk.collectedAt || chk.createdAt || new Date().toISOString();
+          baseList.unshift({
+            id: `SNC-${String(baseList.length + 1).padStart(4, '0')}`,
+            doctorId: doctorId || 'doc-1',
+            doctor: doctorName,
+            appointmentId: chk.appointmentId || null,
+            recuId: chk.appointmentId || chk.id,
+            date: new Date(chkDate).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+            dateFormatted: new Date(chkDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
+            heure: new Date(chkDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            duree: '25 min',
+            patient: chk.patientName || 'Patient',
+            telephone: chk.patientPhone || '+216 -- --- ---',
+            age: 'Patient Cabinet',
+            acte: chk.acte || 'Consultation',
+            baseFee: chkBaseFee,
+            extraActs: chkActs,
+            isFreeControl: Boolean(chk.isFreeControl),
+            collectedBy: chk.collectedBy || 'Secrétariat',
+            validatedBy: chk.collectedBy || doctorName || 'Secrétariat',
+            completedAt: chkDate,
+            diagnostic: chk.noteForSecretary || 'Séance encaissée au comptoir.',
+            traitement: '',
+            mode: chkMode,
+            partPatient: chkTotal,
+            partCnam: Number(chk.partCnam ?? 0),
+            total: chkTotal,
+            cnam: Number(chk.partCnam ?? 0) > 0,
+            cnamFiliere: Number(chk.partCnam ?? 0) > 0 ? 'Filière Privée' : 'Secteur Libre',
+            paymentStatus: chkUnpaid ? 'UNPAID' : 'PAID',
+            paid: !chkUnpaid,
+            statut: chkUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
+            source: 'checkout'
+          });
+        }
+      });
 
       const completedApts = apts.filter(a => {
         const matchDoc = a.doctorId === doctorId || a.doctor_id === doctorId || (doctorName && (a.doctorName === doctorName || a.doctor === doctorName));
@@ -300,9 +564,8 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           const resolvedPartCnam = apt.partCnam !== undefined && apt.partCnam !== null
             ? Number(apt.partCnam)
             : (bd.partCnam !== undefined && bd.partCnam !== null ? Number(bd.partCnam) : (resolvedCnam ? Math.round(resolvedTotal * 0.7) : 0));
-          const resolvedPartPatient = apt.partPatient !== undefined && apt.partPatient !== null
-            ? Number(apt.partPatient)
-            : (bd.partPatient !== undefined && bd.partPatient !== null ? Number(bd.partPatient) : Math.max(0, resolvedTotal - resolvedPartCnam));
+          // En Tunisie, le patient règle 100% des honoraires au cabinet (remboursé ensuite par la CNAM)
+          const resolvedPartPatient = resolvedTotal;
           const resolvedMode = apt.mode || bd.mode || 'Espèces';
           const isUnpaid = apt.paymentStatus === 'UNPAID' || bd.paymentStatus === 'UNPAID' || resolvedMode === 'Impayé';
 
@@ -331,6 +594,7 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             baseFee: resolvedBaseFee,
             extraActs: resolvedExtraActs,
             isFreeControl: Boolean(apt.isFreeControl || bd.isFreeControl),
+            collectedBy: apt.collectedBy || bd.collectedBy || '',
             validatedBy: apt.validatedBy || bd.validatedBy || doctorName || 'Praticien',
             completedAt: apt.completedAt || bd.completedAt || apt.createdAt || null,
             diagnostic: apt.notes || bd.notes || apt.diagnostic || 'Séance de consultation terminée avec succès au cabinet.',
@@ -348,16 +612,40 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         }
       });
 
+      const isQueueFallbackEntry = (entry) => {
+        if (!entry) return false;
+        const rid = String(entry.recuId || entry.id || '');
+        return entry.source === 'queue' || rid.startsWith('q-');
+      };
+
+      const normPatientDateKey = (patientName, entry) =>
+        `${String(patientName || '').trim().toLowerCase()}|${getExactPaymentDate(entry)}`;
+
       completedQueue.forEach(qItem => {
         const qId = qItem.uuid || qItem.ticket;
-        if (!existsInList(baseList, qId, qItem.patient, qItem.time)) {
+        const qDate = getExactPaymentDate({ id: qId, createdAt: qItem.createdAt, date: qItem.date });
+        const qNameNorm = String(qItem.patient || '').trim().toLowerCase();
+        const hasLinkedOrSameDaySession = baseList.some(s => {
+          if (qItem.appointmentId && (s.appointmentId === qItem.appointmentId || s.recuId === qItem.appointmentId || s.id === qItem.appointmentId)) {
+            return true;
+          }
+          if (qId && (s.id === qId || s.recuId === qId || s.queueId === qId)) {
+            return true;
+          }
+          if (qNameNorm && String(s.patient || '').trim().toLowerCase() === qNameNorm && getExactPaymentDate(s) === qDate) {
+            return true;
+          }
+          return false;
+        });
+
+        if (!hasLinkedOrSameDaySession && !existsInList(baseList, qId, qItem.patient, qItem.time)) {
           baseList.unshift({
             id: `SNC-${String(baseList.length + 1).padStart(4, '0')}`,
             doctorId: doctorId || 'doc-1',
             doctor: doctorName,
             queueId: qId,
             recuId: qId || `REC-${String(baseList.length + 1).padStart(4, '0')}`,
-            date: "Aujourd'hui",
+            date: qDate,
             dateFormatted: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
             heure: qItem.time || '10:00',
             duree: '20 min',
@@ -379,10 +667,19 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         }
       });
 
-      // Deduplicate & assign guaranteed-unique sequential SNC-xxxx IDs so React keys never collide
+      // Deduplicate & remove queue fallback duplicates (q-*) when a real appointment/billed session exists for the same patient on the same date
+      const realSessionPatientDates = new Set(
+        baseList
+          .filter(s => !isQueueFallbackEntry(s) && s.patient)
+          .map(s => normPatientDateKey(s.patient, s))
+      );
+
       const seenKeys = new Set();
       const dedupedList = [];
       for (const s of baseList) {
+        if (isQueueFallbackEntry(s) && s.patient && realSessionPatientDates.has(normPatientDateKey(s.patient, s))) {
+          continue;
+        }
         const k = s.appointmentId
           ? `apt:${s.appointmentId}`
           : (s.recuId && !String(s.recuId).startsWith('REC-00')
@@ -404,7 +701,7 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         localStorage.setItem(storageKey, JSON.stringify(normalizedList));
       } catch (e) {}
 
-      // Synchronize encaissements with baseList so completed sessions appear in finances
+      // Synchronize encaissements with normalizedList so completed sessions appear in finances without queue duplicates
       const encKey = `sahatn_encaissements_${doctorId || 'doc-1'}`;
       let curEnc = [];
       try {
@@ -423,27 +720,76 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         }
       } catch (e) {}
 
-      baseList.forEach(sess => {
-        const exists = curEnc.some(e => e.id === sess.recuId || e.id === sess.id || (e.patient === sess.patient && e.heure === sess.heure));
-        if (!exists) {
-          const isUnpaid = sess.paymentStatus === 'UNPAID' || sess.mode === 'Impayé' || String(sess.statut || '').toLowerCase().includes('impay');
+      normalizedList.forEach(sess => {
+        const sessDate = getExactPaymentDate(sess);
+        const sessNameNorm = String(sess.patient || '').trim().toLowerCase();
+        const sessExtraActs = Array.isArray(sess.extraActs) ? sess.extraActs : [];
+        const sessTotal = sess.total !== undefined && sess.total !== null ? Number(sess.total) : 70;
+        const sessExtraSum = sessExtraActs.reduce((acc, a) => acc + (Number(a?.price) || 0), 0);
+        const sessBaseFee = sess.baseFee !== undefined && sess.baseFee !== null
+          ? Number(sess.baseFee)
+          : Math.max(0, sessTotal - sessExtraSum);
+        const isUnpaid = sess.paymentStatus === 'UNPAID' || sess.mode === 'Impayé' || String(sess.statut || '').toLowerCase().includes('impay');
+        const existingIdx = curEnc.findIndex(e =>
+          e.id === sess.recuId ||
+          e.id === sess.id ||
+          (sess.appointmentId && e.id === sess.appointmentId) ||
+          (sessNameNorm && String(e.patient || '').trim().toLowerCase() === sessNameNorm && e.heure === sess.heure && getExactPaymentDate(e) === sessDate)
+        );
+        if (existingIdx === -1) {
           curEnc.unshift({
             id: sess.recuId || sess.id || `REC-${Date.now()}`,
             doctorId: sess.doctorId || doctorId,
             doctor: sess.doctor || doctorName,
-            date: getExactPaymentDate(sess),
+            date: sessDate,
             dateIso: sess.dateIso,
             heure: sess.heure || '10:00',
             patient: sess.patient || 'Patient',
             acte: sess.acte || 'Consultation',
+            baseFee: sessBaseFee,
+            extraActs: sessExtraActs,
+            isFreeControl: Boolean(sess.isFreeControl),
             mode: sess.mode || 'Espèces',
-            partPatient: sess.partPatient !== undefined && sess.partPatient !== null ? Number(sess.partPatient) : 21,
-            partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : 49,
-            total: sess.total !== undefined && sess.total !== null ? Number(sess.total) : 70,
+            partPatient: Number(sess.total ?? sess.partPatient ?? 0),
+            partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : 0,
+            total: sessTotal,
+            collectedBy: sess.collectedBy || sess.secretaryName || sess.validatedBy || '',
+            validatedBy: sess.validatedBy || '',
             statut: isUnpaid ? 'Impayé' : 'Réglé'
           });
+        } else {
+          const prev = curEnc[existingIdx];
+          const prevIsPending = prev.mode === 'En attente Secrétariat' || prev.statut === 'Impayé';
+          const sessIsSettled = !isUnpaid && sess.mode && sess.mode !== 'En attente Secrétariat';
+          const prevActsLen = Array.isArray(prev.extraActs) ? prev.extraActs.length : 0;
+          const shouldUpgrade = (prevIsPending && sessIsSettled) || (sessExtraActs.length > prevActsLen) || (prev.baseFee === undefined && sessBaseFee !== undefined);
+          if (shouldUpgrade) {
+            curEnc[existingIdx] = {
+              ...prev,
+              acte: sessIsSettled || sessExtraActs.length > prevActsLen ? (sess.acte || prev.acte) : prev.acte,
+              baseFee: sessBaseFee,
+              extraActs: sessExtraActs.length >= prevActsLen ? sessExtraActs : prev.extraActs,
+              isFreeControl: sess.isFreeControl !== undefined ? Boolean(sess.isFreeControl) : Boolean(prev.isFreeControl),
+              mode: sessIsSettled ? sess.mode : prev.mode,
+              total: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.total,
+              partPatient: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.partPatient,
+              partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : (prev.partCnam || 0),
+              collectedBy: sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.collectedBy) : (prev.collectedBy || sess.collectedBy || ''),
+              validatedBy: sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.validatedBy) : (prev.validatedBy || sess.validatedBy || ''),
+              statut: sessIsSettled ? 'Réglé' : prev.statut
+            };
+          }
         }
       });
+
+      // Strip any stale queue fallback (q-*) receipts when a real appointment/billed receipt exists for the same patient on the same date
+      const realEncPatientDates = new Set(
+        curEnc
+          .filter(e => !isQueueFallbackEntry(e) && e.patient)
+          .map(e => normPatientDateKey(e.patient, e))
+      );
+      curEnc = curEnc.filter(e => !(isQueueFallbackEntry(e) && e.patient && realEncPatientDates.has(normPatientDateKey(e.patient, e))));
+
       setEncaissements(curEnc);
       try {
         localStorage.setItem(encKey, JSON.stringify(curEnc));
@@ -527,22 +873,38 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const [formTotal, setFormTotal] = useState(70);
   const [formHasCnam, setFormHasCnam] = useState(true);
 
-  // Computed metrics (dynamically summed from all encaissements & completed sessions)
-  const totalRecettes = encaissements.reduce((sum, e) => sum + (Number(e.total) || 0), 0);
-  const totalDirects = encaissements.reduce((sum, e) => sum + (Number(e.partPatient) || 0), 0);
-  const totalCnam = encaissements.reduce((sum, e) => sum + (Number(e.partCnam) || 0), 0);
+  // Computed metrics (uniquement les encaissements réellement réglés et valides — jamais les "En attente Secrétariat" ou montants corrompus)
+  const isPaidValidRow = (e) => {
+    const val = Number(e?.total);
+    if (!Number.isFinite(val) || val < 0 || val > 1000000) return false;
+    const st = String(e?.statut || '').toLowerCase();
+    const md = String(e?.mode || '').toLowerCase();
+    if (st.includes('impay') || md === 'impayé' || md.includes('en attente')) return false;
+    return true;
+  };
+  const totalRecettes = encaissements
+    .filter(isPaidValidRow)
+    .reduce((sum, e) => sum + (Number(e.total) || 0), 0);
+  const totalDirects = totalRecettes;
+  const totalCnam = encaissements
+    .filter(isPaidValidRow)
+    .reduce((sum, e) => sum + (Number(e.partCnam) || 0), 0);
 
   const handleAddEncaissement = (e) => {
     e.preventDefault();
-    const totalNum = Number(formTotal) || 70;
+    const rawNum = Number(formTotal);
+    const totalNum = Number.isFinite(rawNum) && rawNum >= 0 ? Math.min(100000, Math.round(rawNum * 100) / 100) : 70;
     const partCnam = formHasCnam ? Math.round(totalNum * 0.7) : 0;
-    const partPatient = totalNum - partCnam;
+    const partPatient = totalNum;
 
     const exactDate = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const collectorLabel = user?.name || doctorName || 'Secrétariat';
     const newRec = {
       id: `REC-${String(encaissements.length + 1).padStart(4, '0')}`,
       doctorId: doctorId || 'doc-1',
       doctor: doctorName,
+      collectedBy: collectorLabel,
+      validatedBy: collectorLabel,
       date: exactDate,
       dateIso: new Date().toISOString().split('T')[0],
       heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
@@ -646,6 +1008,126 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
     document.body.removeChild(link);
   };
 
+  // Unique collectors (secretaries / doctors) for filter dropdown
+  const availableCollectors = useMemo(() => {
+    const set = new Set();
+    encaissements.forEach((row) => {
+      const name = getCollectorName(row);
+      if (name) set.add(name);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  }, [encaissements, getCollectorName]);
+
+  const activeFiltersCount =
+    (filterMode !== 'all' ? 1 : 0) +
+    (filterStatut !== 'all' ? 1 : 0) +
+    (filterCollector !== 'all' ? 1 : 0) +
+    (filterDate ? 1 : 0);
+
+  const resetTableFilters = () => {
+    setTableSearch('');
+    setFilterMode('all');
+    setFilterStatut('all');
+    setFilterCollector('all');
+    setFilterDate('');
+  };
+
+  // Filtered & sorted rows for the main Caisse table
+  const displayedEncaissements = useMemo(() => {
+    const q = tableSearch.trim().toLowerCase();
+    const filterDateDMY = filterDate && /^\d{4}-\d{2}-\d{2}$/.test(filterDate)
+      ? filterDate.split('-').reverse().join('/')
+      : '';
+
+    const filtered = encaissements.filter((row) => {
+      const collector = getCollectorName(row);
+      const dateStr = getExactPaymentDate(row);
+
+      if (filterMode !== 'all' && String(row.mode || '').toLowerCase() !== filterMode.toLowerCase()) {
+        return false;
+      }
+      if (filterStatut !== 'all') {
+        const isUnpaid = String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
+        if (filterStatut === 'paid' && isUnpaid) return false;
+        if (filterStatut === 'unpaid' && !isUnpaid) return false;
+      }
+      if (filterCollector !== 'all' && collector.toLowerCase() !== filterCollector.toLowerCase()) {
+        return false;
+      }
+      if (filterDateDMY && dateStr !== filterDateDMY) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          collector,
+          row.id,
+          dateStr,
+          row.heure,
+          row.patient,
+          row.acte,
+          row.mode,
+          String(row.total ?? ''),
+          row.statut
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!sortConfig.key) return filtered;
+
+    const dir = sortConfig.direction === 'asc' ? 1 : -1;
+    const parseDMYToNum = (row) => {
+      const s = getExactPaymentDate(row);
+      const m = String(s || '').match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return 0;
+      return Number(`${m[3]}${m[2].padStart(2, '0')}${m[1].padStart(2, '0')}`);
+    };
+    const parseTimeToMins = (tStr) => {
+      const m = String(tStr || '').match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return 0;
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+
+    return [...filtered].sort((a, b) => {
+      switch (sortConfig.key) {
+        case 'collector':
+          return getCollectorName(a).localeCompare(getCollectorName(b), 'fr', { sensitivity: 'base' }) * dir;
+        case 'date':
+          return (parseDMYToNum(a) - parseDMYToNum(b)) * dir;
+        case 'heure':
+          return (parseTimeToMins(a.heure) - parseTimeToMins(b.heure)) * dir;
+        case 'patient':
+          return String(a.patient || '').localeCompare(String(b.patient || ''), 'fr', { sensitivity: 'base' }) * dir;
+        case 'acte':
+          return String(a.acte || '').localeCompare(String(b.acte || ''), 'fr', { sensitivity: 'base' }) * dir;
+        case 'mode':
+          return String(a.mode || '').localeCompare(String(b.mode || ''), 'fr', { sensitivity: 'base' }) * dir;
+        case 'paye':
+        case 'total':
+          return ((Number(a.total) || 0) - (Number(b.total) || 0)) * dir;
+        case 'cnam':
+          return ((Number(a.partCnam) || 0) - (Number(b.partCnam) || 0)) * dir;
+        case 'statut':
+          return String(a.statut || '').localeCompare(String(b.statut || ''), 'fr', { sensitivity: 'base' }) * dir;
+        default:
+          return 0;
+      }
+    });
+  }, [encaissements, tableSearch, filterMode, filterStatut, filterCollector, filterDate, sortConfig, getCollectorName]);
+
+  const renderSortIcon = (colKey) => {
+    if (sortConfig.key !== colKey) {
+      return <ArrowUpDown className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-teal-500 shrink-0 transition-colors" />;
+    }
+    return sortConfig.direction === 'asc'
+      ? <ArrowUp className="w-3 h-3 text-[#00A896] shrink-0" />
+      : <ArrowDown className="w-3 h-3 text-[#00A896] shrink-0" />;
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       
@@ -663,9 +1145,20 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             </span>
           </div>
           <div className="my-2 sm:my-3">
-            <div className="text-3xl sm:text-4xl font-black text-white md:text-[#00A896]" dir="ltr">
-              {totalRecettes} <span className="text-lg sm:text-2xl font-bold">TND</span>
-            </div>
+            {(() => {
+              const fmt = formatReadableAmount(totalRecettes, isAr);
+              return (
+                <div
+                  className="text-3xl sm:text-4xl font-black text-white md:text-[#00A896] tabular-nums"
+                  dir="ltr"
+                  title={`${Math.round(totalRecettes).toLocaleString('fr-FR')} TND`}
+                >
+                  {fmt.value}{' '}
+                  {fmt.suffix && <span className="text-xl sm:text-2xl font-extrabold">{fmt.suffix} </span>}
+                  <span className="text-lg sm:text-2xl font-bold">TND</span>
+                </div>
+              );
+            })()}
           </div>
           <p className="text-[11px] sm:text-xs text-teal-50/90 md:text-slate-500 font-medium">
             {isAr
@@ -685,39 +1178,61 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             </span>
           </div>
           <div className="my-2 sm:my-3">
-            <div className="text-2xl sm:text-4xl font-black text-[#071a2b] dark:text-white" dir="ltr">
-              {totalDirects} <span className="text-sm sm:text-2xl font-bold">TND</span>
-            </div>
+            {(() => {
+              const fmt = formatReadableAmount(totalDirects, isAr);
+              return (
+                <div
+                  className="text-2xl sm:text-4xl font-black text-[#071a2b] dark:text-white tabular-nums"
+                  dir="ltr"
+                  title={`${Math.round(totalDirects).toLocaleString('fr-FR')} TND`}
+                >
+                  {fmt.value}{' '}
+                  {fmt.suffix && <span className="text-base sm:text-2xl font-extrabold">{fmt.suffix} </span>}
+                  <span className="text-sm sm:text-2xl font-bold">TND</span>
+                </div>
+              );
+            })()}
           </div>
           <p className="text-[10px] sm:text-xs text-slate-500 font-medium truncate">
             {isAr ? 'مقابيض العيادة المباشرة' : 'Encaissements perçus en caisse'}
           </p>
         </div>
 
-        {/* Card 3: PART CNAM PRISE EN CHARGE (70%) */}
+        {/* Card 3: REMBOURSEMENT CNAM PATIENTS (INFO) */}
         <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-wider truncate">
-              {isAr ? 'مستحقات الكنام' : t('doc_caisse_teletransmis', 'PART CNAM (70%)')}
+              {isAr ? 'استرجاع الكنام للمرضى' : 'REMB. CNAM PATIENTS'}
             </span>
             <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900 text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2.5 py-0.5 rounded-full shrink-0">
-              {isAr ? 'الكنام' : 'Tiers Payant'}
+              {isAr ? 'تقديري' : 'Info Bulletin'}
             </span>
           </div>
           <div className="my-2 sm:my-3">
-            <div className="text-2xl sm:text-4xl font-black text-[#00A896]" dir="ltr">
-              {totalCnam} <span className="text-sm sm:text-2xl font-bold">TND</span>
-            </div>
+            {(() => {
+              const fmt = formatReadableAmount(totalCnam, isAr);
+              return (
+                <div
+                  className="text-2xl sm:text-4xl font-black text-[#00A896] tabular-nums"
+                  dir="ltr"
+                  title={`${Math.round(totalCnam).toLocaleString('fr-FR')} TND`}
+                >
+                  {fmt.value}{' '}
+                  {fmt.suffix && <span className="text-base sm:text-2xl font-extrabold">{fmt.suffix} </span>}
+                  <span className="text-sm sm:text-2xl font-bold">TND</span>
+                </div>
+              );
+            })()}
           </div>
           <p className="text-[10px] sm:text-xs text-slate-500 font-medium truncate">
-            {isAr ? 'مستحقات للتحويل للكنام' : 'Bordereaux à télétransmettre CNAM'}
+            {isAr ? 'يسترجعه المريض من الكنام بعد الدفع بالعيادة' : 'Remboursé au patient par la CNAM (100% payé au cabinet)'}
           </p>
         </div>
 
       </div>
 
       {/* ════════ MAIN TABLE CARD (Screenshot 1) ════════ */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs overflow-visible">
         
         {/* Card Header & Action Buttons */}
         <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
@@ -786,79 +1301,296 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           </div>
         </div>
 
-        {/* Data Table */}
-        <div data-tour="caisse-table" className="overflow-x-auto">
+        {/* Search Bar & Filter Controls */}
+        <div className="px-4 sm:px-6 py-3.5 bg-slate-50/70 dark:bg-slate-900/40 border-b border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            {/* Search input */}
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                placeholder={isAr ? 'ابحث باسم السكرتيرة، المريض، العمل الطبي، المبلغ...' : 'Rechercher par secrétaire, patient, acte, mode, montant...'}
+                className="w-full pl-10 pr-9 rtl:pl-9 rtl:pr-10 py-2.5 rounded-xl bg-white dark:bg-[#0c162d] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]"
+              />
+              {tableSearch && (
+                <button
+                  type="button"
+                  onClick={() => setTableSearch('')}
+                  className="absolute right-2.5 rtl:right-auto rtl:left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Effacer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Filter Toggle Button */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className={`px-3.5 py-2.5 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  showFilters || activeFiltersCount > 0
+                    ? 'bg-[#00A896] text-white border-[#00A896] shadow-xs'
+                    : 'bg-white dark:bg-[#0c162d] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#00A896]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تصفية' : 'Filtrer'}</span>
+                {activeFiltersCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-white/25 text-white text-[10px] font-black">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </button>
+
+              {(activeFiltersCount > 0 || tableSearch) && (
+                <button
+                  type="button"
+                  onClick={resetTableFilters}
+                  className="px-3 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 text-xs font-extrabold hover:bg-rose-100 transition-colors cursor-pointer"
+                >
+                  {isAr ? 'إعادة ضبط' : 'Réinitialiser'}
+                </button>
+              )}
+
+              <span className="hidden md:inline-flex items-center px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0c162d] border border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                {displayedEncaissements.length} / {encaissements.length}
+              </span>
+            </div>
+          </div>
+
+          {/* Expandable Modern Filter Panel */}
+          {showFilters && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 animate-in fade-in duration-150">
+              <CaisseFilterDropdown
+                label={isAr ? 'السكرتيرة / المستخلص' : 'Secrétaire / Encaissé par'}
+                icon={UserCheck}
+                value={filterCollector}
+                isActive={filterCollector !== 'all'}
+                onChange={setFilterCollector}
+                options={[
+                  { value: 'all', label: isAr ? 'الكل' : 'Tous' },
+                  ...availableCollectors.map((name) => ({ value: name, label: name, dot: 'bg-[#00A896]' }))
+                ]}
+              />
+
+              <CaisseFilterDropdown
+                label={isAr ? 'طريقة الدفع' : 'Mode de règlement'}
+                icon={CreditCard}
+                value={filterMode}
+                isActive={filterMode !== 'all'}
+                onChange={setFilterMode}
+                options={[
+                  { value: 'all', label: isAr ? 'كل الطرق' : 'Tous les modes' },
+                  { value: 'Espèces', label: isAr ? 'نقداً' : 'Espèces', emoji: '💵' },
+                  { value: 'Carte Bancaire', label: isAr ? 'بطاقة بنكية' : 'Carte Bancaire', emoji: '💳' },
+                  { value: 'Chèque', label: isAr ? 'شيك' : 'Chèque', emoji: '📄' },
+                  { value: 'Impayé', label: isAr ? 'غير مدفوع' : 'Impayé', emoji: '⚠️' }
+                ]}
+              />
+
+              <CaisseFilterDropdown
+                label={isAr ? 'الحالة' : 'Statut'}
+                icon={CheckCircle}
+                value={filterStatut}
+                isActive={filterStatut !== 'all'}
+                onChange={setFilterStatut}
+                options={[
+                  { value: 'all', label: isAr ? 'الكل' : 'Tous les statuts' },
+                  { value: 'paid', label: isAr ? 'مدفوع' : 'Réglé', dot: 'bg-emerald-500' },
+                  { value: 'unpaid', label: isAr ? 'غير مدفوع' : 'Impayé', dot: 'bg-amber-500' }
+                ]}
+              />
+
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+                  {isAr ? 'التاريخ' : 'Date exacte'}
+                </label>
+                <div className="relative">
+                  <Calendar className={`w-3.5 h-3.5 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${filterDate ? 'text-[#00A896]' : 'text-slate-400'}`} />
+                  <input
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className={`w-full pl-9 pr-8 rtl:pl-8 rtl:pr-9 py-2.5 rounded-2xl border text-xs font-extrabold transition-all shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 ${
+                      filterDate
+                        ? 'bg-teal-50/70 dark:bg-teal-950/40 border-[#00A896] text-slate-900 dark:text-white'
+                        : 'bg-white dark:bg-[#0c162d] border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-[#00A896]/60'
+                    }`}
+                  />
+                  {filterDate && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterDate('')}
+                      className="absolute right-2.5 rtl:right-auto rtl:left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-rose-500 cursor-pointer"
+                      aria-label="Effacer la date"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Data Table (Compact 8-Column Layout — zero horizontal cutoff) */}
+        <div data-tour="caisse-table" className="overflow-x-auto maw3idi-visible-scroll">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-900/30">
-                <th className="py-3.5 px-6">{t('doc_caisse_recu_num', 'N° REÇU')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_date', 'DATE')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_heure', 'HEURE')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_patient', 'PATIENT')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_acte', 'ACTE MÉDICAL')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_mode', 'MODE')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_part_patient', 'PART PATIENT')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_part_cnam', 'PART CNAM')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_total', 'TOTAL')}</th>
-                <th className="py-3.5 px-6">{t('doc_caisse_statut', 'STATUT')}</th>
-                <th className="py-3.5 px-6 text-center">{t('doc_caisse_actions', 'ACTIONS')}</th>
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-[10.5px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-900/30 select-none">
+                {[
+                  { key: 'collector', label: isAr ? 'السكرتيرة' : 'SECRÉTAIRE' },
+                  { key: 'date', label: isAr ? 'التاريخ والوقت' : 'DATE & HEURE' },
+                  { key: 'patient', label: t('doc_caisse_patient', 'PATIENT') },
+                  { key: 'acte', label: t('doc_caisse_acte', 'ACTE MÉDICAL') },
+                  { key: 'mode', label: t('doc_caisse_mode', 'MODE') },
+                  { key: 'total', label: t('doc_caisse_total', 'TOTAL') },
+                  { key: 'statut', label: t('doc_caisse_statut', 'STATUT') }
+                ].map((col) => (
+                  <th
+                    key={col.key}
+                    onClick={() => handleSortColumn(col.key)}
+                    className={`group py-3 px-3.5 cursor-pointer hover:text-[#00A896] hover:bg-teal-50/40 dark:hover:bg-teal-950/25 transition-colors whitespace-nowrap ${
+                      sortConfig.key === col.key ? 'text-[#00A896]' : ''
+                    }`}
+                    title={isAr ? 'انقر للترتيب تصاعدياً أو تنازلياً' : 'Cliquer pour trier (croissant / décroissant)'}
+                  >
+                    <div className="inline-flex items-center gap-1">
+                      <span>{col.label}</span>
+                      {renderSortIcon(col.key)}
+                    </div>
+                  </th>
+                ))}
+                <th className="py-3 px-3.5 text-center whitespace-nowrap">{t('doc_caisse_actions', 'ACTIONS')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-semibold">
-              {encaissements.length === 0 ? (
+              {displayedEncaissements.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">💳</span>
                       <span className="font-bold text-sm text-slate-700 dark:text-slate-200">
-                        {t('doc_caisse_empty_title', 'Aucun encaissement enregistré pour ce cabinet')}
+                        {encaissements.length === 0
+                          ? t('doc_caisse_empty_title', 'Aucun encaissement enregistré pour ce cabinet')
+                          : (isAr ? 'لا توجد نتائج مطابقة للبحث أو التصفية' : 'Aucun encaissement ne correspond à votre recherche')}
                       </span>
                       <span className="text-xs text-slate-400 max-w-sm">
-                        {t('doc_caisse_empty_desc', 'Cliquez sur "+ Nouvel Encaissement" ci-dessus pour enregistrer un règlement patient.')}
+                        {encaissements.length === 0
+                          ? t('doc_caisse_empty_desc', 'Cliquez sur "+ Nouvel Encaissement" ci-dessus pour enregistrer un règlement patient.')
+                          : (isAr ? 'جرّب تعديل كلمات البحث أو إعادة ضبط الفلاتر.' : 'Essayez de modifier votre recherche ou de réinitialiser les filtres.')}
                       </span>
                     </div>
                   </td>
                 </tr>
               ) : (
-                encaissements.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="py-4 px-6 font-mono font-black text-[#00A896]">
-                    {row.id}
+                displayedEncaissements.map((row) => {
+                  const actChips = parseActChips(row.acte);
+                  const isExpanded = Boolean(expandedActRows[row.id]);
+                  const visibleChips = isExpanded ? actChips : actChips.slice(0, 2);
+                  const hiddenCount = Math.max(0, actChips.length - 2);
+                  const isUnpaidRow = String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
+
+                  return (
+                <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors align-top">
+                  {/* 1. Secrétaire */}
+                  <td className="py-3.5 px-3.5" title={`Réf. reçu : ${row.id}`}>
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800/60 text-teal-800 dark:text-teal-200 font-extrabold text-[11px] whitespace-nowrap max-w-[140px]">
+                      <UserCheck className="w-3.5 h-3.5 text-[#00A896] shrink-0" />
+                      <span className="truncate">{getCollectorName(row)}</span>
+                    </div>
                   </td>
-                  <td className="py-4 px-6 font-mono font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
-                    {getExactPaymentDate(row)}
+
+                  {/* 2. Date & Heure stacked */}
+                  <td className="py-3.5 px-3.5 whitespace-nowrap">
+                    <div className="font-mono font-bold text-slate-800 dark:text-slate-100 text-[11.5px] leading-tight">
+                      {getExactPaymentDate(row)}
+                    </div>
+                    <div className="font-mono text-[10.5px] text-slate-400 mt-0.5">
+                      {row.heure}
+                    </div>
                   </td>
-                  <td className="py-4 px-6 text-slate-500 font-mono whitespace-nowrap">
-                    {row.heure}
+
+                  {/* 3. Patient */}
+                  <td className="py-3.5 px-3.5 font-extrabold text-slate-900 dark:text-white max-w-[140px]">
+                    <span className="block truncate" title={row.patient}>{row.patient}</span>
                   </td>
-                  <td className="py-4 px-6 font-extrabold text-slate-900 dark:text-white">
-                    {row.patient}
+
+                  {/* 4. Acte Médical — Compact Tag Chips (max 2 visible) + Inline Voir tout / Réduire */}
+                  <td className="py-3.5 px-3.5 max-w-[260px]">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {visibleChips.map((chip, idx) => (
+                        <span
+                          key={`${row.id}-act-${idx}`}
+                          title={chip}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10.5px] font-bold border max-w-[165px] truncate ${
+                            idx === 0
+                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200/80 dark:border-slate-700'
+                              : 'bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 border-teal-200/70 dark:border-teal-800/60'
+                          }`}
+                        >
+                          <span className="truncate">{chip}</span>
+                        </span>
+                      ))}
+                      {hiddenCount > 0 && !isExpanded && (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpandActs(row.id)}
+                          className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#00A896]/12 hover:bg-[#00A896]/20 text-[#008F80] dark:text-teal-300 border border-[#00A896]/30 text-[10.5px] font-black cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          +{hiddenCount} {isAr ? 'عرض' : 'voir'}
+                        </button>
+                      )}
+                      {hiddenCount > 0 && isExpanded && (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpandActs(row.id)}
+                          className="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[10.5px] font-black cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          {isAr ? 'تقليص' : 'Réduire'}
+                        </button>
+                      )}
+                    </div>
                   </td>
-                  <td className="py-4 px-6 text-slate-600 dark:text-slate-300">
-                    {row.acte}
-                  </td>
-                  <td className="py-4 px-6 font-bold text-slate-700 dark:text-slate-200">
+
+                  {/* 5. Mode */}
+                  <td className="py-3.5 px-3.5 font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap text-[11.5px]">
                     {row.mode}
                   </td>
-                  <td className="py-4 px-6 font-black text-slate-800 dark:text-white">
-                    {row.partPatient} TND
+
+                  {/* 6. Single TOTAL column with compact number formatting + hover exact tooltip + optional CNAM info sub-label */}
+                  <td className="py-3.5 px-3.5 whitespace-nowrap" title={`${row.total} TND`}>
+                    <div className="font-black text-slate-900 dark:text-white text-xs tabular-nums">
+                      {formatCompactTnd(row.total)}
+                    </div>
+                    {Number(row.partCnam) > 0 && (
+                      <div className="text-[10px] font-bold text-[#00A896] tabular-nums mt-0.5">
+                        CNAM: {formatCompactTnd(row.partCnam)}
+                      </div>
+                    )}
                   </td>
-                  <td className="py-4 px-6 font-black text-[#00A896]">
-                    {row.partCnam} TND
-                  </td>
-                  <td className="py-4 px-6 font-black text-slate-900 dark:text-white">
-                    {row.total} TND
-                  </td>
-                  <td className="py-4 px-6">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-black border border-emerald-200/80">
-                      <span>✓</span> <span>{row.statut}</span>
+
+                  {/* 7. Statut */}
+                  <td className="py-3.5 px-3.5 whitespace-nowrap">
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap ${
+                      isUnpaidRow
+                        ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/80'
+                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/80'
+                    }`}>
+                      <span>{isUnpaidRow ? '!' : '✓'}</span> <span>{row.statut}</span>
                     </span>
                   </td>
-                  <td className="py-4 px-6 text-center">
+
+                  {/* 8. Actions */}
+                  <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => setModalReceipt(row)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950 hover:text-[#00A896] text-slate-700 dark:text-slate-200 font-black text-[11px] transition-all cursor-pointer flex items-center gap-1 mx-auto"
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950 hover:text-[#00A896] text-slate-700 dark:text-slate-200 font-black text-[11px] transition-all cursor-pointer inline-flex items-center gap-1"
                       title="Imprimer ou consulter le reçu thermique"
                     >
                       <Printer className="w-3.5 h-3.5" />
@@ -866,7 +1598,8 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                     </button>
                   </td>
                 </tr>
-              )))}
+                  );
+                }))}
             </tbody>
           </table>
         </div>
@@ -973,79 +1706,127 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
 
       {/* ════════ MODAL: REÇU THERMIQUE ════════ */}
       {modalReceipt && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-slate-900 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2">
-              <span className="text-xs font-black uppercase text-slate-400">Reçu Thermique 80mm</span>
-              <button onClick={() => setModalReceipt(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
-            </div>
-
-            <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-2xl font-mono text-[11px] space-y-2">
-              <div className="text-center border-b border-dashed pb-2">
-                <h4 className="font-black text-sm uppercase">CABINET {(doctorName || 'Maw3idi').replace(/^cabinet\s+/i, '')}</h4>
-                <p className="text-[10px] text-slate-500">Note d&apos;Honoraires & Reçu Caisse</p>
-              </div>
-
-              <div className="flex justify-between text-[10px]">
-                <span>N° {modalReceipt.id}</span>
-                <span className="font-bold">{getExactPaymentDate(modalReceipt)} · {modalReceipt.heure}</span>
-              </div>
-              <div className="text-[10px]">
-                <strong>Patient :</strong> {modalReceipt.patient}
-              </div>
-
-              {/* Line-by-line itemized acts */}
-              <div className="border-t border-dashed pt-1.5 space-y-1">
-                {Array.isArray(modalReceipt.extraActs) && modalReceipt.extraActs.length > 0 ? (
-                  <>
-                    <div className="flex justify-between text-[10px]">
-                      <span>{modalReceipt.isFreeControl ? 'Contrôle gratuit' : 'Consultation de base'}</span>
-                      <span>
-                        {modalReceipt.baseFee !== undefined
-                          ? modalReceipt.baseFee
-                          : Math.max(0, Number(modalReceipt.total || 0) - modalReceipt.extraActs.reduce((s, a) => s + (Number(a.price) || 0), 0))} TND
-                      </span>
-                    </div>
-                    {modalReceipt.extraActs.map((act, idx) => (
-                      <div key={idx} className="flex justify-between text-[10px]">
-                        <span>+ {act.label}</span>
-                        <span>{Number(act.price) || 0} TND</span>
-                      </div>
-                    ))}
-                    <div className="border-t border-dashed pt-1 flex justify-between font-bold">
-                      <span>TOTAL BRUT :</span>
-                      <span>{modalReceipt.total} TND</span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-between font-bold">
-                    <span>{modalReceipt.acte}</span>
-                    <span>{modalReceipt.total} TND</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-between text-slate-500 text-[10px]">
-                <span>Part CNAM (Tiers Payant) :</span>
-                <span>{modalReceipt.partCnam} TND</span>
-              </div>
-              <div className="border-t border-b border-dashed py-1.5 flex justify-between font-black text-xs text-[#00A896]">
-                <span>{modalReceipt.mode === 'Impayé' || modalReceipt.statut === 'Impayé' ? 'RESTE À PAYER :' : 'ENCAISSÉ COMPTOIR :'}</span>
-                <span>{modalReceipt.partPatient} TND</span>
-              </div>
-              <div className="text-[9.5px] text-center text-slate-500 pt-0.5 space-y-0.5">
-                <div>Mode : <strong>{modalReceipt.mode}</strong> · Statut : <strong>{modalReceipt.statut || 'Réglé'}</strong></div>
-                {modalReceipt.validatedBy && (
-                  <div>Validé par : {modalReceipt.validatedBy}</div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
+        <div
+          className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 z-[9990] animate-in fade-in zoom-in-95 duration-150 overscroll-contain"
+          onClick={(e) => { if (e.target === e.currentTarget) setModalReceipt(null); }}
+        >
+          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col p-6 sm:p-7 shadow-2xl border border-slate-200 text-slate-900 overflow-hidden">
+            {/* Fixed Header */}
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+              <span className="text-sm font-black uppercase tracking-wider text-slate-500">Reçu Thermique 80mm</span>
               <button
                 type="button"
                 onClick={() => setModalReceipt(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer font-bold"
+                aria-label="Fermer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Enlarged Receipt Card with Fixed Max Height + Visible Scrollbar */}
+            <div className="flex-1 min-h-0 flex flex-col p-5 sm:p-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl font-mono text-sm space-y-3 overflow-y-auto maw3idi-visible-scroll">
+              <div className="shrink-0 text-center border-b border-dashed border-slate-300 pb-3">
+                <h4 className="font-black text-lg sm:text-xl uppercase tracking-tight">CABINET {(doctorName || 'Maw3idi').replace(/^cabinet\s+/i, '')}</h4>
+                <p className="text-xs text-slate-500 mt-0.5">Note d&apos;Honoraires & Reçu Caisse</p>
+              </div>
+
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600">N° {modalReceipt.id}</span>
+                <span className="font-bold text-slate-800">{getExactPaymentDate(modalReceipt)} · {modalReceipt.heure}</span>
+              </div>
+              <div className="shrink-0 text-xs sm:text-sm">
+                <strong>Patient :</strong> {modalReceipt.patient}
+              </div>
+
+              {/* Line-by-line itemized acts (Consultation + Actes Médecin + Soins Secrétariat) */}
+              {(() => {
+                const rawActs = Array.isArray(modalReceipt.extraActs)
+                  ? modalReceipt.extraActs
+                  : (typeof modalReceipt.extraActs === 'string'
+                    ? (() => { try { const p = JSON.parse(modalReceipt.extraActs); return Array.isArray(p) ? p : []; } catch { return []; } })()
+                    : []);
+                const doctorActs = rawActs.filter((a) => a && a.addedBy !== 'SECRETARY');
+                const secretaryActs = rawActs.filter((a) => a && a.addedBy === 'SECRETARY');
+                const actsSum = rawActs.reduce((s, a) => s + (Number(a?.price) || 0), 0);
+                const computedBaseFee = modalReceipt.baseFee !== undefined && modalReceipt.baseFee !== null
+                  ? Number(modalReceipt.baseFee)
+                  : Math.max(0, Number(modalReceipt.total || 0) - actsSum);
+                const computedTotal = rawActs.length > 0
+                  ? Math.round((computedBaseFee + actsSum) * 100) / 100
+                  : Number(modalReceipt.total || 0);
+                const displayTotal = Number(modalReceipt.total || 0) >= computedTotal
+                  ? Number(modalReceipt.total || 0)
+                  : computedTotal;
+
+                return (
+                  <>
+                    <div className="border-t border-dashed border-slate-300 pt-2.5 space-y-2">
+                      {rawActs.length > 0 ? (
+                        <>
+                          <div className="max-h-[240px] overflow-y-auto maw3idi-visible-scroll pe-2 space-y-1.5">
+                            <div className="flex justify-between gap-3 text-xs sm:text-sm font-semibold text-slate-800">
+                              <span className="truncate">{modalReceipt.isFreeControl ? 'Contrôle gratuit' : 'Consultation de base'}</span>
+                              <span className="font-bold shrink-0 tabular-nums">{computedBaseFee} TND</span>
+                            </div>
+
+                            {doctorActs.map((act, idx) => (
+                              <div key={`doc-${idx}`} className="flex justify-between gap-3 text-xs sm:text-sm text-slate-700">
+                                <span className="truncate">+ {act.label}</span>
+                                <span className="font-bold shrink-0 tabular-nums">{Number(act.price) || 0} TND</span>
+                              </div>
+                            ))}
+
+                            {secretaryActs.length > 0 && (
+                              <div className="pt-1.5 mt-1.5 border-t border-dotted border-slate-300 space-y-1">
+                                <div className="text-[10px] font-black uppercase tracking-wider text-teal-700">
+                                  Soins / Actes Secrétariat
+                                </div>
+                                {secretaryActs.map((act, idx) => (
+                                  <div key={`sec-${idx}`} className="flex justify-between gap-3 text-xs sm:text-sm text-teal-900">
+                                    <span className="truncate">+ {act.label}</span>
+                                    <span className="font-bold shrink-0 tabular-nums">{Number(act.price) || 0} TND</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="border-t border-dashed border-slate-300 pt-2 flex justify-between font-black text-sm sm:text-base">
+                            <span>TOTAL BRUT :</span>
+                            <span className="tabular-nums">{displayTotal} TND</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex justify-between gap-3 font-bold text-sm">
+                          <span className="break-words">{modalReceipt.acte}</span>
+                          <span className="shrink-0 tabular-nums">{displayTotal} TND</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="shrink-0 flex justify-between text-slate-500 text-xs sm:text-sm">
+                      <span>Remb. CNAM (Info patient) :</span>
+                      <span className="tabular-nums">{modalReceipt.partCnam || 0} TND</span>
+                    </div>
+                    <div className="shrink-0 border-t-2 border-b-2 border-dashed border-[#00A896]/50 py-2.5 flex justify-between font-black text-base sm:text-lg text-[#00A896]">
+                      <span>{modalReceipt.mode === 'Impayé' || modalReceipt.statut === 'Impayé' ? 'RESTE À PAYER :' : 'ENCAISSÉ COMPTOIR :'}</span>
+                      <span className="tabular-nums">{displayTotal} TND</span>
+                    </div>
+                  </>
+                );
+              })()}
+              <div className="shrink-0 text-xs text-center text-slate-500 pt-1 space-y-1">
+                <div>Mode : <strong className="text-slate-700">{modalReceipt.mode}</strong> · Statut : <strong className="text-slate-700">{modalReceipt.statut || 'Réglé'}</strong></div>
+                <div>Encaissé par : <strong className="text-slate-700">{getCollectorName(modalReceipt)}</strong></div>
+              </div>
+            </div>
+
+            {/* Fixed Footer Buttons */}
+            <div className="shrink-0 flex items-center justify-end gap-2.5 pt-4 mt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setModalReceipt(null)}
+                className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 Fermer
               </button>
@@ -1055,9 +1836,9 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   window.print();
                   setModalReceipt(null);
                 }}
-                className="px-5 py-2 rounded-xl text-xs font-black bg-[#00A896] text-white hover:bg-[#008F80] cursor-pointer flex items-center gap-1.5"
+                className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-[#00A896] text-white hover:bg-[#008F80] cursor-pointer flex items-center gap-2 shadow-sm"
               >
-                <Printer className="w-3.5 h-3.5" />
+                <Printer className="w-4 h-4" />
                 <span>Imprimer Reçu</span>
               </button>
             </div>
@@ -1168,15 +1949,25 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                 </div>
                 <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5">
                   <span className="text-[10px] text-teal-200 uppercase font-black block">Total Recettes</span>
-                  <span className="text-base font-black text-white">
-                    {sessionsFaites.reduce((sum, s) => sum + (Number(s.total) || 0), 0)} TND
-                  </span>
+                  {(() => {
+                    const sum = sessionsFaites.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+                    return (
+                      <span className="text-base font-black text-white tabular-nums" title={`${Math.round(sum).toLocaleString('fr-FR')} TND`}>
+                        {formatCompactTnd(sum, isAr)}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5">
                   <span className="text-[10px] text-teal-200 uppercase font-black block">Tiers Payant CNAM</span>
-                  <span className="text-base font-black text-cyan-200">
-                    {sessionsFaites.reduce((sum, s) => sum + (Number(s.partCnam) || 0), 0)} TND
-                  </span>
+                  {(() => {
+                    const sum = sessionsFaites.reduce((acc, s) => acc + (Number(s.partCnam) || 0), 0);
+                    return (
+                      <span className="text-base font-black text-cyan-200 tabular-nums" title={`${Math.round(sum).toLocaleString('fr-FR')} TND`}>
+                        {formatCompactTnd(sum, isAr)}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

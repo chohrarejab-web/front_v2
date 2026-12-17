@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Shield, Lock, ArrowLeft } from 'lucide-react';
+import { Shield, Lock, ArrowLeft, Home, LogOut, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useTheme } from '../context/ThemeContext';
@@ -10,10 +10,11 @@ import api from '../services/api';
 // Doctor Header & Navigation (eager)
 import DoctorHeader from '../components/doctor/DoctorHeader';
 import DoctorTabsNav from '../components/doctor/DoctorTabsNav';
+import SecretaryCheckoutBanner from '../components/doctor/SecretaryCheckoutBanner';
 import MobileDoctorHub from '../components/doctor/MobileDoctorHub';
 import MobileDoctorProfileSheet from '../components/doctor/MobileDoctorProfileSheet';
 import { DashboardSkeleton } from '../components/common/SkeletonLoader';
-import { ENABLE_REVIEWS, ENABLE_TELECONSULTATION } from '../config/features';
+import { ENABLE_REVIEWS, ENABLE_TELECONSULTATION, ENABLE_CNAM_BULLETIN } from '../config/features';
 import { isMobileApp, MOBILE_DOCTOR_TABS } from '../utils/mobilePlatform';
 
 const DoctorProfileModal = lazy(() => import('../components/doctor/DoctorProfileModal'));
@@ -34,7 +35,7 @@ const DoctorSubscriptionTab = lazy(() => import('../components/doctor/DoctorSubs
 const DoctorGuidedTour = lazy(() => import('../components/doctor/DoctorGuidedTour'));
 
 export default function DoctorDashboardPage() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, setUser } = useAuth();
   const { queue, joinDoctor, socket, delayMinutes: socketDelayMinutes = 0 } = useSocket();
   const { isDark, toggleTheme } = useTheme();
   const { lang } = useLanguage();
@@ -50,6 +51,10 @@ export default function DoctorDashboardPage() {
 
   // In mobile app mode, restrict activeTab to the 4 compact hub modules (or null for Hub)
   useEffect(() => {
+    if (!ENABLE_CNAM_BULLETIN && activeTab === 'cnam') {
+      setActiveTab(mobileMode ? null : 'agenda');
+      return;
+    }
     if (mobileMode && activeTab !== null && !MOBILE_DOCTOR_TABS.includes(activeTab)) {
       setActiveTab(null);
     }
@@ -58,13 +63,28 @@ export default function DoctorDashboardPage() {
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [tourOpen, setTourOpen] = useState(false);
 
-  // Security Gate: Verify doctor authentication and role
+  // Security Gate: Verify doctor / secretary authentication and role
+  const normalizedRole = String(user?.role || '').toUpperCase();
+  const isSecretary = normalizedRole === 'SECRETAIRE' || normalizedRole === 'SECRETARY';
+  const secretaryAllowedTabs = useMemo(() => {
+    if (!isSecretary) return null;
+    const perms = user?.secretaryPermissions || {};
+    const allowed = ['agenda'];
+    if (perms.retard !== false) allowed.push('retard');
+    if (perms.caisse) allowed.push('caisse');
+    if (perms.whatsapp) allowed.push('whatsapp');
+    if (perms.cabinet) allowed.push('cabinet');
+    return allowed;
+  }, [isSecretary, user?.secretaryPermissions]);
+
   const isDoctorAuthorized = Boolean(
     user && (
-      user.role === 'DOCTOR' ||
-      user.role === 'PRATICIEN' ||
-      user.role === 'ADMIN' ||
-      user.role === 'SUPER_ADMIN' ||
+      normalizedRole === 'DOCTOR' ||
+      normalizedRole === 'PRATICIEN' ||
+      normalizedRole === 'SECRETAIRE' ||
+      normalizedRole === 'SECRETARY' ||
+      normalizedRole === 'ADMIN' ||
+      normalizedRole === 'SUPER_ADMIN' ||
       Boolean(user.doctorId)
     )
   );
@@ -89,42 +109,60 @@ export default function DoctorDashboardPage() {
     }
   }, [loading, isDoctorAuthorized, hasCachedDoctorAuth, navigate]);
 
-  // ════════ BROWSER NAVIGATION & BACK ARROW SECURITY GUARD (Desktop Web only) ════════
-  // On mobile app, back navigation smoothly returns from a section to the Hub instead of logging out.
+  // ════════ BROWSER BACK BUTTON CONFIRMATION GUARD (Option 1 — Zero Accidental Logout) ════════
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const allowLeaveRef = useRef(false);
+
   useEffect(() => {
     if (mobileMode) return;
     // Session is active and unlocked upon fresh dashboard entry
     sessionStorage.removeItem('sahatn_doctor_session_locked');
     sessionStorage.setItem('sahatn_doctor_active_session', 'true');
 
-    // Push dummy history entry so back button is captured without immediately executing browser back
+    // Push guard history entry so accidental browser Back is intercepted cleanly
     window.history.pushState({ doctorSessionActive: true }, '', window.location.href);
 
-    const handleBrowserNavigation = (event) => {
-      console.warn('[Security Guard] Browser back/forward navigation detected from Doctor Dashboard. Locking session.');
-
-      // 1. Mark session as locked
-      sessionStorage.setItem('sahatn_doctor_session_locked', 'true');
-      sessionStorage.removeItem('sahatn_doctor_active_session');
-      sessionStorage.removeItem('sahatn_doctor_authenticated');
-      localStorage.removeItem('sahatn_doctor_authenticated');
-      localStorage.removeItem('sahatn_doctor_user');
-      localStorage.removeItem('sahatn_token');
-
-      if (typeof logout === 'function') {
-        try { logout(); } catch (e) { }
-      }
-
-      // 2. Force redirection to Doctor Auth with locked notice
-      window.location.replace('/doctor/auth?reason=locked');
+    const handleBrowserNavigation = () => {
+      if (allowLeaveRef.current) return;
+      // Keep the doctor safely on the dashboard & ask for confirmation instead of logging out
+      window.history.pushState({ doctorSessionActive: true }, '', window.location.href);
+      setShowLeaveModal(true);
     };
 
     window.addEventListener('popstate', handleBrowserNavigation);
-
     return () => {
       window.removeEventListener('popstate', handleBrowserNavigation);
     };
   }, [mobileMode]);
+
+  useEffect(() => {
+    if (!showLeaveModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowLeaveModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLeaveModal]);
+
+  const handleGoHomeStayingConnected = () => {
+    allowLeaveRef.current = true;
+    setShowLeaveModal(false);
+    navigate('/');
+  };
+
+  const handleConfirmLogoutFromBack = () => {
+    allowLeaveRef.current = true;
+    setShowLeaveModal(false);
+    sessionStorage.setItem('sahatn_doctor_session_locked', 'true');
+    sessionStorage.removeItem('sahatn_doctor_active_session');
+    sessionStorage.removeItem('sahatn_doctor_authenticated');
+    localStorage.removeItem('sahatn_doctor_authenticated');
+    localStorage.removeItem('sahatn_doctor_user');
+    if (typeof logout === 'function') {
+      try { logout(); } catch {}
+    }
+    navigate('/doctor/auth?reason=logged_out', { replace: true });
+  };
 
   // Strict doctor identity resolution: non-admin doctors/secretaries are ALWAYS locked to their own JWT doctorId.
   // URL ?doctorId= overrides are ignored & stripped for non-admins to prevent IDOR access to other cabinets.
@@ -173,6 +211,7 @@ export default function DoctorDashboardPage() {
   const doctorAvatar = doctorProfile?.avatar || user?.avatar || '/images/doctor_selim.avif';
 
   const [currentPatient, setCurrentPatient] = useState('');
+  const [ehrTargetPatient, setEhrTargetPatient] = useState(null);
 
   useEffect(() => {
     setCurrentPatient('');
@@ -187,19 +226,125 @@ export default function DoctorDashboardPage() {
     return () => window.removeEventListener('sahatn:session-completed', handleSessionCompleted);
   }, []);
 
-  // Redirect from disabled tabs
+  // Redirect from disabled or unauthorized tabs (strict secretary RBAC)
   useEffect(() => {
+    if (isSecretary && secretaryAllowedTabs && activeTab && !secretaryAllowedTabs.includes(activeTab)) {
+      setActiveTab('agenda');
+      return;
+    }
     if ((!ENABLE_REVIEWS && activeTab === 'reputation') || (!ENABLE_TELECONSULTATION && activeTab === 'teleconsult')) {
       setActiveTab('agenda');
     }
-  }, [activeTab]);
+  }, [activeTab, isSecretary, secretaryAllowedTabs]);
+
+  // ════════ REAL-TIME SECRETARY PERMISSIONS & REVOCATION SYNC (Zero Page Refresh) ════════
+  useEffect(() => {
+    if (!isSecretary || !user) return;
+    const myUuid = String(user.uuid || user.id || '');
+    const myEmail = String(user.email || '').toLowerCase();
+
+    const matchesMe = (evt) => {
+      if (!evt) return false;
+      const evtUuid = String(evt.secretaryUuid || evt.uuid || '');
+      const evtEmail = String(evt.secretaryEmail || evt.email || '').toLowerCase();
+      return (myUuid && evtUuid && evtUuid === myUuid) || (myEmail && evtEmail && evtEmail === myEmail);
+    };
+
+    const forceSecretaryLogout = (reason) => {
+      try { if (typeof logout === 'function') logout(); } catch {}
+      navigate(`/doctor/auth?reason=${reason}`, { replace: true });
+    };
+
+    const applyLiveSecretaryUpdate = (evt) => {
+      if (!matchesMe(evt)) return;
+      if (String(evt.accountStatus || '').toUpperCase() === 'SUSPENDED') {
+        forceSecretaryLogout('suspended');
+        return;
+      }
+      const nextPerms = evt.permissions || evt.secretaryPermissions;
+      if (nextPerms && typeof nextPerms === 'object' && typeof setUser === 'function') {
+        setUser((prev) => {
+          if (!prev) return prev;
+          const updatedUser = {
+            ...prev,
+            name: evt.name || prev.name,
+            accountStatus: evt.accountStatus || prev.accountStatus || 'ACTIVE',
+            secretaryPermissions: nextPerms
+          };
+          try {
+            localStorage.setItem('sahatn_user', JSON.stringify(updatedUser));
+            localStorage.setItem('sahatn_doctor_user', JSON.stringify(updatedUser));
+          } catch {}
+          return updatedUser;
+        });
+      }
+    };
+
+    const handleSecretaryDeleted = (evt) => {
+      if (!matchesMe(evt)) return;
+      forceSecretaryLogout('revoked');
+    };
+
+    if (socket) {
+      socket.on('secretary:updated', applyLiveSecretaryUpdate);
+      socket.on('secretary:deleted', handleSecretaryDeleted);
+    }
+
+    // Silent fallback sync when returning to the browser tab or on socket reconnect
+    const syncSecretaryMe = async () => {
+      try {
+        const res = await api.getMe();
+        if (res?.success && res?.user && typeof setUser === 'function') {
+          if (String(res.user.accountStatus || '').toUpperCase() === 'SUSPENDED') {
+            forceSecretaryLogout('suspended');
+            return;
+          }
+          setUser((prev) => {
+            if (!prev) return res.user;
+            const prevJson = JSON.stringify(prev.secretaryPermissions || {});
+            const nextJson = JSON.stringify(res.user.secretaryPermissions || {});
+            if (prevJson === nextJson && prev.accountStatus === res.user.accountStatus && prev.name === res.user.name) {
+              return prev;
+            }
+            try {
+              localStorage.setItem('sahatn_user', JSON.stringify(res.user));
+              localStorage.setItem('sahatn_doctor_user', JSON.stringify(res.user));
+            } catch {}
+            return res.user;
+          });
+        }
+      } catch (err) {
+        const status = err?.status || err?.response?.status;
+        if (status === 401 || status === 403) {
+          forceSecretaryLogout('suspended');
+        }
+      }
+    };
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') syncSecretaryMe();
+    };
+    window.addEventListener('focus', syncSecretaryMe);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    if (socket) socket.on('connect', syncSecretaryMe);
+
+    return () => {
+      if (socket) {
+        socket.off('secretary:updated', applyLiveSecretaryUpdate);
+        socket.off('secretary:deleted', handleSecretaryDeleted);
+        socket.off('connect', syncSecretaryMe);
+      }
+      window.removeEventListener('focus', syncSecretaryMe);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+    };
+  }, [isSecretary, user?.uuid, user?.id, user?.email, socket, setUser, logout, navigate]);
 
   const loadData = useCallback(async () => {
     if (!doctorId) return;
     try {
-      // 1. Load completed sessions set to persistently prevent completed consultations from resurrecting
+      // 1. Load completed session IDs set to persistently prevent completed consultations from resurrecting
+      // IMPORTANT: Match strictly by ID — never by patient name alone so returning patients can book again.
       const docKey = doctorId || 'doc-1';
-      const completedNames = new Set();
       const completedIds = new Set();
       try {
         const raw = localStorage.getItem(`sahatn_completed_sessions_${docKey}`) || localStorage.getItem('sahatn_completed_sessions');
@@ -207,10 +352,10 @@ export default function DoctorDashboardPage() {
           const list = JSON.parse(raw);
           if (Array.isArray(list)) {
             list.forEach(item => {
-              if (item.patient) completedNames.add(item.patient.toLowerCase().trim());
-              if (item.name) completedNames.add(item.name.toLowerCase().trim());
-              if (item.id) completedIds.add(String(item.id));
+              if (item.id && !String(item.id).startsWith('SNC-')) completedIds.add(String(item.id));
               if (item.appointmentId) completedIds.add(String(item.appointmentId));
+              if (item.recuId && !String(item.recuId).startsWith('REC-00')) completedIds.add(String(item.recuId));
+              if (item.queueId) completedIds.add(String(item.queueId));
             });
           }
         }
@@ -228,9 +373,10 @@ export default function DoctorDashboardPage() {
             a.status === 'IN_PROGRESS'
           );
           if (!isConsulting) return false;
-          const pName = (a.patient || a.patientName || '').toLowerCase().trim();
-          const pId = String(a.id || a.uuid || a.appointmentId || '');
-          if (completedNames.has(pName) || (pId && completedIds.has(pId))) {
+          const pId = String(a.id || '');
+          const uId = String(a.uuid || '');
+          const aId = String(a.appointmentId || '');
+          if ((pId && completedIds.has(pId)) || (uId && completedIds.has(uId)) || (aId && completedIds.has(aId))) {
             return false;
           }
           return true;
@@ -559,6 +705,8 @@ export default function DoctorDashboardPage() {
           onCallNext={handleCallNext}
           isDark={isDark}
           onToggleTheme={toggleTheme}
+          isSecretary={isSecretary}
+          secretaryName={user?.name || ''}
           onDoctorUpdated={(updated) => {
             if (updated) setDoctorProfile(prev => ({ ...prev, ...updated }));
           }}
@@ -601,9 +749,13 @@ export default function DoctorDashboardPage() {
           <DoctorTabsNav
             activeTab={activeTab}
             onSelectTab={setActiveTab}
-            onOpenTour={() => setTourOpen(true)}
+            onOpenTour={isSecretary ? undefined : () => setTourOpen(true)}
+            allowedTabs={secretaryAllowedTabs}
           />
         )}
+
+        {/* ════════ LIVE DOCTOR -> SECRETARY CHECKOUT HANDOFF ("À Encaisser") ════════ */}
+        <SecretaryCheckoutBanner doctorId={doctorId} isSecretary={isSecretary} />
 
         {/* ════════ ACTIVE TAB CONTENT ════════ */}
         <Suspense fallback={<DashboardSkeleton compact />}>
@@ -616,23 +768,37 @@ export default function DoctorDashboardPage() {
             onEndConsultation={() => setCurrentPatient('')}
             playChime={playMedicalChime}
             onSelectTab={setActiveTab}
+            onOpenPatientEhr={isSecretary ? undefined : (patientData) => {
+              setEhrTargetPatient(patientData ? { ...patientData, _reqTs: Date.now() } : null);
+              setActiveTab('ehr');
+            }}
             doctorId={doctorId}
             doctorName={doctorName}
             doctorSpecialty={doctorSpecialty}
             doctorProfile={doctorProfile}
+            isSecretary={isSecretary}
+            allowedTabs={secretaryAllowedTabs}
           />
         )}
 
-          {activeTab === 'caisse' && (
+          {activeTab === 'caisse' && (!isSecretary || secretaryAllowedTabs?.includes('caisse')) && (
             <DoctorCaisseTab key={`caisse-${doctorId}`} doctorId={doctorId} doctorName={doctorName} />
           )}
 
-          {activeTab === 'ehr' && (
-            <DoctorEhrTab key={`ehr-${doctorId}`} doctorId={doctorId} doctorName={doctorName} appointments={appointments} />
+          {!isSecretary && activeTab === 'ehr' && (
+            <DoctorEhrTab
+              key={`ehr-${doctorId}`}
+              doctorId={doctorId}
+              doctorName={doctorName}
+              appointments={appointments}
+              targetPatient={ehrTargetPatient}
+              onClearTargetPatient={() => setEhrTargetPatient(null)}
+            />
           )}
 
-          {activeTab === 'cabinet' && (
+          {activeTab === 'cabinet' && (!isSecretary || secretaryAllowedTabs?.includes('cabinet')) && (
             <DoctorCabinetTab
+              key={`cabinet-${doctorId}`}
               doctorId={doctorId}
               doctorName={doctorName}
               doctorSpecialty={doctorSpecialty}
@@ -640,8 +806,9 @@ export default function DoctorDashboardPage() {
             />
           )}
 
-          {activeTab === 'whatsapp' && (
+          {activeTab === 'whatsapp' && (!isSecretary || secretaryAllowedTabs?.includes('whatsapp')) && (
             <DoctorWhatsappTab
+              key={`whatsapp-${doctorId}`}
               doctorId={doctorId}
               doctorName={doctorName}
               doctorSpecialty={doctorSpecialty}
@@ -650,8 +817,9 @@ export default function DoctorDashboardPage() {
             />
           )}
 
-          {activeTab === 'ordonnance' && (
+          {!isSecretary && activeTab === 'ordonnance' && (
             <DoctorOrdonnanceTab
+              key={`ordonnance-${doctorId}`}
               doctorId={doctorId}
               doctorName={doctorName}
               doctorSpecialty={doctorSpecialty}
@@ -660,20 +828,22 @@ export default function DoctorDashboardPage() {
             />
           )}
 
-          {activeTab === 'cnam' && (
+          {!isSecretary && ENABLE_CNAM_BULLETIN && activeTab === 'cnam' && (
             <DoctorCnamTab
+              key={`cnam-${doctorId}`}
               doctorId={doctorId}
               doctorName={doctorName}
               doctorProfile={doctorProfile}
             />
           )}
 
-          {activeTab === 'retard' && (
+          {activeTab === 'retard' && (!isSecretary || secretaryAllowedTabs?.includes('retard')) && (
             <DoctorRetardTab key={`retard-${doctorId}`} doctorId={doctorId} doctorName={doctorName} />
           )}
 
-          {activeTab === 'liaison' && (
+          {!isSecretary && activeTab === 'liaison' && (
             <DoctorLiaisonTab
+              key={`liaison-${doctorId}`}
               doctorId={doctorId}
               doctorName={doctorName}
               doctorSpecialty={doctorSpecialty}
@@ -681,20 +851,86 @@ export default function DoctorDashboardPage() {
             />
           )}
 
-          {ENABLE_REVIEWS && activeTab === 'reputation' && (
-            <DoctorReputationTab doctorId={doctorId} doctorName={doctorName} />
+          {!isSecretary && ENABLE_REVIEWS && activeTab === 'reputation' && (
+            <DoctorReputationTab key={`reputation-${doctorId}`} doctorId={doctorId} doctorName={doctorName} />
           )}
 
-          {activeTab === 'teleconsult' && (
-            <DoctorTeleconsultTab doctorName={doctorName} />
+          {!isSecretary && activeTab === 'teleconsult' && (
+            <DoctorTeleconsultTab key={`teleconsult-${doctorId}`} doctorName={doctorName} />
           )}
 
-          {activeTab === 'abonnement' && (
-            <DoctorSubscriptionTab doctorId={doctorId} doctorName={doctorName} />
+          {!isSecretary && activeTab === 'abonnement' && (
+            <DoctorSubscriptionTab key={`abonnement-${doctorId}`} doctorId={doctorId} doctorName={doctorName} />
           )}
         </Suspense>
 
       </main>
+
+      {/* ════════ ACCIDENTAL BACK BUTTON CONFIRMATION MODAL ════════ */}
+      {showLeaveModal && (
+        <div
+          className="fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowLeaveModal(false);
+          }}
+        >
+          <div className="bg-white dark:bg-[#0c162d] w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#00A896] to-teal-700 text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm sm:text-base font-black">
+                  {lang === 'ar' ? 'مغادرة فضاء الطبيب؟' : 'Quitter votre espace médecin ?'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLeaveModal(false)}
+                className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                {lang === 'ar'
+                  ? 'لقد ضغطت على زر الرجوع. حسابك لا يزال متصلاً بأمان ولم يتم تسجيل خروجك.'
+                  : 'Vous avez appuyé sur le bouton Retour. Votre session médecin reste active et aucune donnée n\'a été perdue.'}
+              </p>
+
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowLeaveModal(false)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white text-xs sm:text-sm font-black shadow-sm transition-all cursor-pointer"
+                >
+                  {lang === 'ar' ? 'البقاء في فضاء الطبيب' : 'Rester dans mon espace médecin'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGoHomeStayingConnected}
+                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Home className="w-4 h-4 text-teal-600" />
+                  <span>{lang === 'ar' ? 'الذهاب إلى الرئيسية (مع البقاء متصلاً)' : 'Aller à l\'Accueil (rester connecté)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmLogoutFromBack}
+                  className="w-full py-2.5 px-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ════════ GUIDED ANIMATED TOUR ════════ */}
       {tourOpen && (

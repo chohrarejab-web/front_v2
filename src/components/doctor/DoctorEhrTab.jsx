@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   FileText, Eye, AlertTriangle, Activity, ShieldCheck, Download, Plus, 
   FolderOpen, Upload, Paperclip, X, Check, Calendar, User, Heart, 
@@ -6,6 +6,9 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/api';
+import VoiceMicButton from '../common/VoiceMicButton';
+import RichMedicalEditor from '../common/RichMedicalEditor';
+import { sanitizeClinicalHtml, clinicalHtmlToPlainText, isHtmlContent } from '../../utils/clinicalHtml';
 
 const DEMO_PATIENTS = [
   {
@@ -89,7 +92,13 @@ const DEMO_PATIENTS = [
   }
 ];
 
-export default function DoctorEhrTab({ doctorId = 'doc-1', doctorName = 'Dr. Selim Ben Ali', appointments = [] }) {
+export default function DoctorEhrTab({
+  doctorId = 'doc-1',
+  doctorName = 'Dr. Selim Ben Ali',
+  appointments = [],
+  targetPatient = null,
+  onClearTargetPatient
+}) {
   const { lang, t } = useLanguage();
   const isAr = lang === 'ar';
 
@@ -144,6 +153,8 @@ export default function DoctorEhrTab({ doctorId = 'doc-1', doctorName = 'Dr. Sel
       appointments.forEach((apt, idx) => {
         const name = apt.patientName || apt.name;
         if (!name) return;
+        const aptPhone8 = String(apt.patientPhone || apt.phone || '').replace(/\D/g, '').slice(-8);
+        if (aptPhone8.length === 8 && list.some(p => String(p.phone || '').replace(/\D/g, '').slice(-8) === aptPhone8)) return;
         if (list.some(p => p.name.toLowerCase() === name.toLowerCase())) return;
         list.push({
           id: apt.id || `p-apt-${idx + 1}`,
@@ -199,9 +210,60 @@ export default function DoctorEhrTab({ doctorId = 'doc-1', doctorName = 'Dr. Sel
     history: ''
   });
 
+  // Auto-open existing EHR dossier or pre-filled creation modal when launched from active consultation
+  // Strictly identified by normalized 8-digit Tunisian mobile number
+  useEffect(() => {
+    if (!targetPatient || !targetPatient._reqTs) return;
+
+    const normPhone = String(targetPatient.phone || '').replace(/\D/g, '').slice(-8);
+
+    const existingDossier = normPhone.length === 8
+      ? customPatients.find((p) => {
+          const pPhone = String(p.phone || '').replace(/\D/g, '').slice(-8);
+          return pPhone.length === 8 && pPhone === normPhone;
+        })
+      : null;
+
+    if (existingDossier) {
+      setSelectedPatientId(existingDossier.id);
+      setIsNewPatientModalOpen(false);
+    } else {
+      const rawAge = String(targetPatient.age || '').replace(/\D/g, '');
+      const rawGender = String(targetPatient.gender || '').toLowerCase();
+      const resolvedGender = rawGender.includes('fem') || rawGender === 'f' ? 'Femme' : 'Homme';
+      setNewPatientForm({
+        name: targetPatient.name || '',
+        age: rawAge,
+        gender: resolvedGender,
+        phone: targetPatient.phone || '',
+        bloodGroup: targetPatient.bloodGroup && ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].includes(targetPatient.bloodGroup)
+          ? targetPatient.bloodGroup
+          : 'A+',
+        cnamNumber: targetPatient.cnamNumber && !/non renseign/i.test(targetPatient.cnamNumber) ? targetPatient.cnamNumber : '',
+        allergies: targetPatient.allergies || '',
+        history: targetPatient.history || ''
+      });
+      setIsNewPatientModalOpen(true);
+    }
+
+    onClearTargetPatient?.();
+  }, [targetPatient, customPatients, onClearTargetPatient]);
+
   const handleCreatePatient = async (e) => {
     e.preventDefault();
     if (!newPatientForm.name.trim()) return;
+
+    const newPhone8 = String(newPatientForm.phone || '').replace(/\D/g, '').slice(-8);
+    if (newPhone8.length === 8) {
+      const existingByPhone = customPatients.find(
+        (p) => String(p.phone || '').replace(/\D/g, '').slice(-8) === newPhone8
+      );
+      if (existingByPhone) {
+        setSelectedPatientId(existingByPhone.id);
+        setIsNewPatientModalOpen(false);
+        return;
+      }
+    }
 
     const newId = `p-cust-${Date.now()}`;
     const ageGender = `${newPatientForm.age ? `${newPatientForm.age} ans` : (isAr ? 'العمر غير محدد' : 'Âge non précisé')} (${newPatientForm.gender === 'Homme' ? (isAr ? 'رجل' : 'Homme') : (isAr ? 'امرأة' : 'Femme')})`;
@@ -388,7 +450,7 @@ TITRE DE L'EXAMEN :
 ${doc.title}
 
 CONCLUSIONS & RÉSULTATS CLINIQUES :
-${doc.result}
+${clinicalHtmlToPlainText(doc.result)}
 
 =====================================================
 Document certifié conforme à la norme INPDP Tunisie.
@@ -676,7 +738,7 @@ Signature & Sceau numérique apposés.
       {/* ════════ MODAL 1: NOUVEAU DOSSIER PATIENT ════════ */}
       {isNewPatientModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -809,11 +871,18 @@ Signature & Sceau numérique apposés.
               </div>
 
               {/* Antécédents Pathologiques */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <span className="text-amber-500">🩺</span>
-                  <span>{isAr ? 'السوابق والأمراض المزمنة' : 'Antécédents Pathologiques & Chroniques'}</span>
-                </label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span className="text-amber-500">🩺</span>
+                    <span>{isAr ? 'السوابق والأمراض المزمنة' : 'Antécédents Pathologiques & Chroniques'}</span>
+                  </label>
+                  <VoiceMicButton
+                    compact
+                    value={newPatientForm.history}
+                    onChange={(val) => setNewPatientForm((prev) => ({ ...prev, history: val }))}
+                  />
+                </div>
                 <textarea
                   rows={2}
                   value={newPatientForm.history}
@@ -849,7 +918,7 @@ Signature & Sceau numérique apposés.
       {/* ════════ MODAL 2: IMPORTER DOCUMENT MÉDICAL ════════ */}
       {isImportDocModalOpen && currentPatient && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -934,17 +1003,17 @@ Signature & Sceau numérique apposés.
                 />
               </div>
 
-              {/* Conclusions & Résultats */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              {/* Conclusions & Résultats (Option 1 — Éditeur Clinique Pro) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                   {isAr ? 'النتائج والملاحظات السريرية' : 'Conclusions & Résultats Cliniques'}
                 </label>
-                <textarea
-                  rows={3}
+                <RichMedicalEditor
+                  label={isAr ? 'النتائج والملاحظات السريرية' : 'Conclusions & Résultats Cliniques'}
                   value={importDocForm.result}
-                  onChange={(e) => setImportDocForm({ ...importDocForm, result: e.target.value })}
+                  onChange={(val) => setImportDocForm((prev) => ({ ...prev, result: val }))}
                   placeholder={isAr ? 'أدخل نتائج التحليل أو استنتاجات التقرير...' : 'Ex: Glycémie à jeun 1.05 g/L · Numération formule normale · Absence d\'anomalie aiguë.'}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-[#00A896] resize-none"
+                  minHeight="145px"
                 />
               </div>
 
@@ -1057,9 +1126,16 @@ Signature & Sceau numérique apposés.
               <span className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
                 {isAr ? 'النتائج والاستنتاجات السريرية :' : 'Conclusions & Résultats Cliniques :'}
               </span>
-              <p className="font-semibold text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                {viewDocument.result}
-              </p>
+              {isHtmlContent(viewDocument.result) ? (
+                <div
+                  className="rich-clinical-viewer text-slate-800 dark:text-slate-200 leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: sanitizeClinicalHtml(viewDocument.result) }}
+                />
+              ) : (
+                <p className="font-semibold text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                  {viewDocument.result}
+                </p>
+              )}
             </div>
 
             {/* If uploaded image/document file attached */}

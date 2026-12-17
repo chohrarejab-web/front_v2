@@ -29,15 +29,7 @@ const isSimpleUser = (user) => {
   return true;
 };
 
-const DOCTOR_NAMES_MAP = {
-  'doc-1': 'Dr. Selim Ben Ali',
-  'doc-1792141803746': 'Dr. Sami Mansouri',
-  'doc-1791842374064': 'Dr. Hichem Ayari',
-  'doc-1791843364857': 'Dr. Walid Ben Salem',
-  'doc-1791836554301': 'Dr. Walid Mansour',
-  'doc-3': 'Dr. Louay Rabeh',
-  'doc-4': 'Dr. Amine Bensalem'
-};
+const DOCTOR_NAMES_MAP = {};
 
 export default function AdminTablesTab({
   activeTable = 'doctors',
@@ -120,191 +112,11 @@ export default function AdminTablesTab({
     role: 'PATIENT'
   });
 
-  // Fallback demo rows for Doctors (83 available in DB)
-  const initialDoctors = [
-    {
-      id: 'doc-1',
-      name: 'Dr. Selim Ben Ali',
-      email: 'dr.selim.benali@sahatn.tn',
-      specialty: 'Cardiologie & Maladies Vasculaires',
-      city: 'Tunis (Ennasr)',
-      fee: '70 TND',
-      cnam: true,
-      offer: 'pro',
-      billingCycle: 'annual'
-    },
-    {
-      id: 'doc-1791843364857',
-      name: 'Dr. Walid Ben Salem',
-      email: 'dr.walid.maptest.1791843364776@sahatn.tn',
-      specialty: 'Cardiologie & Maladies Vasculaires',
-      city: 'Ariana',
-      fee: '80 TND',
-      cnam: true
-    },
-    {
-      id: 'doc-1791842374064',
-      name: 'Dr. Hichem Ayari',
-      email: 'dr.hichem.ayari@sahatn.tn',
-      specialty: 'Cardiologie & Maladies Vasculaires',
-      city: 'Tunis',
-      fee: '80 TND',
-      cnam: true
-    },
-    {
-      id: 'doc-1791836554301',
-      name: 'Dr. Walid Mansour',
-      email: 'dr.test949@sahatn.tn',
-      specialty: 'Gynécologie Obstétrique',
-      city: 'Monastir',
-      fee: '75 TND',
-      cnam: true
-    },
-    {
-      id: 'doc-3',
-      name: 'Dr. louay rabeh',
-      email: 'rabehloay22@gmail.com',
-      specialty: 'Cardiologie & Maladies Vasculaires',
-      city: 'Tunis (Ennasr)',
-      fee: '70 TND',
-      cnam: true
-    },
-    {
-      id: 'doc-4',
-      name: 'Dr. amine bensalem',
-      email: 'ahmedweldgolaa1@gmail.com',
-      specialty: 'Cardiologie & Maladies Vasculaires',
-      city: 'Kébili (El Golâa)',
-      fee: '70 TND',
-      cnam: true
-    }
-  ];
-
-  // Fallback demo rows for Users (Simple Users / Patients only)
-  const initialUsers = [
-    {
-      id: 'usr-4410',
-      uuid: 'usr-4410',
-      name: 'Fatma Ben Abdallah',
-      email: 'fatma.benabdallah@gmail.com',
-      phone: '+216 20 999 123',
-      role: 'PATIENT',
-      createdAt: '2026-09-17T09:59:40Z'
-    },
-    {
-      id: 'usr-patient-2',
-      uuid: 'usr-patient-2',
-      name: 'Yassine Mansour',
-      email: 'yassine.mansour@gmail.com',
-      phone: '+216 98 444 555',
-      role: 'PATIENT',
-      createdAt: '2026-10-02T14:15:00Z'
-    },
-    {
-      id: 'usr-1791712278085',
-      uuid: 'usr-1791712278085',
-      name: 'Patient Tester',
-      email: 'patient.test.1791712278010@sahatn.tn',
-      phone: '+216 21 345 678',
-      role: 'PATIENT',
-      createdAt: '2026-10-11T12:00:00Z'
-    },
-    {
-      id: 'usr-1791712236678',
-      uuid: 'usr-1791712236678',
-      name: 'Nobody 1234987',
-      email: 'nobody_1234987@gmail.com',
-      phone: '+216 55 123 456',
-      role: 'PATIENT',
-      createdAt: '2026-10-11T11:00:00Z'
-    }
-  ];
-
-  // Fallback demo rows for Reviews (56 available in DB)
-  const initialReviews = [
-    {
-      id: 'rev-1792577344126',
-      uuid: 'rev-1792577344126',
-      doctorId: 'doc-1792141803746',
-      doctor: 'Dr. Sami Mansouri',
-      patientName: 'Fatma Benali',
-      patient: 'Fatma Benali',
-      displayInitial: 'Fatma B.',
-      date: '21 octobre 2026',
-      rating: 5,
-      comment: 'Excellente consultation, médecin très attentif et ponctuel.',
-      status: 'PUBLIÉ',
-      verified: true,
-      createdAt: '2026-10-21T10:09:04.126Z'
-    },
-    {
-      id: 'rev-1792577344127',
-      uuid: 'rev-1792577344127',
-      doctorId: 'doc-1',
-      doctor: 'Dr. Selim Ben Ali',
-      patientName: 'Mourad Trabelsi',
-      patient: 'Mourad Trabelsi',
-      displayInitial: 'Mourad T.',
-      date: '20 octobre 2026',
-      rating: 5,
-      comment: "Très à l'écoute et diagnostic rassurant.",
-      status: 'PUBLIÉ',
-      verified: true,
-      createdAt: '2026-10-20T14:30:00.000Z'
-    },
-    {
-      id: 'rev-1792577344128',
-      uuid: 'rev-1792577344128',
-      doctorId: 'doc-1791842374064',
-      doctor: 'Dr. Hichem Ayari',
-      patientName: 'Khadija Bouaziz',
-      patient: 'Khadija Bouaziz',
-      displayInitial: 'Khadija B.',
-      date: '19 octobre 2026',
-      rating: 4.8,
-      comment: 'Bonne prise en charge générale et explications claires.',
-      status: 'PUBLIÉ',
-      verified: true,
-      createdAt: '2026-10-19T09:15:00.000Z'
-    },
-    {
-      id: 'rev-1792577344129',
-      uuid: 'rev-1792577344129',
-      doctorId: 'doc-1791843364857',
-      doctor: 'Dr. Walid Ben Salem',
-      patientName: 'Anis Mansouri',
-      patient: 'Anis Mansouri',
-      displayInitial: 'Anis M.',
-      date: '18 octobre 2026',
-      rating: 4.5,
-      comment: 'Cabinet propre et ponctualité exemplaire.',
-      status: 'PUBLIÉ',
-      verified: true,
-      createdAt: '2026-10-18T11:45:00.000Z'
-    },
-    {
-      id: 'rev-1792577344130',
-      uuid: 'rev-1792577344130',
-      doctorId: 'doc-3',
-      doctor: 'Dr. Louay Rabeh',
-      patientName: 'Yassine Mansour',
-      patient: 'Yassine Mansour',
-      displayInitial: 'Yassine M.',
-      date: '17 octobre 2026',
-      rating: 5,
-      comment: "Rendez-vous à l'heure et praticien très compétent.",
-      status: 'PUBLIÉ',
-      verified: true,
-      createdAt: '2026-10-17T16:20:00.000Z'
-    }
-  ];
-
-  const [items, setItems] = useState(() => {
-    return isReviewsTable ? initialReviews : (isUsersTable ? initialUsers : initialDoctors);
-  });
+  // Live database rows only (no static demo fallbacks)
+  const [items, setItems] = useState(() => (Array.isArray(tableData) ? tableData : []));
 
   useEffect(() => {
-    if (tableData && tableData.length > 0) {
+    if (Array.isArray(tableData) && tableData.length > 0) {
       const first = tableData[0];
       const isReviewData = first && (first.rating !== undefined || first.comment !== undefined || String(first.id || '').startsWith('rev-'));
       const isUserData = first && (first.role !== undefined || String(first.id || '').startsWith('usr-'));
@@ -316,9 +128,11 @@ export default function AdminTablesTab({
         setItems(tableData.filter(isSimpleUser));
       } else if (!isReviewsTable && !isUsersTable && isDoctorData) {
         setItems(tableData);
+      } else {
+        setItems([]);
       }
     } else {
-      setItems(isReviewsTable ? initialReviews : (isUsersTable ? initialUsers.filter(isSimpleUser) : initialDoctors));
+      setItems([]);
     }
   }, [tableData, activeTable, isUsersTable, isReviewsTable]);
 

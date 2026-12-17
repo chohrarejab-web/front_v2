@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext();
@@ -13,11 +13,18 @@ export const AuthProvider = ({ children }) => {
     }
   });
   const [token, setToken] = useState(() => localStorage.getItem('sahatn_token') || null);
-  const [loading, setLoading] = useState(true);
+  // Instant boot: if we already have cached user OR no token at all, don't block UI on a spinner
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('sahatn_token') && !(localStorage.getItem('sahatn_user') || localStorage.getItem('sahatn_doctor_user'))));
   const [pending2FA, setPending2FA] = useState(null); // { tempToken, user, role }
 
-  const setAuthSession = (newUser, newToken) => {
+  // Monotonic session generation prevents stale in-flight getMe() calls from resurrecting a logged-out session
+  const sessionGenRef = useRef(0);
+  const skipNextMeTokenRef = useRef(null);
+
+  const setAuthSession = useCallback((newUser, newToken) => {
+    sessionGenRef.current += 1;
     if (newToken) {
+      skipNextMeTokenRef.current = newToken;
       localStorage.setItem('sahatn_token', newToken);
       setToken(newToken);
     }
@@ -41,40 +48,82 @@ export const AuthProvider = ({ children }) => {
       }
       setUser(newUser);
     }
-  };
+    setLoading(false);
+  }, []);
+
+  const clearLocalAuth = useCallback(() => {
+    localStorage.removeItem('sahatn_token');
+    localStorage.removeItem('sahatn_user');
+    localStorage.removeItem('sahatn_user_v2');
+    localStorage.removeItem('sahatn_doctor_user');
+    localStorage.removeItem('sahatn_doctor_authenticated');
+    localStorage.removeItem('sahatn_active_doctor_id');
+    sessionStorage.removeItem('sahatn_doctor_authenticated');
+    sessionStorage.removeItem('sahatn_doctor_active_session');
+    setToken(null);
+    setUser(null);
+    setPending2FA(null);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
+    const gen = sessionGenRef.current;
+
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    // Skip redundant /me round-trip right after fresh login/register/Google sign-in
+    if (skipNextMeTokenRef.current && skipNextMeTokenRef.current === token) {
+      skipNextMeTokenRef.current = null;
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     async function initUser() {
-      if (token) {
-        try {
-          const res = await api.getMe();
-          if (res.success && res.user) {
-            setUser(res.user);
-            localStorage.setItem('sahatn_user', JSON.stringify(res.user));
-            if (res.user.role === 'DOCTOR' || res.user.doctorId) {
-              localStorage.setItem('sahatn_doctor_user', JSON.stringify(res.user));
-              localStorage.setItem('sahatn_doctor_authenticated', 'true');
-              sessionStorage.setItem('sahatn_doctor_authenticated', 'true');
-              sessionStorage.setItem('sahatn_doctor_active_session', 'true');
-              sessionStorage.removeItem('sahatn_doctor_session_locked');
-            } else {
-              localStorage.removeItem('sahatn_doctor_user');
-              localStorage.removeItem('sahatn_doctor_authenticated');
-              localStorage.removeItem('sahatn_active_doctor_id');
-              sessionStorage.removeItem('sahatn_doctor_authenticated');
-            }
+      try {
+        const res = await api.getMe();
+        if (cancelled || gen !== sessionGenRef.current) return;
+        if (res.success && res.user) {
+          setUser(res.user);
+          localStorage.setItem('sahatn_user', JSON.stringify(res.user));
+          if (res.user.role === 'DOCTOR' || res.user.doctorId) {
+            localStorage.setItem('sahatn_doctor_user', JSON.stringify(res.user));
+            localStorage.setItem('sahatn_doctor_authenticated', 'true');
+            sessionStorage.setItem('sahatn_doctor_authenticated', 'true');
+            sessionStorage.setItem('sahatn_doctor_active_session', 'true');
+            sessionStorage.removeItem('sahatn_doctor_session_locked');
           } else {
-            logout();
+            localStorage.removeItem('sahatn_doctor_user');
+            localStorage.removeItem('sahatn_doctor_authenticated');
+            localStorage.removeItem('sahatn_active_doctor_id');
+            sessionStorage.removeItem('sahatn_doctor_authenticated');
           }
-        } catch (err) {
-          console.warn('[Auth] Token validation error, clearing:', err);
-          logout();
+        } else if (res?.status === 401 || res?.unauthorized) {
+          clearLocalAuth();
+        }
+      } catch (err) {
+        if (cancelled || gen !== sessionGenRef.current) return;
+        // Only clear session on explicit 401/403 auth rejection — never kick out on brief network blips
+        const status = err?.status || err?.response?.status;
+        if (status === 401 || status === 403) {
+          clearLocalAuth();
+        } else {
+          console.warn('[Auth] Background /me sync skipped (network):', err?.message || err);
+        }
+      } finally {
+        if (!cancelled && gen === sessionGenRef.current) {
+          setLoading(false);
         }
       }
-      setLoading(false);
     }
     initUser();
-  }, [token]);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, clearLocalAuth]);
 
   const login = async (emailOrUser, passwordOrToken) => {
     // Handle direct user session setting e.g. from onboarding finalization
@@ -169,34 +218,30 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user, token]);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(() => {
+    // 0ms INSTANT optimistic logout — never block UI waiting for server response!
+    sessionGenRef.current += 1;
+    skipNextMeTokenRef.current = null;
+    const prevToken = token || localStorage.getItem('sahatn_token') || null;
+
+    // 1. Notify Flutter native shell immediately
     try {
       if (typeof window !== 'undefined' && window.Maw2idiAuth && typeof window.Maw2idiAuth.postMessage === 'function') {
         window.Maw2idiAuth.postMessage(JSON.stringify({
           action: 'LOGOUT',
-          token: token || null
+          token: prevToken
         }));
       }
-    } catch {
-      // ignore
+    } catch {}
+
+    // 2. Clear all local & React auth state synchronously (0ms)
+    clearLocalAuth();
+
+    // 3. Notify backend in the background (non-blocking, fire-and-forget)
+    if (prevToken) {
+      Promise.resolve(api.logout()).catch(() => {});
     }
-    try {
-      if (token) await api.logout();
-    } catch (e) {
-      // ignore
-    }
-    localStorage.removeItem('sahatn_token');
-    localStorage.removeItem('sahatn_user');
-    localStorage.removeItem('sahatn_user_v2');
-    localStorage.removeItem('sahatn_doctor_user');
-    localStorage.removeItem('sahatn_doctor_authenticated');
-    localStorage.removeItem('sahatn_active_doctor_id');
-    sessionStorage.removeItem('sahatn_doctor_authenticated');
-    sessionStorage.removeItem('sahatn_doctor_active_session');
-    setToken(null);
-    setUser(null);
-    setPending2FA(null);
-  }, [token]);
+  }, [token, clearLocalAuth]);
 
   return (
     <AuthContext.Provider value={{

@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { SPECIALTIES, INITIAL_DOCTORS } from '../../data/tunisiaData';
 import { fuzzyMatch, matchDoctor, matchSpecialty, matchLocation, normalizeText } from '../../utils/fuzzySearch';
 import { resolveDoctorCity, resolveDoctorName, resolveDoctorSpecialty } from '../../utils/i18nHelper';
+import AutoScrollPillRow from '../common/AutoScrollPillRow';
 
 export const POPULAR_LOCALITIES = [
   { del: 'Ennasr 2', city: 'Tunis', delAr: 'النصر 2', cityAr: 'تونس' },
@@ -448,7 +449,7 @@ export default function SearchHeaderBar({
           <div className="text-[10px] sm:text-xs font-black text-white/85 uppercase tracking-wider px-0.5 sm:hidden">
             {isAr ? 'فلاتر سريعة' : 'Filtres rapides'}
           </div>
-          <div className="-mx-3 px-3 sm:mx-0 sm:px-0 w-[calc(100%+1.5rem)] sm:w-full min-w-0 overflow-x-auto no-scrollbar scroll-smooth flex items-center gap-2 py-0.5 touch-pan-x">
+          <AutoScrollPillRow variant="teal" autoScrollSpeed={0.38} ariaLabel={isAr ? 'فلاتر سريعة' : 'Filtres rapides'}>
             <span className="hidden sm:inline text-xs font-black text-white/90 uppercase tracking-wider shrink-0 mr-1">
               {isAr ? 'فلاتر سريعة :' : 'Filtres rapides :'}
             </span>
@@ -516,7 +517,7 @@ export default function SearchHeaderBar({
             >
               <span>💵</span> {isAr ? 'تعريفة ≤ 60 د.ت' : 'Tarif ≤ 60 TND'}
             </button>
-          </div>
+          </AutoScrollPillRow>
         </div>
 
         {/* POPULAR PLACES PILLS ROW */}
@@ -524,7 +525,7 @@ export default function SearchHeaderBar({
           <div className="text-[10px] font-black text-white/85 uppercase tracking-wider px-0.5 sm:hidden">
             {isAr ? '📍 المدن' : '📍 Villes'}
           </div>
-          <div className="-mx-3 px-3 sm:mx-0 sm:px-0 w-[calc(100%+1.5rem)] sm:w-full min-w-0 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 text-xs text-white/90 touch-pan-x scroll-smooth">
+          <AutoScrollPillRow variant="teal" autoScrollSpeed={0.44} innerClassName="gap-1.5 sm:gap-2 pb-1 text-xs text-white/90" ariaLabel={isAr ? 'المدن' : 'Villes'}>
             <span className="hidden sm:inline font-extrabold shrink-0 text-white/80">{isAr ? '📍 المدن :' : '📍 Villes :'}</span>
           {quickCities.map((c, i) => {
             const label = c ? (isAr ? resolveDoctorCity(c, 'ar') : c) : (isAr ? 'كامل تراب تونس' : 'Toute la Tunisie');
@@ -544,7 +545,7 @@ export default function SearchHeaderBar({
               </button>
             );
           })}
-          </div>
+          </AutoScrollPillRow>
         </div>
 
       </div>

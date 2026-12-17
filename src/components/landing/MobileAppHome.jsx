@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import AutoScrollPillRow from '../common/AutoScrollPillRow';
 import {
   Search,
   CalendarCheck,
@@ -423,31 +424,33 @@ export default function MobileAppHome({ onOpenLogin }) {
           </div>
 
           {/* Filter Pills: Tous | CNAM | Aujourd'hui */}
-          <div className="px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {[
-              { id: 'all', fr: 'Tous', ar: 'الكل' },
-              { id: 'cnam', fr: 'Conventionné CNAM', ar: 'متعاقد مع الكنام' },
-              { id: 'today', fr: 'Disponible aujourd’hui', ar: 'متاح اليوم' }
-            ].map((tab) => {
-              const active = doctorFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setDoctorFilter(tab.id);
-                  }}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#0086cd] text-white border-[#0086cd] shadow-xs'
-                      : 'bg-white dark:bg-[#0c1a2e] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
-                  }`}
-                >
-                  {isAr ? tab.ar : tab.fr}
-                </button>
-              );
-            })}
+          <div className="px-3">
+            <AutoScrollPillRow variant="light" autoScrollSpeed={0.36} ariaLabel={isAr ? 'فلاتر الأطباء' : 'Filtres rapides'}>
+              {[
+                { id: 'all', fr: 'Tous', ar: 'الكل' },
+                { id: 'cnam', fr: 'Conventionné CNAM', ar: 'متعاقد مع الكنام' },
+                { id: 'today', fr: 'Disponible aujourd’hui', ar: 'متاح اليوم' }
+              ].map((tab) => {
+                const active = doctorFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setDoctorFilter(tab.id);
+                    }}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#0086cd] text-white border-[#0086cd] shadow-xs'
+                        : 'bg-white dark:bg-[#0c1a2e] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                    }`}
+                  >
+                    {isAr ? tab.ar : tab.fr}
+                  </button>
+                );
+              })}
+            </AutoScrollPillRow>
           </div>
 
           {filteredDoctors.length === 0 ? (

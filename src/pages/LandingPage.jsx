@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import api from '../services/api';
 import {
   LOCATIONS,
   SPECIALTIES,
-  GOVERNORATES_AR,
-  INITIAL_DOCTORS
+  GOVERNORATES_AR
 } from '../data/tunisiaData';
 import { fuzzyMatch, matchDoctor, matchSpecialty } from '../utils/fuzzySearch';
 import { resolveDoctorName, resolveDoctorSpecialty, resolveDoctorCity } from '../utils/i18nHelper';
@@ -17,6 +17,21 @@ export default function LandingPage({ onOpenLogin }) {
   const navigate = useNavigate();
   const { lang, t } = useLanguage();
   const isAr = lang === 'ar';
+
+  // Live doctors loaded from MySQL for HomePage search bar autocomplete
+  const [liveDoctors, setLiveDoctors] = useState([]);
+  useEffect(() => {
+    let active = true;
+    api.getDoctors()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res?.data || res?.doctors || []);
+        if (active && Array.isArray(list)) {
+          setLiveDoctors(list);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Search state
   const [doctorQuery, setDoctorQuery] = useState('');
@@ -285,11 +300,11 @@ export default function LandingPage({ onOpenLogin }) {
     if (!rawQuery) {
       return {
         type: 'initial',
-        recommendedDocs: INITIAL_DOCTORS.slice(0, 4)
+        recommendedDocs: liveDoctors.slice(0, 4)
       };
     }
 
-    const matchingDocs = INITIAL_DOCTORS.filter((d) => matchDoctor(d, doctorQuery));
+    const matchingDocs = liveDoctors.filter((d) => matchDoctor(d, doctorQuery));
 
     return {
       type: 'filtered',

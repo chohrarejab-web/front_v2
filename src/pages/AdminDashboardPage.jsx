@@ -86,29 +86,14 @@ export default function AdminDashboardPage() {
   const [pendingPaymentsCount, setPendingPaymentsCount] = useState(0);
   const [lastSyncTime, setLastSyncTime] = useState(() => new Date().toLocaleTimeString('fr-FR'));
 
-  // Sidebar Table Counts (Doctors and Users only)
+  // Sidebar Table Counts (initialized to 0 until live API response arrives)
   const [tableCounts, setTableCounts] = useState({
-    doctors: 83,
-    users: 124,
-    reviews: 56
+    doctors: 0,
+    users: 0,
+    reviews: 0
   });
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 'notif-1',
-      title: 'Nouvelle demande praticien',
-      message: 'Dr. Hichem Ayari a soumis son dossier de cardiologie pour validation.',
-      timestamp: new Date().toISOString(),
-      read: false
-    },
-    {
-      id: 'notif-2',
-      title: 'Alerte sécurité INPDP',
-      message: 'Vérification périodique du grand livre Merkle : 100% intègre.',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      read: false
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
 
   // SQL Console state
   const [sqlQuery, setSqlQuery] = useState('SELECT id, name, email, specialty, city, fee FROM doctors LIMIT 10;');
@@ -140,7 +125,7 @@ export default function AdminDashboardPage() {
             ...prev,
             doctors: statsRes.stats.totalDoctors ?? prev.doctors,
             users: statsRes.stats.patientUsers ?? statsRes.stats.totalPatients ?? statsRes.stats.totalUsers ?? prev.users,
-            reviews: statsRes.stats.totalReviews ?? prev.reviews ?? 56
+            reviews: statsRes.stats.totalReviews ?? prev.reviews ?? 0
           }));
         }
       }

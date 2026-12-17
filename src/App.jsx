@@ -28,6 +28,7 @@ import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import MobileBottomNav from './components/common/MobileBottomNav';
+import MobilePullToRefresh from './components/common/MobilePullToRefresh';
 import { PageSkeleton } from './components/common/SkeletonLoader';
 import OfflineBanner from './components/common/OfflineBanner';
 import { isMobileApp, initMobileShell } from './utils/mobilePlatform';
@@ -297,6 +298,7 @@ function AppContent() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#edf7f9] dark:bg-[#071120] text-slate-800 dark:text-slate-100 transition-colors duration-300" dir={isRtl ? "rtl" : "ltr"}>
       <OfflineBanner />
+      <MobilePullToRefresh />
       <ScrollToTop />
 
       {/* Global Navbar (Hidden on Doctor Auth, Doctor Dashboard and Admin dedicated consoles) */}

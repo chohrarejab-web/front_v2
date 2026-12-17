@@ -5,7 +5,7 @@
 import { translateAlertMessage, getCurrentLang } from '../utils/alertTranslator';
 import { isNativeMobile } from '../utils/mobilePlatform';
 
-export const PRIMARY_API_URL = (import.meta.env.VITE_API_URL || 'https://backv2-production-7cdd5362.up.railway.app').replace(/\/$/, '');
+export const PRIMARY_API_URL = (import.meta.env.VITE_API_URL || 'https://api.maw3iditn.com').replace(/\/$/, '');
 const isDesktopLocalDev =
   typeof window !== 'undefined' &&
   !isNativeMobile() &&
@@ -208,7 +208,15 @@ export const api = {
     return apiRequest(`/api/prescriptions${qs ? `?${qs}` : ''}`);
   },
   createPrescription: (payload) => apiRequest('/api/prescriptions', { method: 'POST', body: JSON.stringify(payload) }),
+  lookupPatientForPrescription: (query) => apiRequest(`/api/prescriptions/lookup-patient?query=${encodeURIComponent(query || '')}`),
+  sendPrescriptionToPatient: (payload) => apiRequest('/api/prescriptions/send-to-patient', { method: 'POST', body: JSON.stringify(payload) }),
   verifyPrescription: (hash) => apiRequest(`/api/prescriptions/verify/${hash}`),
+
+  // Cabinet Secretary Management (Doctor/Admin only)
+  getSecretaries: (doctorId) => apiRequest(`/api/secretary${doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : ''}`),
+  createSecretary: (payload) => apiRequest('/api/secretary', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSecretary: (uuid, payload) => apiRequest(`/api/secretary/${encodeURIComponent(uuid)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteSecretary: (uuid) => apiRequest(`/api/secretary/${encodeURIComponent(uuid)}`, { method: 'DELETE' }),
 
   // Admin Core & Analytics
   getAdminStats: () => apiRequest('/api/admin/stats'),
@@ -366,7 +374,42 @@ export const api = {
     if (!res.ok) throw new Error('Impossible de charger le justificatif.');
     const blob = await res.blob();
     return { url: URL.createObjectURL(blob), contentType: blob.type };
-  }
+  },
+
+  // Admin Multi-Channel Campaigns Engine
+  getCampaignStats: () => apiRequest('/api/admin/campaigns/stats'),
+  estimateCampaignAudience: (payload) =>
+    apiRequest('/api/admin/campaigns/estimate', { method: 'POST', body: JSON.stringify(payload) }),
+  sendTestCampaign: (payload) =>
+    apiRequest('/api/admin/campaigns/test', { method: 'POST', body: JSON.stringify(payload) }),
+  sendCampaign: (payload) =>
+    apiRequest('/api/admin/campaigns/send', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteCampaign: (id) =>
+    apiRequest(`/api/admin/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  trackCampaignClick: (campaignId) => {
+    if (!campaignId) return Promise.resolve();
+    return apiRequest(`/api/campaigns/track-click/${encodeURIComponent(campaignId)}`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    }).catch(() => {});
+  },
+
+  // Live Doctor -> Secretary Checkout Handoff ("À Encaisser")
+  getSecretaryCheckouts: (doctorId, status = 'PENDING') => {
+    const qs = new URLSearchParams();
+    if (doctorId) qs.set('doctorId', doctorId);
+    if (status) qs.set('status', status);
+    return apiRequest(`/api/secretary/checkouts?${qs.toString()}`);
+  },
+  createSecretaryCheckout: (payload) =>
+    apiRequest('/api/secretary/checkouts', { method: 'POST', body: JSON.stringify(payload) }),
+  collectSecretaryCheckout: (id, paymentMode = 'Espèces', secretaryActs = []) =>
+    apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}/collect`, {
+      method: 'PATCH',
+      body: JSON.stringify({ paymentMode, secretaryActs })
+    }),
+  deleteSecretaryCheckout: (id) =>
+    apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}`, { method: 'DELETE' })
 };
 
 export default api;

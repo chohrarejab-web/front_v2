@@ -1,10 +1,10 @@
 import React, { useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { ENABLE_REVIEWS, ENABLE_TELECONSULTATION } from '../../config/features';
+import { ENABLE_REVIEWS, ENABLE_TELECONSULTATION, ENABLE_CNAM_BULLETIN } from '../../config/features';
 import { isMobileApp, MOBILE_DOCTOR_TABS } from '../../utils/mobilePlatform';
 
-export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour }) {
+export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour, allowedTabs = null }) {
   const scrollRef = useRef(null);
   const { t, lang } = useLanguage();
   const mobileMode = isMobileApp();
@@ -27,6 +27,8 @@ export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour }) {
   const baseTabs = allTabs.filter(t => {
     if (!ENABLE_REVIEWS && t.id === 'reputation') return false;
     if (!ENABLE_TELECONSULTATION && t.id === 'teleconsult') return false;
+    if (!ENABLE_CNAM_BULLETIN && t.id === 'cnam') return false;
+    if (Array.isArray(allowedTabs) && !allowedTabs.includes(t.id)) return false;
     return true;
   });
   const tabs = mobileMode ? baseTabs.filter(tab => MOBILE_DOCTOR_TABS.includes(tab.id)) : baseTabs;

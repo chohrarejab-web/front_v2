@@ -40,17 +40,17 @@ export default function AdminAnalyticsTab({
 }) {
   const { t, lang } = useLanguage();
 
-  // Core metrics derived from real-time database state
-  const docsCount = stats?.totalDoctors ?? analytics?.overview?.totalDoctors ?? 103;
-  const usersCount = stats?.totalUsers ?? stats?.patientUsers ?? analytics?.overview?.totalUsers ?? 120;
-  const aptsCount = stats?.totalAppointments ?? analytics?.overview?.totalAppointments ?? 32;
-  const queueCount = stats?.activeQueue ?? analytics?.overview?.activeQueueCount ?? 20;
-  const prescriptionsCount = stats?.totalPrescriptions ?? analytics?.overview?.totalPrescriptions ?? 2;
+  // Core metrics derived from real-time database state (strict 0 fallback)
+  const docsCount = stats?.totalDoctors ?? analytics?.overview?.totalDoctors ?? 0;
+  const usersCount = stats?.totalUsers ?? stats?.patientUsers ?? analytics?.overview?.totalUsers ?? 0;
+  const aptsCount = stats?.totalAppointments ?? analytics?.overview?.totalAppointments ?? 0;
+  const queueCount = stats?.activeQueue ?? analytics?.overview?.activeQueueCount ?? 0;
+  const prescriptionsCount = stats?.totalPrescriptions ?? analytics?.overview?.totalPrescriptions ?? 0;
 
   // Appointment status breakdown
-  const confirmedCount = analytics?.overview?.upcomingApts ?? 16;
+  const confirmedCount = analytics?.overview?.upcomingApts ?? 0;
   const finishedCount = analytics?.overview?.completedApts ?? 0;
-  const cancelledCount = analytics?.overview?.cancelledApts ?? 15;
+  const cancelledCount = analytics?.overview?.cancelledApts ?? 0;
 
   // Pending practitioner requests
   const pendingRequestsList = (requests || []).filter(r => (r.status || 'PENDING').toUpperCase() === 'PENDING');
@@ -66,132 +66,143 @@ export default function AdminAnalyticsTab({
   const [paymentPeriod, setPaymentPeriod] = useState('week'); // 'week' | 'month' | 'year'
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
 
-  const paymentMethods = analytics?.financials?.paymentMethods || { d17Online: 56, flouci: 28, cashCabinet: 16 };
+  const paymentMethods = analytics?.financials?.paymentMethods || { d17Online: 0, flouci: 0, onlineCard: 0, cashCabinet: 0 };
 
-  // Financials & Multi-Period Datasets (Matching exact values from user reference screenshots)
+  // Financials & Multi-Period Datasets computed strictly from live MySQL analytics
   const periodsData = useMemo(() => {
-    // 1. SEMAINE (7 Derniers Jours) matching exact values in user's Image 1: 170, 70, 145, 2.4k (2400), 430, 350, 1.0k (1015) -> Total: 4 580 TND
-    const weekBars = [
-      { labelFr: 'L', labelAr: 'إ', fullFr: 'Lundi', fullAr: 'الإثنين', revenue: 170, count: 4, saas: 80, rdv: 90 },
-      { labelFr: 'M', labelAr: 'ث', fullFr: 'Mardi', fullAr: 'الثلاثاء', revenue: 70, count: 2, saas: 0, rdv: 70 },
-      { labelFr: 'M', labelAr: 'أ', fullFr: 'Mercredi', fullAr: 'الأربعاء', revenue: 145, count: 3, saas: 0, rdv: 145 },
-      { labelFr: 'J', labelAr: 'خ', fullFr: 'Jeudi (Pic SaaS)', fullAr: 'الخميس (ذروة الاشتراكات)', revenue: 2400, count: 26, saas: 1890, rdv: 510, isPeak: true },
-      { labelFr: 'V', labelAr: 'ج', fullFr: 'Vendredi', fullAr: 'الجمعة', revenue: 430, count: 9, saas: 198, rdv: 232 },
-      { labelFr: 'S', labelAr: 'س', fullFr: 'Samedi', fullAr: 'السبت', revenue: 350, count: 7, saas: 99, rdv: 251 },
-      { labelFr: 'D', labelAr: 'ح', fullFr: 'Dimanche', fullAr: 'الأحد', revenue: 1015, count: 18, saas: 703, rdv: 312 }
-    ];
-    const weekTotal = weekBars.reduce((acc, b) => acc + b.revenue, 0); // 4 580 TND
-    const weekSaas = weekBars.reduce((acc, b) => acc + b.saas, 0); // 2 970 TND (65%)
-    const weekRdv = weekBars.reduce((acc, b) => acc + b.rdv, 0); // 1 610 TND (35%)
+    const liveSaas = Number(analytics?.financials?.saasRevenue || 0);
+    const liveRdv = Number(analytics?.financials?.appointmentsRevenue || 0);
+    const liveTotal = liveSaas + liveRdv;
+    const weeklyTotals = analytics?.weeklyTrend?.totals || [0, 0, 0, 0, 0, 0, 0];
+    const weeklyRevs = analytics?.weeklyTrend?.revenue || [0, 0, 0, 0, 0, 0, 0];
 
-    // 2. CE MOIS (Novembre 2026 - 5 Semaines / Découpage par semaine)
-    const monthBars = [
-      { labelFr: 'Sem 1', labelAr: 'أسب 1', fullFr: 'Semaine 1 (1 - 7 Nov)', fullAr: 'الأسبوع 1 (1 - 7 نوفمبر)', revenue: 4580, count: 69, saas: 2970, rdv: 1610 },
-      { labelFr: 'Sem 2', labelAr: 'أسب 2', fullFr: 'Semaine 2 (8 - 14 Nov)', fullAr: 'الأسبوع 2 (8 - 14 نوفمبر)', revenue: 3890, count: 54, saas: 2450, rdv: 1440 },
-      { labelFr: 'Sem 3', labelAr: 'أسب 3', fullFr: 'Semaine 3 (15 - 21 Nov)', fullAr: 'الأسبوع 3 (15 - 21 نوفمبر)', revenue: 4120, count: 58, saas: 2800, rdv: 1320 },
-      { labelFr: 'Sem 4', labelAr: 'أسب 4', fullFr: 'Semaine 4 (22 - 28 Nov)', fullAr: 'الأسبوع 4 (22 - 28 نوفمبر)', revenue: 4760, count: 72, saas: 3300, rdv: 1460, isPeak: true },
-      { labelFr: 'Sem 5', labelAr: 'أسب 5', fullFr: 'Semaine 5 (29 - 30 Nov)', fullAr: 'الأسبوع 5 (29 - 30 نوفمبر)', revenue: 2500, count: 35, saas: 1680, rdv: 820 }
+    const dayMeta = [
+      { labelFr: 'L', labelAr: 'إ', fullFr: 'Lundi', fullAr: 'الإثنين' },
+      { labelFr: 'M', labelAr: 'ث', fullFr: 'Mardi', fullAr: 'الثلاثاء' },
+      { labelFr: 'M', labelAr: 'أ', fullFr: 'Mercredi', fullAr: 'الأربعاء' },
+      { labelFr: 'J', labelAr: 'خ', fullFr: 'Jeudi', fullAr: 'الخميس' },
+      { labelFr: 'V', labelAr: 'ج', fullFr: 'Vendredi', fullAr: 'الجمعة' },
+      { labelFr: 'S', labelAr: 'س', fullFr: 'Samedi', fullAr: 'السبت' },
+      { labelFr: 'D', labelAr: 'ح', fullFr: 'Dimanche', fullAr: 'الأحد' }
     ];
-    const monthTotal = monthBars.reduce((acc, b) => acc + b.revenue, 0); // 19 850 TND
-    const monthSaas = monthBars.reduce((acc, b) => acc + b.saas, 0); // 13 200 TND (66%)
-    const monthRdv = monthBars.reduce((acc, b) => acc + b.rdv, 0); // 6 650 TND (34%)
 
-    // 3. ANNÉE EN COURS (12 Mois 2026)
-    const yearBars = [
-      { labelFr: 'Jan', labelAr: 'جان', fullFr: 'Janvier 2026', fullAr: 'جانفي 2026', revenue: 8900, count: 120, saas: 5800, rdv: 3100 },
-      { labelFr: 'Fév', labelAr: 'فيف', fullFr: 'Février 2026', fullAr: 'فيفري 2026', revenue: 10400, count: 145, saas: 6900, rdv: 3500 },
-      { labelFr: 'Mar', labelAr: 'مار', fullFr: 'Mars 2026', fullAr: 'مارس 2026', revenue: 12800, count: 180, saas: 8400, rdv: 4400 },
-      { labelFr: 'Avr', labelAr: 'أفر', fullFr: 'Avril 2026', fullAr: 'أفريل 2026', revenue: 13600, count: 192, saas: 9100, rdv: 4500 },
-      { labelFr: 'Mai', labelAr: 'ماي', fullFr: 'Mai 2026', fullAr: 'ماي 2026', revenue: 14900, count: 210, saas: 10100, rdv: 4800 },
-      { labelFr: 'Juin', labelAr: 'جوا', fullFr: 'Juin 2026', fullAr: 'جوان 2026', revenue: 16200, count: 235, saas: 10900, rdv: 5300 },
-      { labelFr: 'Juil', labelAr: 'جوي', fullFr: 'Juillet 2026', fullAr: 'جويلية 2026', revenue: 15100, count: 205, saas: 10200, rdv: 4900 },
-      { labelFr: 'Aoû', labelAr: 'أوت', fullFr: 'Août 2026', fullAr: 'أوت 2026', revenue: 13800, count: 188, saas: 9400, rdv: 4400 },
-      { labelFr: 'Sep', labelAr: 'سبت', fullFr: 'Septembre 2026', fullAr: 'سبتمبر 2026', revenue: 17400, count: 250, saas: 11600, rdv: 5800 },
-      { labelFr: 'Oct', labelAr: 'أكت', fullFr: 'Octobre 2026', fullAr: 'أكتوبر 2026', revenue: 19250, count: 275, saas: 12800, rdv: 6450 },
-      { labelFr: 'Nov', labelAr: 'نوف', fullFr: 'Novembre 2026', fullAr: 'نوفمبر 2026', revenue: 19850, count: 288, saas: 13200, rdv: 6650, isPeak: true },
-      { labelFr: 'Déc', labelAr: 'ديس', fullFr: 'Décembre 2026 (Est.)', fullAr: 'ديسمبر 2026 (تقديري)', revenue: 22000, count: 310, saas: 14500, rdv: 7500 }
-    ];
-    const yearTotal = yearBars.reduce((acc, b) => acc + b.revenue, 0); // 184 200 TND
-    const yearSaas = yearBars.reduce((acc, b) => acc + b.saas, 0); // 122 900 TND (67%)
-    const yearRdv = yearBars.reduce((acc, b) => acc + b.rdv, 0); // 61 300 TND (33%)
+    const weekBars = dayMeta.map((d, i) => {
+      const rdv = Number(weeklyRevs[i] || 0);
+      const saas = i === 0 ? liveSaas : 0;
+      return { ...d, revenue: rdv + saas, count: Number(weeklyTotals[i] || 0), saas, rdv };
+    });
+    const maxWeekRev = Math.max(...weekBars.map(b => b.revenue), 0);
+    if (maxWeekRev > 0) {
+      const peakIdx = weekBars.findIndex(b => b.revenue === maxWeekRev);
+      if (peakIdx >= 0) weekBars[peakIdx].isPeak = true;
+    }
+    const weekYMax = maxWeekRev > 0 ? Math.ceil(maxWeekRev / 500) * 500 : 1000;
+    const weekStep = weekYMax / 5;
+
+    const currentMonthIdx = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    const monthNamesFr = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const monthShortFr = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const monthShortAr = ['جان', 'فيف', 'مار', 'أفر', 'ماي', 'جوا', 'جوي', 'أوت', 'سبت', 'أكت', 'نوف', 'ديس'];
+
+    const monthBars = [1, 2, 3, 4].map((wk) => {
+      const isCurrent = wk === 1;
+      const rev = isCurrent ? liveTotal : 0;
+      return {
+        labelFr: `Sem ${wk}`,
+        labelAr: `أسب ${wk}`,
+        fullFr: `Semaine ${wk}`,
+        fullAr: `الأسبوع ${wk}`,
+        revenue: rev,
+        count: isCurrent ? aptsCount : 0,
+        saas: isCurrent ? liveSaas : 0,
+        rdv: isCurrent ? liveRdv : 0,
+        isPeak: isCurrent && rev > 0
+      };
+    });
+    const monthYMax = liveTotal > 0 ? Math.ceil(liveTotal / 500) * 500 : 1000;
+    const monthStep = monthYMax / 5;
+
+    const yearBars = monthShortFr.map((m, idx) => {
+      const isCurrent = idx === currentMonthIdx;
+      const rev = isCurrent ? liveTotal : 0;
+      return {
+        labelFr: m,
+        labelAr: monthShortAr[idx],
+        fullFr: `${monthNamesFr[idx]} ${currentYear}`,
+        fullAr: `${monthShortAr[idx]} ${currentYear}`,
+        revenue: rev,
+        count: isCurrent ? aptsCount : 0,
+        saas: isCurrent ? liveSaas : 0,
+        rdv: isCurrent ? liveRdv : 0,
+        isPeak: isCurrent && rev > 0
+      };
+    });
+    const yearYMax = liveTotal > 0 ? Math.ceil(liveTotal / 500) * 500 : 1000;
+    const yearStep = yearYMax / 5;
+
+    const badgeText = liveTotal > 0 ? '+100%' : '0%';
 
     return {
       week: {
         id: 'week',
-        badge: '+76%',
+        badge: badgeText,
         badgeSub: 'vs sem. passée',
         periodLabelFr: '7 Derniers Jours',
         periodLabelAr: 'آخر 7 أيام',
-        total: weekTotal,
-        saasTotal: weekSaas,
-        rdvTotal: weekRdv,
-        avgLabelFr: '654 DT / jour',
-        avgLabelAr: '654 د.ت / يوم',
-        peakLabelFr: 'Jeudi (2 400 TND)',
-        peakLabelAr: 'الخميس (2400 د.ت)',
-        yScaleMax: 2500,
-        yTicks: [2500, 2000, 1500, 1000, 500, 0],
+        total: liveTotal,
+        saasTotal: liveSaas,
+        rdvTotal: liveRdv,
+        avgLabelFr: `${Math.round(liveTotal / 7)} DT / jour`,
+        avgLabelAr: `${Math.round(liveTotal / 7)} د.ت / يوم`,
+        peakLabelFr: maxWeekRev > 0 ? `${weekBars.find(b => b.isPeak)?.fullFr || '—'} (${maxWeekRev} TND)` : '— (0 TND)',
+        peakLabelAr: maxWeekRev > 0 ? `${weekBars.find(b => b.isPeak)?.fullAr || '—'} (${maxWeekRev} د.ت)` : '— (0 د.ت)',
+        yScaleMax: weekYMax,
+        yTicks: [weekYMax, weekStep * 4, weekStep * 3, weekStep * 2, weekStep, 0],
         bars: weekBars
       },
       month: {
         id: 'month',
-        badge: '+24.5%',
+        badge: badgeText,
         badgeSub: 'vs mois passé',
-        periodLabelFr: 'Ce Mois (Novembre 2026)',
-        periodLabelAr: 'هذا الشهر (نوفمبر 2026)',
-        total: monthTotal,
-        saasTotal: monthSaas,
-        rdvTotal: monthRdv,
-        avgLabelFr: '661 DT / jour',
-        avgLabelAr: '661 د.ت / يوم',
-        peakLabelFr: 'Semaine 4 (4 760 TND)',
-        peakLabelAr: 'الأسبوع 4 (4760 د.ت)',
-        yScaleMax: 5000,
-        yTicks: [5000, 4000, 3000, 2000, 1000, 0],
+        periodLabelFr: `Ce Mois (${monthNamesFr[currentMonthIdx]} ${currentYear})`,
+        periodLabelAr: `هذا الشهر (${monthShortAr[currentMonthIdx]} ${currentYear})`,
+        total: liveTotal,
+        saasTotal: liveSaas,
+        rdvTotal: liveRdv,
+        avgLabelFr: `${Math.round(liveTotal / 30)} DT / jour`,
+        avgLabelAr: `${Math.round(liveTotal / 30)} د.ت / يوم`,
+        peakLabelFr: liveTotal > 0 ? `Semaine 1 (${liveTotal} TND)` : '— (0 TND)',
+        peakLabelAr: liveTotal > 0 ? `الأسبوع 1 (${liveTotal} د.ت)` : '— (0 د.ت)',
+        yScaleMax: monthYMax,
+        yTicks: [monthYMax, monthStep * 4, monthStep * 3, monthStep * 2, monthStep, 0],
         bars: monthBars
       },
       year: {
         id: 'year',
-        badge: '+38.2%',
-        badgeSub: 'vs année 2025',
-        periodLabelFr: 'Année 2026 (Cumul)',
-        periodLabelAr: 'سنة 2026 (المجموع)',
-        total: yearTotal,
-        saasTotal: yearSaas,
-        rdvTotal: yearRdv,
-        avgLabelFr: '15 350 DT / mois',
-        avgLabelAr: '15350 د.ت / شهر',
-        peakLabelFr: 'Novembre (19 850 TND)',
-        peakLabelAr: 'نوفمبر (19850 د.ت)',
-        yScaleMax: 25000,
-        yTicks: [25000, 20000, 15000, 10000, 5000, 0],
+        badge: badgeText,
+        badgeSub: `vs année ${currentYear - 1}`,
+        periodLabelFr: `Année ${currentYear} (Cumul)`,
+        periodLabelAr: `سنة ${currentYear} (المجموع)`,
+        total: liveTotal,
+        saasTotal: liveSaas,
+        rdvTotal: liveRdv,
+        avgLabelFr: `${Math.round(liveTotal / 12)} DT / mois`,
+        avgLabelAr: `${Math.round(liveTotal / 12)} د.ت / شهر`,
+        peakLabelFr: liveTotal > 0 ? `${monthNamesFr[currentMonthIdx]} (${liveTotal} TND)` : '— (0 TND)',
+        peakLabelAr: liveTotal > 0 ? `${monthShortAr[currentMonthIdx]} (${liveTotal} د.ت)` : '— (0 د.ت)',
+        yScaleMax: yearYMax,
+        yTicks: [yearYMax, yearStep * 4, yearStep * 3, yearStep * 2, yearStep, 0],
         bars: yearBars
       }
     };
-  }, []);
+  }, [analytics, aptsCount]);
 
   const currentPeriodData = periodsData[paymentPeriod] || periodsData.week;
 
   // ══════════════════════════════════════════════════════════════════
   // Exhaustive List of ALL Specialties & Doctors Found in Database
   // ══════════════════════════════════════════════════════════════════
-  const fallbackSpecialties = [
-    { name: 'Cardiologie & Maladies Vasculaires', count: 41, percent: 40, rawVariants: ['Cardiologie & Maladies Vasculaires'] },
-    { name: 'Pédiatrie & Néonatologie', count: 18, percent: 17, rawVariants: ['Pédiatrie', 'Pédiatrie & Néonatologie', 'Pédiatrie & Santé Infantile', 'Pédiatrie & Neonatologie'] },
-    { name: 'Médecine Générale', count: 14, percent: 14, rawVariants: ['Médecine Générale', 'Médecine Générale & Urgences', 'Médecine Générale & Suivi Chronique', 'Médecine Générale & Consultation Urgente'] },
-    { name: 'Gynécologie Obstétrique & PMA', count: 10, percent: 10, rawVariants: ['Gynécologie Obstétrique', 'Gynécologie Obstétrique & PMA', 'أخصائية أمراض النساء والتوليد'] },
-    { name: 'Chirurgie Dentaire & Implantologie', count: 6, percent: 6, rawVariants: ['Chirurgie Dentaire & Implantologie', 'Chirurgie Dentaire & Orthodontie', 'Chirurgie Dentaire & Soins Esthétiques', 'Chirurgie Dentaire'] },
-    { name: 'Ophtalmologie & Chirurgie Réfractive', count: 3, percent: 3, rawVariants: ['Ophtalmologie', 'Ophtalmologie & Chirurgie Réfractive'] },
-    { name: 'Dermatologie & Vénérologie', count: 3, percent: 3, rawVariants: ['Dermatologie & Vénérologie'] },
-    { name: 'Chirurgie Urologique & Andrologie', count: 2, percent: 2, rawVariants: ['Chirurgie Urologique & Andrologie'] },
-    { name: 'Chirurgie Orthopédique & Traumatologie', count: 1, percent: 1, rawVariants: ['Chirurgie Orthopédique & Traumatologie'] },
-    { name: 'Oto-Rhino-Laryngologie (ORL)', count: 1, percent: 1, rawVariants: ['Oto-Rhino-Laryngologie (ORL)'] },
-    { name: 'Gastro-Entérologie & Hépatologie', count: 1, percent: 1, rawVariants: ['Gastro-Entérologie & Hépatologie'] },
-    { name: 'Pneumologie & Allergologie', count: 1, percent: 1, rawVariants: ['Pneumologie & Allergologie'] },
-    { name: 'Endocrinologie & Diabétologie', count: 1, percent: 1, rawVariants: ['Endocrinologie & Diabétologie'] },
-    { name: 'Psychiatrie & Santé Mentale', count: 1, percent: 1, rawVariants: ['Psychiatrie & Santé Mentale'] }
-  ];
-
   const allSpecialtiesList = useMemo(() => {
     if (analytics?.allSpecialties && Array.isArray(analytics.allSpecialties) && analytics.allSpecialties.length > 0) {
       return analytics.allSpecialties;
@@ -199,7 +210,7 @@ export default function AdminAnalyticsTab({
     if (analytics?.topSpecialties && Array.isArray(analytics.topSpecialties) && analytics.topSpecialties.length > 0) {
       return analytics.topSpecialties;
     }
-    return fallbackSpecialties;
+    return [];
   }, [analytics]);
 
   // Card 3 interactive state: Search filter, toggle expanded view, and full modal
@@ -238,60 +249,14 @@ export default function AdminAnalyticsTab({
     });
   }, [allSpecialtiesList, docsCount]);
 
-  // Reviews state with fallback
-  const [recentReviews, setRecentReviews] = useState([
-    {
-      id: 'rev-1',
-      patientName: 'Fatma Benali',
-      doctor: 'Dr. Sami Mansouri',
-      rating: 5,
-      comment: 'Excellente consultation, médecin très attentif et ponctuel.',
-      date: '21 octobre 2026',
-      status: 'PUBLIÉ'
-    },
-    {
-      id: 'rev-2',
-      patientName: 'Mourad Trabelsi',
-      doctor: 'Dr. Selim Ben Ali',
-      rating: 5,
-      comment: "Très à l'écoute et diagnostic rassurant.",
-      date: '20 octobre 2026',
-      status: 'PUBLIÉ'
-    },
-    {
-      id: 'rev-3',
-      patientName: 'Khadija Bouaziz',
-      doctor: 'Dr. Hichem Ayari',
-      rating: 4.8,
-      comment: 'Bonne prise en charge générale et explications claires.',
-      date: '19 octobre 2026',
-      status: 'PUBLIÉ'
-    },
-    {
-      id: 'rev-4',
-      patientName: 'Anis Mansouri',
-      doctor: 'Dr. Walid Ben Salem',
-      rating: 4.5,
-      comment: 'Cabinet propre et ponctualité exemplaire.',
-      date: '18 octobre 2026',
-      status: 'PUBLIÉ'
-    },
-    {
-      id: 'rev-5',
-      patientName: 'Yassine Mansour',
-      doctor: 'Dr. Louay Rabeh',
-      rating: 5,
-      comment: "Rendez-vous à l'heure et praticien très compétent.",
-      date: '17 octobre 2026',
-      status: 'EN ATTENTE'
-    }
-  ]);
+  // Reviews state strictly from live database
+  const [recentReviews, setRecentReviews] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
     api.getDatabaseTable('reviews')
       .then(res => {
-        if (isMounted && res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        if (isMounted && res && res.success && Array.isArray(res.data)) {
           setRecentReviews(res.data.slice(0, 5));
         }
       })
@@ -299,11 +264,11 @@ export default function AdminAnalyticsTab({
     return () => { isMounted = false; };
   }, [loading, stats]);
 
-  const totalReviewsCount = stats?.totalReviews ?? analytics?.overview?.totalReviews ?? (recentReviews.length > 0 ? recentReviews.length : 56);
+  const totalReviewsCount = stats?.totalReviews ?? analytics?.overview?.totalReviews ?? recentReviews.length;
   const avgRating = stats?.averageRating ?? analytics?.overview?.averageRating ?? (
     recentReviews.length > 0
       ? (recentReviews.reduce((sum, r) => sum + (parseFloat(r.rating) || 5), 0) / recentReviews.length).toFixed(1)
-      : '4.9'
+      : '0.0'
   );
 
   const dynamicSyncTime = lastSyncTime || new Date().toLocaleTimeString('fr-FR');
@@ -629,16 +594,16 @@ export default function AdminAnalyticsTab({
                 <span>{lang === 'ar' ? 'طرق الدفع والتحصيل' : 'Canaux de paiement'}</span>
               </span>
               <span className="text-[10px] font-extrabold text-slate-500">
-                56% D17 · 28% Flouci · 16% Autres
+                {`${paymentMethods.d17Online || 0}% D17 · ${paymentMethods.flouci || 0}% Flouci · ${(paymentMethods.onlineCard || 0) + (paymentMethods.cashCabinet || 0)}% Autres`}
               </span>
             </div>
 
             {/* Segmented Progress Bar */}
             <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex shadow-inner">
-              <div style={{ width: '56%' }} className="h-full bg-blue-500" title="D17 (56%)" />
-              <div style={{ width: '28%' }} className="h-full bg-[#00A896]" title="Flouci (28%)" />
-              <div style={{ width: '10%' }} className="h-full bg-purple-500" title="Carte Bancaire en ligne (10%)" />
-              <div style={{ width: '6%' }} className="h-full bg-amber-500" title="Espèces au cabinet (6%)" />
+              <div style={{ width: `${paymentMethods.d17Online || 0}%` }} className="h-full bg-blue-500" title={`D17 (${paymentMethods.d17Online || 0}%)`} />
+              <div style={{ width: `${paymentMethods.flouci || 0}%` }} className="h-full bg-[#00A896]" title={`Flouci (${paymentMethods.flouci || 0}%)`} />
+              <div style={{ width: `${paymentMethods.onlineCard || 0}%` }} className="h-full bg-purple-500" title={`Carte Bancaire en ligne (${paymentMethods.onlineCard || 0}%)`} />
+              <div style={{ width: `${paymentMethods.cashCabinet || 0}%` }} className="h-full bg-amber-500" title={`Espèces au cabinet (${paymentMethods.cashCabinet || 0}%)`} />
             </div>
 
             <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium pt-0.5">

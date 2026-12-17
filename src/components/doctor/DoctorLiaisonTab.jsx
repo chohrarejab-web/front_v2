@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import RichMedicalEditor from '../common/RichMedicalEditor';
+import { sanitizeClinicalHtml, clinicalHtmlToPlainText, isHtmlContent } from '../../utils/clinicalHtml';
 import {
   Send,
   FileText,
@@ -190,7 +192,7 @@ export default function DoctorLiaisonTab({
       return;
     }
 
-    if (!motif.trim()) {
+    if (!clinicalHtmlToPlainText(motif).trim()) {
       setFormError(isAr ? 'يرجى كتابة السبب الطبي للإحالة والمعطيات السريرية.' : 'Le motif médical de transmission est obligatoire.');
       return;
     }
@@ -720,11 +722,11 @@ export default function DoctorLiaisonTab({
                   </div>
                 </div>
 
-                <textarea
-                  rows={6}
+                <RichMedicalEditor
+                  label={isAr ? 'السبب الطبي للإحالة والمعطيات السريرية' : 'Motif médical de la transmission & éléments cliniques'}
                   value={motif}
-                  onChange={(e) => {
-                    setMotif(e.target.value);
+                  onChange={(val) => {
+                    setMotif(val);
                     if (formError) setFormError('');
                   }}
                   placeholder={
@@ -732,7 +734,7 @@ export default function DoctorLiaisonTab({
                       ? 'بيان حالة المريض، التشخيص المبدئي، السوابق الطبية، أو سبب طلب الرأي التخصصي...'
                       : 'Motif médical de la transmission, antécédents pertinents, éléments cliniques, traitements en cours et questions posées au confrère...'
                   }
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 text-sm sm:text-base outline-none focus:border-[#00A896] focus:ring-2 focus:ring-[#00A896]/20 text-slate-800 dark:text-white transition-all leading-relaxed placeholder:text-slate-400 font-sans"
+                  minHeight="170px"
                 />
               </div>
 
@@ -953,7 +955,7 @@ export default function DoctorLiaisonTab({
                       {letter.motif && (
                         <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed bg-slate-50/60 dark:bg-slate-900/40 p-2.5 rounded-xl font-medium">
                           <span className="font-bold text-slate-800 dark:text-slate-200">{isAr ? 'البيان السريري : ' : 'Résumé clinique : '}</span>
-                          {letter.motif}
+                          {clinicalHtmlToPlainText(letter.motif)}
                         </div>
                       )}
                     </div>
@@ -1014,7 +1016,7 @@ export default function DoctorLiaisonTab({
                       </div>
 
                       <p className="text-xs text-slate-400 dark:text-slate-500 line-clamp-1 italic">
-                        "{letter.motif}"
+                        "{clinicalHtmlToPlainText(letter.motif)}"
                       </p>
                     </div>
 
@@ -1140,9 +1142,16 @@ export default function DoctorLiaisonTab({
               {/* Clinical Notes & Motif */}
               <div className="space-y-2">
                 <span className="text-xs uppercase font-extrabold text-slate-400 block">Motif de transmission & Données cliniques :</span>
-                <div className="text-sm text-slate-800 whitespace-pre-line leading-relaxed font-serif bg-slate-50/50 p-4 rounded-xl border border-slate-100">
-                  {modalLetter.motif}
-                </div>
+                {isHtmlContent(modalLetter.motif) ? (
+                  <div
+                    className="rich-clinical-viewer text-sm text-slate-800 leading-relaxed font-serif bg-slate-50/50 p-4 rounded-xl border border-slate-100"
+                    dangerouslySetInnerHTML={{ __html: sanitizeClinicalHtml(modalLetter.motif) }}
+                  />
+                ) : (
+                  <div className="text-sm text-slate-800 whitespace-pre-line leading-relaxed font-serif bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+                    {modalLetter.motif}
+                  </div>
+                )}
               </div>
 
               {/* Official Seal / Signature Footer */}

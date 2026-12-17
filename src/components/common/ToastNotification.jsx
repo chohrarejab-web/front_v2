@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, AlertCircle, X, Info, Sparkles } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { translateAlertMessage } from '../../utils/alertTranslator';
@@ -60,23 +61,23 @@ export default function ToastNotification({
   const localizedTitle = title ? translateAlertMessage(title, lang) : defaultTitle;
   const localizedMessage = translateAlertMessage(message, lang);
 
-  return (
+  const toastNode = (
     <div 
       id="sahatn-global-toast"
       role="alert"
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="toast-slide-in-br fixed bottom-24 z-[999999] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-[420px] bg-white dark:bg-[#0c162d] rounded-2xl shadow-2xl border-2 transition-all duration-300 overflow-hidden select-none"
+      className="fixed top-4 sm:top-5 z-[999999] max-w-[calc(100vw-2rem)] sm:max-w-[400px] w-[calc(100vw-2rem)] sm:w-[400px] bg-white dark:bg-[#0c162d] rounded-2xl shadow-2xl border-2 transition-all duration-300 overflow-hidden select-none animate-in fade-in slide-in-from-top-3"
       style={{
         position: 'fixed',
-        bottom: '96px',
-        ...(isRtl ? { left: '24px' } : { right: '24px' }),
+        top: '20px',
+        ...(isRtl ? { left: '16px' } : { right: '16px' }),
         zIndex: 999999,
         borderColor: isSuccess ? '#10b981' : isError ? '#f43f5e' : '#00A896',
         boxShadow: isSuccess 
-          ? '0 25px 50px -12px rgba(16, 185, 129, 0.4), 0 0 25px rgba(16, 185, 129, 0.25)' 
+          ? '0 20px 40px -12px rgba(16, 185, 129, 0.35), 0 0 20px rgba(16, 185, 129, 0.18)' 
           : isError 
-          ? '0 25px 50px -12px rgba(244, 63, 94, 0.4), 0 0 25px rgba(244, 63, 94, 0.25)' 
-          : '0 25px 50px -12px rgba(0, 168, 150, 0.4)'
+          ? '0 20px 40px -12px rgba(244, 63, 94, 0.35), 0 0 20px rgba(244, 63, 94, 0.18)' 
+          : '0 20px 40px -12px rgba(0, 168, 150, 0.35)'
       }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -148,4 +149,6 @@ export default function ToastNotification({
 
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(toastNode, document.body) : toastNode;
 }

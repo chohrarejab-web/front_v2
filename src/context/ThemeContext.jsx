@@ -2,12 +2,27 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 
 const ThemeContext = createContext();
 
+const syncDocumentTheme = (dark) => {
+  const mode = dark ? 'dark' : 'light';
+  if (dark) {
+    document.documentElement.classList.add('dark');
+    document.body?.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+    document.body?.classList.remove('dark');
+  }
+  // Explicitly lock color-scheme to the in-app preference so phone/OS dark mode never overrides light mode
+  document.documentElement.style.colorScheme = mode;
+  const csMeta = document.querySelector('meta[name="color-scheme"]');
+  if (csMeta) csMeta.setAttribute('content', mode);
+};
+
 export const ThemeProvider = ({ children }) => {
+  // Always default to light mode unless the user explicitly chose 'dark' inside the app.
+  // Never inherit the phone/OS system prefers-color-scheme.
   const [isDark, setIsDark] = useState(() => {
     try {
-      const saved = localStorage.getItem('sahatn_theme');
-      if (saved) return saved === 'dark';
-      return document.documentElement.classList.contains('dark');
+      return localStorage.getItem('sahatn_theme') === 'dark';
     } catch (e) {
       return false;
     }
@@ -16,15 +31,8 @@ export const ThemeProvider = ({ children }) => {
   // Apply theme to DOM and persist to localStorage
   useEffect(() => {
     try {
-      if (isDark) {
-        document.documentElement.classList.add('dark');
-        document.body.classList.add('dark');
-        localStorage.setItem('sahatn_theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        document.body.classList.remove('dark');
-        localStorage.setItem('sahatn_theme', 'light');
-      }
+      syncDocumentTheme(isDark);
+      localStorage.setItem('sahatn_theme', isDark ? 'dark' : 'light');
 
       window.dispatchEvent(
         new CustomEvent('sahatn:themechange', { detail: { isDark, theme: isDark ? 'dark' : 'light' } })
@@ -77,26 +85,13 @@ export const useTheme = () => {
       theme: isDark ? 'dark' : 'light',
       toggleTheme: () => {
         const next = !isDark;
-        if (next) {
-          document.documentElement.classList.add('dark');
-          document.body?.classList.add('dark');
-          localStorage.setItem('sahatn_theme', 'dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-          document.body?.classList.remove('dark');
-          localStorage.setItem('sahatn_theme', 'light');
-        }
+        syncDocumentTheme(next);
+        localStorage.setItem('sahatn_theme', next ? 'dark' : 'light');
       },
       setTheme: (t) => {
-        if (t === 'dark') {
-          document.documentElement.classList.add('dark');
-          document.body?.classList.add('dark');
-          localStorage.setItem('sahatn_theme', 'dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-          document.body?.classList.remove('dark');
-          localStorage.setItem('sahatn_theme', 'light');
-        }
+        const next = t === 'dark';
+        syncDocumentTheme(next);
+        localStorage.setItem('sahatn_theme', next ? 'dark' : 'light');
       }
     };
   }

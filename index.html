@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0086cd" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Maw3idi (موعدي) — Plateforme Médicale Nationale en Tunisie</title>
@@ -21,11 +23,16 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script>
       try {
-        if (localStorage.getItem('sahatn_theme') === 'dark') {
+        var isAppDark = localStorage.getItem('sahatn_theme') === 'dark';
+        if (isAppDark) {
           document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
         } else {
           document.documentElement.classList.remove('dark');
+          document.documentElement.style.colorScheme = 'light';
         }
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.setAttribute('content', isAppDark ? 'dark' : 'light');
       } catch (e) {}
     </script>
   </head>

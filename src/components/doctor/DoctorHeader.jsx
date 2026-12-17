@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import MobileDoctorProfileSheet from './MobileDoctorProfileSheet';
+import DoctorBrandLogo from './DoctorBrandLogo';
 import api from '../../services/api';
 import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
 
@@ -39,7 +40,9 @@ export default function DoctorHeader({
   avatar = null,
   onDoctorUpdated,
   onSwitchDoctor,
-  doctorId = null
+  doctorId = null,
+  isSecretary = false,
+  secretaryName = ''
 }) {
   const { user, logout } = useAuth();
   const { lang, toggleLanguage, t } = useLanguage();
@@ -296,14 +299,7 @@ export default function DoctorHeader({
                 className="flex items-center gap-2 shrink-0 group hover:opacity-90 transition-opacity cursor-pointer"
                 title={lang === 'ar' ? "لوحة تحكم الطبيب (الصفحة الرئيسية)" : "Espace Praticien — Tableau de bord (Page principale)"}
               >
-                <img
-                  src="/images/logo.png"
-                  alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-contain shadow-xs group-hover:scale-105 transition-transform bg-white/95 p-0.5"
-                />
-                <span className="text-sm sm:text-base font-black tracking-tight text-white whitespace-nowrap hidden min-[380px]:inline">
-                  {lang === 'ar' ? 'موعدي' : 'Maw3idi'}
-                </span>
+                <DoctorBrandLogo lang={lang} size="sm" theme="dark" showProBadge={true} />
               </Link>
               <div className="h-5 sm:h-6 w-px bg-slate-700/80 hidden xs:block"></div>
             </>
@@ -313,9 +309,11 @@ export default function DoctorHeader({
           <button
             type="button"
             id="doctor-profile-pic-btn"
-            onClick={() => setShowProfileModal(true)}
-            className="group flex items-center gap-2 p-1 -m-1 rounded-2xl hover:bg-slate-800/80 active:scale-98 transition-all cursor-pointer text-left rtl:text-right focus:outline-none"
-            title="Cliquez sur la photo pour voir et modifier le profil du praticien"
+            onClick={() => { if (!isSecretary) setShowProfileModal(true); }}
+            className={`group flex items-center gap-2 p-1 -m-1 rounded-2xl transition-all text-left rtl:text-right focus:outline-none ${isSecretary ? 'cursor-default' : 'hover:bg-slate-800/80 active:scale-98 cursor-pointer'}`}
+            title={isSecretary
+              ? (lang === 'ar' ? `حساب السكرتيرة: ${secretaryName || user?.name || ''}` : `Session Secrétariat : ${secretaryName || user?.name || ''}`)
+              : 'Cliquez sur la photo pour voir et modifier le profil du praticien'}
           >
             {/* Clickable Profile Picture with Camera Overlay */}
             <div className="relative shrink-0">
@@ -329,10 +327,12 @@ export default function DoctorHeader({
                 <span className="w-1 h-1 bg-white rounded-full"></span>
               </span>
               
-              {/* Camera Icon on Hover */}
-              <div className="absolute inset-0 bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                <Camera className="w-4 h-4 text-white" />
-              </div>
+              {/* Camera Icon on Hover (Doctor only) */}
+              {!isSecretary && (
+                <div className="absolute inset-0 bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                  <Camera className="w-4 h-4 text-white" />
+                </div>
+              )}
             </div>
 
             {/* Doctor Name & Specialty */}
@@ -341,14 +341,25 @@ export default function DoctorHeader({
                 <span className="text-xs sm:text-sm font-black text-white whitespace-nowrap truncate max-w-[90px] xs:max-w-[120px] md:max-w-[150px] 2xl:max-w-[180px] group-hover:text-teal-300 transition-colors">
                   {resolveDoctorName(currentDoctorName, lang)}
                 </span>
-                <span className="text-[10px] text-teal-400 opacity-60 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 font-bold">
-                  <Edit2 className="w-2.5 h-2.5" />
-                  <span className="hidden md:inline">Modifier</span>
-                </span>
+                {isSecretary ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] sm:text-[10px] font-black whitespace-nowrap">
+                    <span>👩‍💼</span>
+                    <span>{lang === 'ar' ? 'السكرتارية' : 'Secrétariat'}</span>
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-teal-400 opacity-60 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 font-bold">
+                    <Edit2 className="w-2.5 h-2.5" />
+                    <span className="hidden md:inline">Modifier</span>
+                  </span>
+                )}
               </div>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-teal-950/70 border border-teal-700/60 text-teal-300 text-[9px] sm:text-[10px] font-bold max-w-[120px] sm:max-w-[150px] 2xl:max-w-[180px]">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-teal-950/70 border border-teal-700/60 text-teal-300 text-[9px] sm:text-[10px] font-bold max-w-[140px] sm:max-w-[180px] 2xl:max-w-[210px]">
                 <span className="w-1 h-1 rounded-full bg-teal-400 shrink-0"></span>
-                <span className="truncate">{resolveDoctorSpecialty(currentSpecialty, lang)}</span>
+                <span className="truncate">
+                  {isSecretary && (secretaryName || user?.name)
+                    ? `${secretaryName || user?.name} · ${resolveDoctorSpecialty(currentSpecialty, lang)}`
+                    : resolveDoctorSpecialty(currentSpecialty, lang)}
+                </span>
               </span>
             </div>
           </button>
