@@ -69,6 +69,7 @@ const SearchDoctorsPage = lazyRetry(() => import('./pages/SearchDoctorsPage'));
 const PatientDashboardPage = lazyRetry(() => import('./pages/PatientDashboardPage'));
 const DoctorDashboardPage = lazyRetry(() => import('./pages/DoctorDashboardPage'));
 const DoctorAuthPage = lazyRetry(() => import('./pages/DoctorAuthPage'));
+const DoctorShowcasePage = lazyRetry(() => import('./pages/DoctorShowcasePage'));
 const DoctorOnboardingPage = lazyRetry(() => import('./pages/DoctorOnboardingPage'));
 const AdminDashboardPage = lazyRetry(() => import('./pages/AdminDashboardPage'));
 const PrescriptionVerifyPage = lazyRetry(() => import('./pages/PrescriptionVerifyPage'));
@@ -159,10 +160,11 @@ function AppContent() {
   const navigate = useNavigate();
   const mobileMode = isMobileApp();
   const isDoctorAuth = location.pathname.startsWith('/doctor/auth');
+  const isDoctorDiscover = location.pathname.startsWith('/doctor/discover');
   const isAdmin = location.pathname.startsWith('/admin');
   const isDoctorDashboard = location.pathname.startsWith('/doctor/dashboard');
   const isDoctorOnboarding = location.pathname.startsWith('/doctor/onboarding') || location.pathname.startsWith('/doctor/finalize') || location.pathname.startsWith('/doctor/setup');
-  const hidePublicChrome = isDoctorAuth || isAdmin || isDoctorDashboard || isDoctorOnboarding;
+  const hidePublicChrome = isDoctorAuth || isDoctorDiscover || isAdmin || isDoctorDashboard || isDoctorOnboarding;
 
   const backHandlerRef = useRef(null);
   backHandlerRef.current = () => {
@@ -339,6 +341,7 @@ function AppContent() {
                 }
               />
               <Route path="/doctor/auth" element={<DoctorAuthPage />} />
+              <Route path="/doctor/discover" element={<DoctorShowcasePage />} />
               <Route path="/doctor/onboarding" element={<DoctorOnboardingPage />} />
               <Route path="/doctor/finalize" element={<DoctorOnboardingPage />} />
               <Route path="/doctor/setup" element={<DoctorOnboardingPage />} />
