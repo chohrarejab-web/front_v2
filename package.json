@@ -13,10 +13,10 @@
     "cap:android": "npm run build:mobile && npx cap sync android && npx cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.3",
+    "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
-    "@capacitor/cli": "^8.6.3",
-    "@capacitor/core": "^8.6.3",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@capacitor/network": "^8.0.1",
     "@capacitor/status-bar": "^8.0.4",
     "@tiptap/extension-placeholder": "^3.35.2",
@@ -46,5 +46,11 @@
     "oxlint": "^1.81.0",
     "tailwindcss": "^4.0.9",
     "vite": "^8.3.0"
+  },
+  "overrides": {
+    "cross-spawn": ">=7.1.2",
+    "ws": ">=8.23.3",
+    "tar": ">=8.1.9",
+    "minimatch": ">=11.0.13"
   }
 }
