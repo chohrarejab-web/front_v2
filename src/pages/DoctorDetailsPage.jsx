@@ -849,7 +849,19 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
   useEffect(() => {
     fetchDoctorScheduleAndAppointments();
+
+    // Immediately re-sync booked/blocked slots when mobile/desktop tab returns to foreground
+    const handleForegroundSync = () => {
+      if (document.visibilityState === 'visible') {
+        fetchDoctorScheduleAndAppointments();
+      }
+    };
+    window.addEventListener('focus', fetchDoctorScheduleAndAppointments);
+    document.addEventListener('visibilitychange', handleForegroundSync);
+
     return () => {
+      window.removeEventListener('focus', fetchDoctorScheduleAndAppointments);
+      document.removeEventListener('visibilitychange', handleForegroundSync);
       if (scheduleAbortRef.current) scheduleAbortRef.current.abort();
       if (slotCheckAbortRef.current) slotCheckAbortRef.current.abort();
     };
@@ -916,6 +928,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
     socket.on('slot:blocked', handleSync);
     socket.on('slot:unblocked', handleSync);
     socket.on('schedule:updated', handleSync);
+    socket.on('connect', fetchDoctorScheduleAndAppointments);
 
     const handleDoctorSync = (data) => {
       const targetId = id || doctor?.id || 'doc-1';
@@ -952,6 +965,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       socket.off('slot:blocked', handleSync);
       socket.off('slot:unblocked', handleSync);
       socket.off('schedule:updated', handleSync);
+      socket.off('connect', fetchDoctorScheduleAndAppointments);
     };
   }, [socket, doctor?.id, isAr, fetchDoctorScheduleAndAppointments]);
 
@@ -1230,6 +1244,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                 ? `الموعد ${slotTime} محجوز مسبقاً وغير متاح. يرجى اختيار موعد آخر.`
                 : `Le créneau ${slotTime} est déjà réservé et n'est plus disponible. Veuillez choisir un autre créneau.`
             );
+            fetchDoctorScheduleAndAppointments();
           }
         })
         .catch(() => {})

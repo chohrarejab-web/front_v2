@@ -500,6 +500,11 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   useEffect(() => {
     if (!socket) return;
     const handleSync = () => {
+      api.getDoctors({ limit: 50 })
+        .then((res) => {
+          if (res?.success && Array.isArray(res.data)) setDoctorsList(res.data);
+        })
+        .catch(() => {});
       api.getAppointments()
         .then(res => {
           if (res?.data) setAllAppointments(res.data);
@@ -507,16 +512,30 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
         .catch(() => {});
     };
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') handleSync();
+    };
+    window.addEventListener('focus', handleSync);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    socket.on('slot:updated', handleSync);
     socket.on('appointment:new', handleSync);
     socket.on('appointment:cancelled', handleSync);
     socket.on('slot:blocked', handleSync);
     socket.on('slot:unblocked', handleSync);
+    socket.on('schedule:updated', handleSync);
+    socket.on('connect', handleSync);
 
     return () => {
+      window.removeEventListener('focus', handleSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      socket.off('slot:updated', handleSync);
       socket.off('appointment:new', handleSync);
       socket.off('appointment:cancelled', handleSync);
       socket.off('slot:blocked', handleSync);
       socket.off('slot:unblocked', handleSync);
+      socket.off('schedule:updated', handleSync);
+      socket.off('connect', handleSync);
     };
   }, [socket]);
 
