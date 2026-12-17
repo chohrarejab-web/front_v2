@@ -715,15 +715,15 @@ trailer
               </div>
 
               {/* Button 0: Aperçu Statique du Tableau de Bord */}
-              <Link
-                to="/doctor/discover"
+              <a
+                href="https://docteur.maw3iditn.com"
                 id="doc-nav-discover"
                 className="bg-amber-400 hover:bg-amber-300 text-[#032b43] font-black text-[11px] sm:text-xs px-3 sm:px-4 py-1.5 sm:py-2 rounded-full shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <span>✨</span>
                 <span className="sm:hidden">{lang === 'ar' ? 'معاينة' : 'Aperçu'}</span>
                 <span className="hidden sm:inline">{lang === 'ar' ? 'معاينة لوحة الطبيب' : 'Découvrir le Tableau de Bord'}</span>
-              </Link>
+              </a>
 
               {/* Button 1: Vous êtes patient ? */}
               <Link
@@ -943,10 +943,10 @@ trailer
                   </div>
                 </div>
 
-                {/* Primary Discovery CTA -> Separate Static Showcase Page */}
+                {/* Primary Discovery CTA -> Separate Static Showcase Site */}
                 <div className="pt-2">
-                  <Link
-                    to="/doctor/discover"
+                  <a
+                    href="https://docteur.maw3iditn.com"
                     id="doc-hero-discover-btn"
                     className="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/40 text-white font-black text-xs sm:text-sm shadow-lg transition-all hover:-translate-y-0.5"
                   >
@@ -957,7 +957,7 @@ trailer
                         : 'Explorer le Tableau de Bord Médecin & Secrétaire (Aperçu)'}
                     </span>
                     <span>{lang === 'ar' ? '←' : '→'}</span>
-                  </Link>
+                  </a>
                 </div>
               </div>
 
