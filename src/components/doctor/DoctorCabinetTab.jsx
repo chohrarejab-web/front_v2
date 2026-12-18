@@ -631,165 +631,177 @@ export default function DoctorCabinetTab({
       )}
 
       {/* ════════════════════════════════════════════════════════════════
-          BARRE DE NAVIGATION DES 4 PARTIES DE MON CABINET
+          BARRE DE NAVIGATION DES SECTIONS DE MON CABINET
           ════════════════════════════════════════════════════════════════ */}
-      <div className="bg-white dark:bg-[#0c162d] p-3 sm:p-4 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs space-y-3">
+      <div className="bg-white dark:bg-[#0c162d] p-4 sm:p-5 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 font-black text-sm shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 font-black text-base shrink-0">
               🏢
             </div>
             <div>
-              <h2 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <span>{isAr ? 'أقسام وإعدادات العيادة :' : 'Navigation & Sections du Cabinet :'}</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-800">
-                  {isSecretary ? '4' : '5'} {isAr ? 'أقسام' : 'parties'}
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                <span>{isAr ? 'أقسام وإعدادات العيادة' : 'Navigation & Sections du Cabinet'}</span>
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                  {isSecretary ? '5' : '6'} {isAr ? 'أقسام' : 'sections'}
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {isAr 
-                  ? 'انقر على أي قسم للانتقال إليه مباشرة والتحكم في إعداداته' 
-                  : 'Sélectionnez une partie pour y accéder directement et modifier ses paramètres.'}
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr
+                  ? 'انقر على أي قسم للانتقال إليه مباشرة والتحكم في إعداداته.'
+                  : 'Sélectionnez une section pour y accéder directement et gérer votre cabinet.'}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Boutons Principaux pour chaque partie */}
-        <div className={`grid grid-cols-2 ${isSecretary ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80`}>
-          {/* Bouton 1: Profil & Informations */}
+        {/* Grille équilibrée (2×3 pour le médecin, 5 colonnes pour la secrétaire) */}
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isSecretary ? 'lg:grid-cols-5' : 'lg:grid-cols-3'} gap-2.5 sm:gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80`}>
+          {/* 1. Profil & Informations */}
           <button
             type="button"
             onClick={() => handleSelectSection('profile')}
-            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
+            className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
               activeCabinetSection === 'profile'
-                ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-500 text-teal-900 dark:text-teal-100 shadow-xs ring-2 ring-teal-400/20'
-                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
+                ? 'bg-teal-50/90 dark:bg-teal-950/50 border-teal-500 text-teal-950 dark:text-teal-100 shadow-sm ring-2 ring-teal-400/20'
+                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-teal-300 dark:hover:border-teal-700 text-slate-700 dark:text-slate-200'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">📋</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300">
-                {isAr ? 'القسم 1' : 'Partie 1'}
-              </span>
+            <div className="w-10 h-10 rounded-xl bg-teal-100/80 dark:bg-teal-900/60 flex items-center justify-center text-lg shrink-0">
+              📋
             </div>
-            <div>
-              <p className="text-xs font-black truncate">{isAr ? 'معلومات الطبيب والعيادة' : 'Informations Praticien'}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'الاسم، الهاتف، العنوان، الكنام' : 'Nom, Spécialité, Contact, Ordre'}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'معلومات الطبيب والعيادة' : 'Informations Praticien'}</p>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 shrink-0">
+                  {isAr ? 'الملف' : 'Profil'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'الاسم، الهاتف، العنوان، الكنام' : 'Nom, Spécialité, Contact, Ordre'}</p>
             </div>
           </button>
 
-          {/* Bouton 2: Horaires de Travail */}
+          {/* 2. Horaires de Travail */}
           <button
             type="button"
             onClick={() => handleSelectSection('schedule')}
-            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
+            className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
               activeCabinetSection === 'schedule'
-                ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-500 text-sky-900 dark:text-sky-100 shadow-xs ring-2 ring-sky-400/20'
-                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
+                ? 'bg-sky-50/90 dark:bg-sky-950/50 border-sky-500 text-sky-950 dark:text-sky-100 shadow-sm ring-2 ring-sky-400/20'
+                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-sky-300 dark:hover:border-sky-700 text-slate-700 dark:text-slate-200'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">⏱️</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
-                {isAr ? 'القسم 2' : 'Partie 2'}
-              </span>
+            <div className="w-10 h-10 rounded-xl bg-sky-100/80 dark:bg-sky-900/60 flex items-center justify-center text-lg shrink-0">
+              ⏱️
             </div>
-            <div>
-              <p className="text-xs font-black truncate">{isAr ? 'أوقات العمل الأسبوعية' : 'Horaires & Grille Semaine'}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? '7 أيام، فترات الصباح والمساء' : 'Plages matin, pause, après-midi'}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'أوقات العمل الأسبوعية' : 'Horaires & Grille Semaine'}</p>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 shrink-0">
+                  {isAr ? '7 أيام' : '7 jours'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'فترات الصباح، الراحة والمساء' : 'Plages matin, pause, après-midi'}</p>
             </div>
           </button>
 
-          {/* Bouton 3: Période de Congés */}
-          <button
-            type="button"
-            onClick={() => handleSelectSection('leaves')}
-            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
-              activeCabinetSection === 'leaves'
-                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-900 dark:text-amber-100 shadow-xs ring-2 ring-amber-400/20'
-                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">🏖️</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300">
-                {leaves.length > 0 ? `${leaves.length} ${isAr ? 'عطل' : 'congés'}` : (isAr ? 'القسم 3' : 'Partie 3')}
-              </span>
-            </div>
-            <div>
-              <p className="text-xs font-black truncate">{isAr ? 'العطل والإغلاق الاستثنائي' : 'Périodes de Congés'}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'قفل الحجز خلال فترات الراحة' : 'Fermetures et repos exceptionnels'}</p>
-            </div>
-          </button>
-
-          {/* Bouton 4: Blocage de Créneaux */}
-          <button
-            type="button"
-            onClick={() => handleSelectSection('blocked')}
-            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
-              activeCabinetSection === 'blocked'
-                ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-500 text-rose-900 dark:text-rose-100 shadow-xs ring-2 ring-rose-400/20'
-                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">🔒</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100/80 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
-                {blockedSlots.length > 0 ? `${blockedSlots.length} ${isAr ? 'محظورة' : 'bloqués'}` : (isAr ? 'القسم 4' : 'Partie 4')}
-              </span>
-            </div>
-            <div>
-              <p className="text-xs font-black truncate">{isAr ? 'حظر فترات زمنية محددة' : 'Blocage de Créneaux'}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'إخفاء ساعات معينة من الحجز' : 'Heure et date spécifiques verrouillées'}</p>
-            </div>
-          </button>
-
-          {/* Bouton 4b: Médecin Remplaçant */}
-          <button
-            type="button"
-            onClick={() => handleSelectSection('replacement')}
-            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
-              activeCabinetSection === 'replacement'
-                ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-500 text-sky-900 dark:text-sky-100 shadow-xs ring-2 ring-sky-400/20'
-                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">🩺</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
-                {replacementsCount > 0 ? `${replacementsCount} ${isAr ? 'نشط' : 'actif(s)'}` : (isAr ? 'تعويض' : 'Remplaçant')}
-              </span>
-            </div>
-            <div>
-              <p className="text-xs font-black truncate">{isAr ? 'الطبيب المعوّض' : 'Médecin Remplaçant'}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'تعيين معوّض وإعلام المرضى' : 'Désigner un confrère & notifier'}</p>
-            </div>
-          </button>
-
-          {/* Bouton 5: Secrétariat du Cabinet (Médecin uniquement) */}
+          {/* 3. Secrétariat du Cabinet (Médecin uniquement) */}
           {!isSecretary && (
             <button
               type="button"
               onClick={() => handleSelectSection('secretary')}
-              className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 col-span-2 md:col-span-1 ${
+              className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
                 activeCabinetSection === 'secretary'
-                  ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 text-indigo-900 dark:text-indigo-100 shadow-xs ring-2 ring-indigo-400/20'
-                  : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
+                  ? 'bg-violet-50/90 dark:bg-violet-950/50 border-violet-500 text-violet-950 dark:text-violet-100 shadow-sm ring-2 ring-violet-400/20'
+                  : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-violet-300 dark:hover:border-violet-700 text-slate-700 dark:text-slate-200'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xl">👩‍💼</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
-                  {isAr ? 'القسم 5' : 'Partie 5'}
-                </span>
+              <div className="w-10 h-10 rounded-xl bg-violet-100/80 dark:bg-violet-900/60 flex items-center justify-center text-lg shrink-0">
+                👩‍💼
               </div>
-              <div>
-                <p className="text-xs font-black truncate">{isAr ? 'حساب السكرتيرة' : 'Secrétariat'}</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'إنشاء حساب وصلاحيات' : 'Comptes & permissions'}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'حساب السكرتيرة' : 'Secrétariat'}</p>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100/80 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 shrink-0">
+                    {isAr ? 'الفريق' : 'Équipe'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'إنشاء حساب وصلاحيات' : 'Comptes & permissions'}</p>
               </div>
             </button>
           )}
+
+          {/* 4. Période de Congés */}
+          <button
+            type="button"
+            onClick={() => handleSelectSection('leaves')}
+            className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
+              activeCabinetSection === 'leaves'
+                ? 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-500 text-amber-950 dark:text-amber-100 shadow-sm ring-2 ring-amber-400/20'
+                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-amber-300 dark:hover:border-amber-700 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-amber-100/80 dark:bg-amber-900/60 flex items-center justify-center text-lg shrink-0">
+              🏖️
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'العطل والإغلاق' : 'Périodes de Congés'}</p>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
+                  {leaves.length > 0 ? `${leaves.length} ${isAr ? 'عطل' : 'congé(s)'}` : (isAr ? 'مفتوح' : 'Aucun')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'قفل الحجز خلال فترات الراحة' : 'Fermetures et repos exceptionnels'}</p>
+            </div>
+          </button>
+
+          {/* 5. Médecin Remplaçant */}
+          <button
+            type="button"
+            onClick={() => handleSelectSection('replacement')}
+            className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
+              activeCabinetSection === 'replacement'
+                ? 'bg-indigo-50/90 dark:bg-indigo-950/50 border-indigo-500 text-indigo-950 dark:text-indigo-100 shadow-sm ring-2 ring-indigo-400/20'
+                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/60 flex items-center justify-center text-lg shrink-0">
+              🩺
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'الطبيب المعوّض' : 'Médecin Remplaçant'}</p>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 shrink-0">
+                  {replacementsCount > 0 ? `${replacementsCount} ${isAr ? 'نشط' : 'actif(s)'}` : (isAr ? 'تعويض' : 'Aucun')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'تعيين معوّض وإعلام المرضى' : 'Désigner un confrère & notifier'}</p>
+            </div>
+          </button>
+
+          {/* 6. Blocage de Créneaux */}
+          <button
+            type="button"
+            onClick={() => handleSelectSection('blocked')}
+            className={`group p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
+              activeCabinetSection === 'blocked'
+                ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-500 text-rose-950 dark:text-rose-100 shadow-sm ring-2 ring-rose-400/20'
+                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 hover:border-rose-300 dark:hover:border-rose-700 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-rose-100/80 dark:bg-rose-900/60 flex items-center justify-center text-lg shrink-0">
+              🔒
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs sm:text-[13px] font-black truncate">{isAr ? 'حظر فترات زمنية' : 'Blocage de Créneaux'}</p>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100/80 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 shrink-0">
+                  {blockedSlots.length > 0 ? `${blockedSlots.length} ${isAr ? 'محظور' : 'bloqué(s)'}` : (isAr ? '0 محظور' : 'Aucun')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{isAr ? 'إخفاء ساعات معينة من الحجز' : 'Heure et date spécifiques verrouillées'}</p>
+            </div>
+          </button>
         </div>
       </div>
 
