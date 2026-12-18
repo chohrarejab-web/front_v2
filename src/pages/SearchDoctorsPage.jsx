@@ -206,19 +206,27 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
   };
 
   // Search State
-  const initialKeyword = searchParams.get('keyword') || searchParams.get('specialty') || '';
+  const initialKeyword = searchParams.get('keyword') || searchParams.get('q') || searchParams.get('specialty') || '';
+  const initialSpecialtyFilter = (searchParams.get('keyword') || searchParams.get('q')) ? (searchParams.get('specialty') || '') : '';
   const initialLocation = searchParams.get('location') || searchParams.get('city') || '';
+  const initialDelegationFilter = searchParams.get('delegation') || searchParams.get('locality') || '';
 
   const [keyword, setKeyword] = useState(initialKeyword);
+  const [specialtyFilter, setSpecialtyFilter] = useState(initialSpecialtyFilter);
   const [locationInput, setLocationInput] = useState(initialLocation);
+  const [delegationFilter, setDelegationFilter] = useState(initialDelegationFilter);
   const [activeCityPill, setActiveCityPill] = useState(initialLocation);
 
   // Sync state whenever URL searchParams change (from landing page navigation, back/forward, refresh)
   useEffect(() => {
-    const currentKw = searchParams.get('keyword') || searchParams.get('specialty') || '';
+    const currentKw = searchParams.get('keyword') || searchParams.get('q') || searchParams.get('specialty') || '';
+    const currentSpec = (searchParams.get('keyword') || searchParams.get('q')) ? (searchParams.get('specialty') || '') : '';
     const currentLoc = searchParams.get('location') || searchParams.get('city') || '';
+    const currentDel = searchParams.get('delegation') || searchParams.get('locality') || '';
     setKeyword(currentKw);
+    setSpecialtyFilter(currentSpec);
     setLocationInput(currentLoc);
+    setDelegationFilter(currentDel);
     setActiveCityPill(currentLoc);
   }, [searchParams]);
   
@@ -623,6 +631,14 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
       result = result.filter(doc => matchDoctor(doc, keyword));
     }
 
+    // Strict Additional Specialty Filter (when patient picked both Doctor Name AND Specialty)
+    if (specialtyFilter.trim()) {
+      result = result.filter(doc => {
+        const specTxt = [doc.specialty, doc.specialtyFr, doc.specialtyAr, doc.specialtyId, doc.specialtyCode].filter(Boolean).join(' ');
+        return fuzzyMatch(specialtyFilter, specTxt);
+      });
+    }
+
     // Location Filter (Governorate, Delegation, Address - FR & AR with fuzzy matching)
     if (locationInput.trim()) {
       result = result.filter(doc => {
@@ -636,33 +652,91 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
       });
     }
 
-    // Chip Filters
-    if (activeChips.has('cnam')) {
-      result = result.filter(doc => doc.cnam);
-    }
-    if (activeChips.has('telehealth')) {
-      result = result.filter(doc => doc.telehealth);
-    }
-    if (activeChips.has('top_rated')) {
-      result = result.filter(doc => (doc.rating || 0) >= 4.8);
-    }
-    if (activeChips.has('affordable')) {
-      result = result.filter(doc => (doc.fee || 70) <= 60);
-    }
-    if (activeChips.has('today')) {
+    // Strict Additional Delegation / Locality Filter (when patient picked both Governorate AND Locality)
+    if (delegationFilter.trim()) {
       result = result.filter(doc => {
-        if (!doc.slots) return true;
-        const todayDayKey = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][new Date().getDay()];
-        return doc.slots[todayDayKey] && doc.slots[todayDayKey].length > 0;
+        const popLoc = POPULAR_LOCALITIES.find(
+          p => normalizeText(p.del) === normalizeText(doc.delegation || '')
+        );
+        const delTxt = `${doc.delegation || ''} ${popLoc?.delAr || ''} ${doc.address || ''} ${doc.addressAr || ''}`;
+        return fuzzyMatch(delegationFilter, delTxt);
       });
     }
 
-    // Availability Modal Filter
-    if (activeAvailabilityFilter === 'today') {
+    // Strict Live Availability Helper (never falls back to returning closed/unavailable doctors)
+    const hasSlotWithinDays = (doc, maxDays) => {
+      if (!doc) return false;
+      const st = String(doc.availabilityStatus || '').toUpperCase();
+      if (st === 'CLOSED' || st === 'ON_LEAVE') return false;
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      if (maxDays === 0 && doc.nextAvailableIsToday === true) return true;
+
+      if (doc.nextAvailableDateIso) {
+        const nextD = new Date(`${String(doc.nextAvailableDateIso).slice(0, 10)}T00:00:00`);
+        if (!Number.isNaN(nextD.getTime())) {
+          const diffDays = Math.round((nextD.getTime() - todayStart.getTime()) / 86400000);
+          return diffDays >= 0 && diffDays <= maxDays;
+        }
+      }
+
+      if (Array.isArray(doc.nextSlots) && doc.nextSlots.length > 0) {
+        return doc.nextSlots.some((s) => {
+          const iso = s?.dateIso || s?.date;
+          if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return false;
+          const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+          if (Number.isNaN(d.getTime())) return false;
+          const diffDays = Math.round((d.getTime() - todayStart.getTime()) / 86400000);
+          return diffDays >= 0 && diffDays <= maxDays;
+        });
+      }
+
+      if (doc.slots && typeof doc.slots === 'object') {
+        const dayNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+        const startIdx = todayStart.getDay();
+        const span = Math.min(7, maxDays + 1);
+        for (let offset = 0; offset < span; offset++) {
+          const dayKey = dayNames[(startIdx + offset) % 7];
+          if (Array.isArray(doc.slots[dayKey]) && doc.slots[dayKey].length > 0) return true;
+        }
+      }
+
+      return false;
+    };
+
+    // Chip Filters
+    if (activeChips.has('cnam')) {
+      result = result.filter(doc => Boolean(doc.cnam));
+    }
+    if (activeChips.has('telehealth')) {
+      result = result.filter(doc => Boolean(doc.telehealth));
+    }
+    if (activeChips.has('top_rated')) {
+      result = result.filter(doc => (Number(doc.rating) || 0) >= 4.8);
+    }
+    if (activeChips.has('affordable')) {
       result = result.filter(doc => {
-        const todayDayKey = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][new Date().getDay()];
-        return doc.slots && doc.slots[todayDayKey] && doc.slots[todayDayKey].length > 0;
+        const feeVal = typeof doc.fee === 'number'
+          ? doc.fee
+          : parseFloat(String(doc.fee || '').replace(',', '.'));
+        return Number.isFinite(feeVal) && feeVal > 0 && feeVal <= 60;
       });
+    }
+    if (activeChips.has('today')) {
+      result = result.filter(doc => hasSlotWithinDays(doc, 0));
+    }
+
+    // Availability Modal Filter (handles ALL options strictly: today, 3days, 7days, 14days)
+    if (activeAvailabilityFilter === 'today') {
+      result = result.filter(doc => hasSlotWithinDays(doc, 0));
+    } else if (activeAvailabilityFilter === '3days') {
+      result = result.filter(doc => hasSlotWithinDays(doc, 3));
+    } else if (activeAvailabilityFilter === '7days') {
+      result = result.filter(doc => hasSlotWithinDays(doc, 7));
+    } else if (activeAvailabilityFilter === '14days') {
+      result = result.filter(doc => hasSlotWithinDays(doc, 14));
     }
 
     // Sorting
@@ -675,7 +749,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
     }
 
     return result;
-  }, [doctors, keyword, locationInput, activeChips, currentSort, activeAvailabilityFilter, userLocation]);
+  }, [doctors, keyword, specialtyFilter, locationInput, delegationFilter, activeChips, currentSort, activeAvailabilityFilter, userLocation]);
 
   // Handle commit search (from SearchHeaderBar button click, Enter, or clearing)
   const handleCommitSearch = ({ keyword: newKw, location: newLoc }) => {
@@ -683,7 +757,9 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
     const trimmedLoc = (newLoc !== undefined ? newLoc : locationInput).trim();
 
     setKeyword(trimmedKw);
+    setSpecialtyFilter('');
     setLocationInput(trimmedLoc);
+    setDelegationFilter('');
     setActiveCityPill(trimmedLoc);
 
     const nextParams = new URLSearchParams();
@@ -1235,25 +1311,62 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
               {loading ? (
                 <DoctorListSkeleton count={4} />
               ) : filteredDoctors.length === 0 ? (
-                <div className="bg-white dark:bg-[#0c1a2e] p-12 rounded-3xl text-center border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
-                  <div className="w-16 h-16 bg-teal-50 text-[#0086cd] rounded-full flex items-center justify-center mx-auto text-2xl font-bold">
+                <div className="bg-white dark:bg-[#0c1a2e] p-10 sm:p-12 rounded-3xl text-center border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
+                  <div className="w-16 h-16 bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mx-auto text-2xl font-bold border border-amber-200 dark:border-amber-800">
                     🔍
                   </div>
                   <h3 className="text-lg font-extrabold text-slate-800 dark:text-white">
-                    {isAr ? 'لم نجد أي طبيب يطابق بحثك' : 'Aucun praticien correspondant'}
+                    {isAr ? 'لا يوجد أي طبيب يطابق معايير البحث المحددة' : 'Aucun médecin ne correspond à vos critères'}
                   </h3>
-                  <p className="text-slate-500 max-w-md mx-auto text-xs font-medium">
+                  <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto text-xs font-medium leading-relaxed">
                     {isAr
-                      ? 'يرجى تغيير الكلمات المفاتيح أو توسيع نطاق البحث الجغرافي.'
-                      : 'Veuillez vérifier vos filtres ou élargir votre zone de recherche.'}
+                      ? 'لم يتم العثور على أي طبيب يطابق جميع الفلاتر التي اخترتها حالياً. يمكنك تعديل أو إعادة تعيين الفلاتر لرؤية جميع الأطباء.'
+                      : 'Aucun praticien ne répond actuellement à tous les critères sélectionnés. Modifiez ou réinitialisez vos filtres pour voir tous les médecins disponibles.'}
                   </p>
+                  {(keyword || specialtyFilter || locationInput || delegationFilter || activeChips.size > 0 || activeAvailabilityFilter) && (
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                      {keyword && (
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold">
+                          🔎 {keyword}
+                        </span>
+                      )}
+                      {specialtyFilter && (
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold">
+                          🩺 {specialtyFilter}
+                        </span>
+                      )}
+                      {locationInput && (
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold">
+                          📍 {locationInput}
+                        </span>
+                      )}
+                      {delegationFilter && (
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold">
+                          🏘️ {delegationFilter}
+                        </span>
+                      )}
+                      {Array.from(activeChips).map((c) => (
+                        <span key={c} className="px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[11px] font-bold border border-teal-200 dark:border-teal-800">
+                          ✓ {c}
+                        </span>
+                      ))}
+                      {activeAvailabilityFilter && (
+                        <span className="px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-bold border border-sky-200 dark:border-sky-800">
+                          📅 {activeAvailabilityFilter}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <button
                     onClick={() => {
                       setKeyword('');
+                      setSpecialtyFilter('');
                       setLocationInput('');
+                      setDelegationFilter('');
                       setActiveCityPill('');
                       setActiveChips(new Set());
                       setActiveAvailabilityFilter('');
+                      setSearchParams(new URLSearchParams(), { replace: true });
                     }}
                     className="bg-[#0086cd] hover:bg-[#0074b3] text-white font-extrabold px-6 py-2.5 rounded-xl transition-all shadow-md text-xs cursor-pointer"
                   >

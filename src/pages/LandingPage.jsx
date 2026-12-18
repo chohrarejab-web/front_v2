@@ -196,39 +196,33 @@ export default function LandingPage({ onOpenLogin }) {
     if (e && e.preventDefault) e.preventDefault();
     setActiveDropdown(null);
 
-    // 1. Priority for Doctor Name, fallback to Specialty
-    let finalKeyword = '';
+    // 1. Capture Doctor Name AND Specialty (keep both if both are filled!)
     const docVal = doctorQuery.trim();
-    if (docVal) {
-      finalKeyword = docVal;
-    } else {
-      let specVal = '';
-      if (selectedSpecialtyId) {
-        const found = SPECIALTIES.find((s) => s.id === selectedSpecialtyId);
-        if (found) {
-          specVal = isAr && found.ar ? found.ar : found.fr;
-        } else {
-          specVal = selectedSpecialtyId;
-        }
-      } else if (specialtyQuery.trim()) {
-        const sq = specialtyQuery.trim();
-        const sqLower = sq.toLowerCase();
-        if (
-          !sqLower.includes('toutes les') &&
-          !sqLower.includes('جميع الاختصاصات') &&
-          !sqLower.includes('اختر') &&
-          !sqLower.includes('choisir')
-        ) {
-          specVal = sq;
-        }
+    let specVal = '';
+    if (selectedSpecialtyId) {
+      const found = SPECIALTIES.find((s) => s.id === selectedSpecialtyId);
+      if (found) {
+        specVal = isAr && found.ar ? found.ar : found.fr;
+      } else {
+        specVal = selectedSpecialtyId;
       }
-      if (specVal) {
-        finalKeyword = specVal;
+    } else if (specialtyQuery.trim()) {
+      const sq = specialtyQuery.trim();
+      const sqLower = sq.toLowerCase();
+      if (
+        !sqLower.includes('toutes les') &&
+        !sqLower.includes('جميع الاختصاصات') &&
+        !sqLower.includes('اختر') &&
+        !sqLower.includes('choisir')
+      ) {
+        specVal = sq;
       }
     }
 
-    // 2. Priority for Governorate, fallback to Locality / Delegation
-    let finalLocation = '';
+    const finalKeyword = docVal || specVal;
+    const extraSpecialty = docVal && specVal ? specVal : '';
+
+    // 2. Capture Governorate AND Locality / Delegation (keep both if both are filled!)
     let govVal = '';
     if (selectedGovernorate) {
       const foundGov = LOCATIONS.find(
@@ -254,34 +248,32 @@ export default function LandingPage({ onOpenLogin }) {
       }
     }
 
-    if (govVal) {
-      finalLocation = govVal;
-    } else {
-      let locVal = '';
-      if (selectedLocality) {
-        locVal = selectedLocality;
-      } else if (localityQuery.trim()) {
-        const lq = localityQuery.trim();
-        const lqLower = lq.toLowerCase();
-        if (
-          !lqLower.includes('toutes les') &&
-          !lqLower.includes('جميع المعتمديات') &&
-          !lqLower.includes('sélectionnez') &&
-          !lqLower.includes('اختر') &&
-          !lqLower.includes('choisir')
-        ) {
-          locVal = lq;
-        }
-      }
-      if (locVal) {
-        finalLocation = locVal;
+    let locVal = '';
+    if (selectedLocality) {
+      locVal = selectedLocality;
+    } else if (localityQuery.trim()) {
+      const lq = localityQuery.trim();
+      const lqLower = lq.toLowerCase();
+      if (
+        !lqLower.includes('toutes les') &&
+        !lqLower.includes('جميع المعتمديات') &&
+        !lqLower.includes('sélectionnez') &&
+        !lqLower.includes('اختر') &&
+        !lqLower.includes('choisir')
+      ) {
+        locVal = lq;
       }
     }
 
-    // 3. Build search params. If neither, navigate to empty search for all doctors!
+    const finalLocation = govVal || locVal;
+    const extraDelegation = govVal && locVal ? locVal : '';
+
+    // 3. Build search params strictly preserving every criterion selected by the patient
     const params = new URLSearchParams();
     if (finalKeyword) params.set('keyword', finalKeyword);
+    if (extraSpecialty) params.set('specialty', extraSpecialty);
     if (finalLocation) params.set('location', finalLocation);
+    if (extraDelegation) params.set('delegation', extraDelegation);
 
     const queryStr = params.toString();
     navigate(queryStr ? `/search?${queryStr}` : '/search');

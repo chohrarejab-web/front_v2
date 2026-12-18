@@ -267,9 +267,7 @@ export function matchDoctor(doc, keyword) {
     doc.city,
     doc.delegation,
     doc.address,
-    doc.addressAr,
-    doc.bio,
-    doc.bioAr
+    doc.addressAr
   ].filter(Boolean).join(' ');
 
   return fuzzyMatch(keyword, targetFields);
