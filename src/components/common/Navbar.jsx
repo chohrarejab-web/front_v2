@@ -19,7 +19,10 @@ import {
 export default function Navbar({ onOpenLogin, onOpenSignup }) {
   const { lang, toggleLanguage, t, isRtl, isTranslating } = useLanguage();
   const { user, isAuthenticated, logout, role } = useAuth();
-  const isAdmin = role === 'SUPER_ADMIN' || role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+  const effectiveRole = String(role || user?.role || '').toUpperCase();
+  const isAdmin = effectiveRole === 'SUPER_ADMIN' || effectiveRole === 'ADMIN';
+  const isSecretaryUser = effectiveRole === 'SECRETAIRE' || effectiveRole === 'SECRETARY';
+  const isDoctorUser = effectiveRole === 'DOCTOR' || effectiveRole === 'PRATICIEN';
   const { notifications, unreadCount, markAsRead, markAllAsRead, markAllAsUnread, clearNotifications } = useSocket();
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -113,20 +116,31 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
         {/* Right Action Nav */}
         <div className="flex items-center gap-2 sm:gap-2.5 md:gap-3.5 shrink-0">
 
-          {/* Link 1: Patient Dashboard / Mon Espace Santé (Desktop Only) */}
+          {/* Link 1: Patient Dashboard OR Secretary Workplace (Desktop Only) */}
           {isAuthenticated && (
-            <Link
-              to="/patient/dashboard"
-              className="hidden md:flex bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/30 transition-all items-center gap-1.5 whitespace-nowrap active:scale-95"
-              title="Consulter mon dossier santé, rendez-vous et ordonnances"
-            >
-              <span>📁</span>
-              <span>{t('nav_patient_dashboard', 'Mon Espace Santé')}</span>
-            </Link>
+            isSecretaryUser ? (
+              <Link
+                to="/doctor/dashboard"
+                className="hidden md:flex bg-white hover:bg-slate-100 text-[#0086cd] font-black text-xs sm:text-sm px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full shadow-md transition-all items-center gap-1.5 whitespace-nowrap active:scale-95"
+                title={lang === 'ar' ? 'العودة إلى فضاء السكرتارية والعيادة' : 'Retourner à mon Espace Secrétariat'}
+              >
+                <span>👩‍💼</span>
+                <span>{lang === 'ar' ? 'فضاء السكرتارية' : 'Espace Secrétariat'}</span>
+              </Link>
+            ) : (
+              <Link
+                to="/patient/dashboard"
+                className="hidden md:flex bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/30 transition-all items-center gap-1.5 whitespace-nowrap active:scale-95"
+                title="Consulter mon dossier santé, rendez-vous et ordonnances"
+              >
+                <span>📁</span>
+                <span>{t('nav_patient_dashboard', 'Mon Espace Santé')}</span>
+              </Link>
+            )
           )}
 
           {/* Link 2: Doctor portal (Desktop Only) */}
-          {role === 'DOCTOR' ? (
+          {isDoctorUser ? (
             <Link
               to="/doctor/dashboard"
               className="hidden md:flex bg-white hover:bg-slate-100 text-[#0086cd] font-black text-xs sm:text-sm px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full shadow-md transition-all items-center gap-1.5 whitespace-nowrap"
@@ -370,7 +384,13 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                         <div className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full mt-1 border border-emerald-200/60 dark:border-emerald-800/40">
                           <Check className="w-3 h-3 text-emerald-600" />
                           <span>
-                            {user?.role === 'DOCTOR' ? 'Compte Soignant Vérifié' : user?.role === 'SUPER_ADMIN' ? 'Super Administrateur' : 'Compte Patient Vérifié'}
+                            {isDoctorUser
+                              ? 'Compte Soignant Vérifié'
+                              : isSecretaryUser
+                                ? (lang === 'ar' ? 'حساب سكرتارية مفعّل' : 'Compte Secrétariat Vérifié')
+                                : isAdmin
+                                  ? 'Super Administrateur'
+                                  : 'Compte Patient Vérifié'}
                           </span>
                         </div>
                       </div>
@@ -380,7 +400,7 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                     <div className="space-y-0.5">
                       {/* Item 1: Mes Rendez-vous & Suivi / Espace Dédié */}
                       <Link
-                        to={user?.role === 'DOCTOR' ? '/doctor/dashboard' : user?.role === 'SUPER_ADMIN' ? '/admin/dashboard' : '/patient/dashboard'}
+                        to={(isDoctorUser || isSecretaryUser) ? '/doctor/dashboard' : isAdmin ? '/admin/dashboard' : '/patient/dashboard'}
                         onClick={() => setShowUserDropdown(false)}
                         className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/40 hover:text-teal-800 dark:hover:text-teal-300 font-bold text-xs sm:text-sm transition-all group"
                       >
@@ -388,11 +408,13 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                           <Calendar className="w-4 h-4" />
                         </span>
                         <span>
-                          {user?.role === 'DOCTOR'
+                          {isDoctorUser
                             ? (lang === 'ar' ? 'فضاء الطبيب وجدول المواعيد' : 'Espace Médecin & Agenda')
-                            : user?.role === 'SUPER_ADMIN'
-                              ? (lang === 'ar' ? 'لوحة تحكم الإدارة' : 'Console Administration')
-                              : (lang === 'ar' ? 'مواعيدي ومتابعتي' : 'Mes Rendez-vous & Suivi')}
+                            : isSecretaryUser
+                              ? (lang === 'ar' ? 'فضاء السكرتارية والعمل' : 'Espace Secrétariat & Agenda')
+                              : isAdmin
+                                ? (lang === 'ar' ? 'لوحة تحكم الإدارة' : 'Console Administration')
+                                : (lang === 'ar' ? 'مواعيدي ومتابعتي' : 'Mes Rendez-vous & Suivi')}
                         </span>
                       </Link>
 
@@ -520,7 +542,13 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                       <div className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full mt-1 border border-emerald-200/60 dark:border-emerald-800/40">
                         <Check className="w-3 h-3 text-emerald-600" />
                         <span>
-                          {user?.role === 'DOCTOR' ? 'Praticien Vérifié' : user?.role === 'SUPER_ADMIN' ? 'Admin Console' : 'Patient Vérifié'}
+                          {isDoctorUser
+                            ? 'Praticien Vérifié'
+                            : isSecretaryUser
+                              ? (isRtl ? 'سكرتارية العيادة' : 'Secrétariat Vérifié')
+                              : isAdmin
+                                ? 'Admin Console'
+                                : 'Patient Vérifié'}
                         </span>
                       </div>
                     </div>
@@ -577,17 +605,28 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
                 </Link>
 
                 {isAuthenticated && (
-                  <Link
-                    to="/patient/dashboard"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 transition-colors"
-                  >
-                    <span className="text-lg">📁</span>
-                    <span>{t('nav_patient_dashboard', 'Mon Espace Santé')}</span>
-                  </Link>
+                  isSecretaryUser ? (
+                    <Link
+                      to="/doctor/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#0086cd] dark:text-teal-300 font-black text-xs sm:text-sm border border-teal-200/60 dark:border-teal-800/40"
+                    >
+                      <span className="text-lg">👩‍💼</span>
+                      <span>{isRtl ? 'فضاء السكرتارية' : 'Espace Secrétariat'}</span>
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/patient/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <span className="text-lg">📁</span>
+                      <span>{t('nav_patient_dashboard', 'Mon Espace Santé')}</span>
+                    </Link>
+                  )
                 )}
 
-                {role === 'DOCTOR' ? (
+                {isDoctorUser ? (
                   <Link
                     to="/doctor/dashboard"
                     onClick={() => setMobileMenuOpen(false)}

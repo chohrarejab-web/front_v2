@@ -900,21 +900,37 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-slate-900 dark:text-slate-100 transition-colors duration-200">
 
-      {/* PRACTITIONER BANNER IF USER IS LOGGED IN AS A DOCTOR */}
-      {user?.role === 'DOCTOR' && (
-        <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🩺</span>
-            <span>{isAr ? <>🩺 أنت مسجل الدخول حالياً بحساب طبيب (<strong>{user.name}</strong>). أنت تتصفح فضاء المريض الشخصي الخاص بك.</> : <>Vous êtes actuellement connecté avec un compte Médecin (<strong>{user.name}</strong>). Vous consultez votre espace patient personnel.</>}</span>
+      {/* PRACTITIONER / SECRETARY BANNER IF LOGGED IN AS DOCTOR OR SECRETARY */}
+      {(() => {
+        const upRole = String(user?.role || '').toUpperCase();
+        const isDoc = upRole === 'DOCTOR' || upRole === 'PRATICIEN';
+        const isSec = upRole === 'SECRETAIRE' || upRole === 'SECRETARY';
+        if (!isDoc && !isSec) return null;
+        return (
+          <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">{isSec ? '👩‍💼' : '🩺'}</span>
+              <span>
+                {isSec
+                  ? (isAr
+                      ? <>أنتِ مسجلة الدخول حالياً بحساب سكرتارية العيادة (<strong>{user.name}</strong>).</>
+                      : <>Vous êtes connecté(e) avec un compte Secrétariat (<strong>{user.name}</strong>). Retournez à votre espace de travail pour gérer l'agenda et l'accueil.</>)
+                  : (isAr
+                      ? <>🩺 أنت مسجل الدخول حالياً بحساب طبيب (<strong>{user.name}</strong>). أنت تتصفح فضاء المريض الشخصي الخاص بك.</>
+                      : <>Vous êtes actuellement connecté avec un compte Médecin (<strong>{user.name}</strong>). Vous consultez votre espace patient personnel.</>)}
+              </span>
+            </div>
+            <Link
+              to="/doctor/dashboard"
+              className="px-3.5 py-1.5 rounded-xl bg-[#0086cd] text-white hover:bg-[#0073af] transition-all whitespace-nowrap active:scale-95 text-center"
+            >
+              {isSec
+                ? (isAr ? 'العودة إلى فضاء السكرتارية ‹' : 'Retour à mon Espace Secrétariat ›')
+                : (isAr ? 'الانتقال إلى فضاء الطبيب ‹' : 'Aller à mon Espace Médecin ›')}
+            </Link>
           </div>
-          <Link
-            to="/doctor/dashboard"
-            className="px-3.5 py-1.5 rounded-xl bg-[#0086cd] text-white hover:bg-[#0073af] transition-all whitespace-nowrap active:scale-95 text-center"
-          >
-            {isAr ? 'الانتقال إلى فضاء الطبيب ‹' : 'Aller à mon Espace Médecin ›'}
-          </Link>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ════════════════ TOP HEADER BAR & GREETING ════════════════ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0c162d] p-5 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
