@@ -451,12 +451,6 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
     return () => { mounted = false; };
   }, [doctor?.id, id]);
 
-  const activeBookingReplacement = useMemo(() => {
-    if (!bookingDateIso || !doctorReplacements.length) return null;
-    const iso = String(bookingDateIso).slice(0, 10);
-    return doctorReplacements.find(r => r.startDate <= iso && r.endDate >= iso) || null;
-  }, [bookingDateIso, doctorReplacements]);
-
   // Booking Modal State
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [bookingSlot, setBookingSlot] = useState('');
@@ -464,6 +458,12 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
   const [checkingSlot, setCheckingSlot] = useState(false);
   const [bookingDateStr, setBookingDateStr] = useState('');
   const [bookingDateIso, setBookingDateIso] = useState('');
+
+  const activeBookingReplacement = useMemo(() => {
+    if (!bookingDateIso || !doctorReplacements.length) return null;
+    const iso = String(bookingDateIso).slice(0, 10);
+    return doctorReplacements.find(r => r.startDate <= iso && r.endDate >= iso) || null;
+  }, [bookingDateIso, doctorReplacements]);
   const [beneficiaryType, setBeneficiaryType] = useState('self');
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
