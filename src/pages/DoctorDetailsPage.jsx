@@ -2527,15 +2527,12 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setCalendarOffset((prev) => prev + 3);
-                      setSelectedDayIdx(0);
-                    }}
-                    className="p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#071322] text-slate-600 dark:text-slate-300 hover:text-[#0086cd] dark:hover:text-cyan-400 hover:border-[#0086cd]/40 hover:bg-cyan-50/50 dark:hover:bg-slate-800 transition-all font-black text-xs flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95"
-                    title={isAr ? 'الأيام التالية' : 'Jours suivants'}
+                    onClick={() => setShowMonthCalendar(true)}
+                    className="p-1.5 rounded-xl border border-[#0086cd]/30 dark:border-cyan-400/30 bg-[#0086cd]/10 dark:bg-cyan-500/15 text-[#0086cd] dark:text-cyan-300 hover:bg-[#0086cd]/20 dark:hover:bg-cyan-500/25 transition-all font-black text-xs flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95"
+                    title={isAr ? 'اختيار تاريخ آخر من التقويم' : 'Choisir une autre date dans le calendrier'}
                   >
-                    <span className="text-base leading-none">{isAr ? '‹' : '›'}</span>
-                    <span className="text-[10px] sm:text-[11px]">{isAr ? 'التالي' : 'Suiv.'}</span>
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span className="text-[10px] sm:text-[11px]">{isAr ? 'آخر' : 'Autre'}</span>
                   </button>
                 </div>
 
