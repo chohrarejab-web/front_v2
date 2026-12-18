@@ -3,7 +3,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Calendar as CalendarIcon, 
   Search, Plus, Zap, Lock, Unlock, Volume2, FileText, Folder, 
   MessageSquare, CheckCircle, Clock, Users, X, Phone, User, Check, History,
-  LayoutGrid, List
+  LayoutGrid, List, Syringe
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
@@ -2491,6 +2491,26 @@ export default function DoctorAgendaTab({
                 <span>{t('doc_btn_finish', 'Terminer Séance')}</span>
               </button>
               )}
+
+              {/* Button 5: Tâche Infirmier / Secrétaire (Médecin uniquement) */}
+              {!isSecretary && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
+                  detail: {
+                    mode: 'TASK',
+                    patientName: activeConsultation?.name || '',
+                    patientPhone: activeConsultation?.phone || activeConsultation?.patientPhone || '',
+                    appointmentId: activeConsultation?.id || activeConsultation?.appointmentId || null
+                  }
+                }))}
+                className="col-span-2 p-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+                title={isAr ? 'إرسال مهمة تمريض أو رسالة إلى السكرتيرة' : 'Envoyer une consigne de soin (injection, TA, pansement...) ou un message au secrétariat'}
+              >
+                <Syringe className="w-3.5 h-3.5" />
+                <span>{isAr ? 'مهمة للممرضة / السكرتيرة' : 'Consigne Infirmier / Secrétaire'}</span>
+              </button>
+              )}
             </div>
               );
             })()}
@@ -2585,6 +2605,23 @@ export default function DoctorAgendaTab({
                           <span className="text-[10px] font-black bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full border border-amber-200">
                             {t('doc_filter_waiting', p.status)}
                           </span>
+                          {!isSecretary && (
+                            <button
+                              type="button"
+                              onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
+                                detail: {
+                                  mode: 'TASK',
+                                  patientName: p.name || '',
+                                  patientPhone: p.phone || '',
+                                  appointmentId: p.appointmentId || p.id || null
+                                }
+                              }))}
+                              className="p-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 cursor-pointer active:scale-95 transition-all"
+                              title={isAr ? 'إسناد مهمة تمريض قبل الفحص (قياس الضغط، السكري...)' : 'Assigner un soin avant visite (TA, glycémie, injection...)'}
+                            >
+                              <Syringe className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={async () => {

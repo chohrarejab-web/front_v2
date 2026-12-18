@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X, Sun, Moon } from 'lucide-react';
+import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X, Sun, Moon, MessageSquare } from 'lucide-react';
 import DayNightToggle from '../common/DayNightToggle';
 import { isMobileApp } from '../../utils/mobilePlatform';
 import { useAuth } from '../../context/AuthContext';
@@ -50,7 +50,16 @@ export default function DoctorHeader({
   const [currentDoctorDelay, setCurrentDoctorDelay] = useState(0);
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [intercomBadge, setIntercomBadge] = useState({ pendingTasks: 0, unreadChat: 0, totalBadge: 0 });
   const [animatingLang, setAnimatingLang] = useState(false);
+
+  useEffect(() => {
+    const onBadge = (e) => {
+      if (e?.detail) setIntercomBadge(e.detail);
+    };
+    window.addEventListener('sahatn:intercom-badge', onBadge);
+    return () => window.removeEventListener('sahatn:intercom-badge', onBadge);
+  }, []);
   const notifRef = useRef(null);
   const doctorSwitcherRef = useRef(null);
   const mobileMode = isMobileApp();
@@ -391,6 +400,27 @@ export default function DoctorHeader({
               <span className="hidden min-[1440px]:inline min-[1600px]:hidden whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
             </Link>
           )}
+
+          {/* Intercom & Nursing Tasks Button (Doctor <-> Secretary/Nurse) */}
+          <button
+            type="button"
+            id="doctor-header-intercom-btn"
+            onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
+              detail: { mode: intercomBadge.pendingTasks > 0 || isSecretary ? 'TASK' : 'CHAT' }
+            }))}
+            className="w-8 h-8 sm:w-auto sm:h-auto p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center gap-1.5 text-teal-200 hover:text-white transition-all relative cursor-pointer shrink-0"
+            title={lang === 'ar' ? 'الإنتركوم ومهام الممرضة' : 'Intercom & Consignes Infirmier (Médecin ↔ Secrétaire)'}
+          >
+            <MessageSquare className="w-4 h-4 shrink-0" />
+            <span className="hidden xl:inline text-xs font-bold whitespace-nowrap">
+              {lang === 'ar' ? 'الإنتركوم' : 'Intercom'}
+            </span>
+            {intercomBadge.totalBadge > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-amber-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
+                {intercomBadge.totalBadge > 9 ? '9+' : intercomBadge.totalBadge}
+              </span>
+            )}
+          </button>
 
           {/* Notifications Bell with Synchronized Live Badge */}
           <div className="relative" ref={notifRef}>

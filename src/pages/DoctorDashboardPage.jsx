@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Shield, Lock, ArrowLeft, Home, LogOut, X } from 'lucide-react';
+import { Shield, Lock, ArrowLeft, Home, LogOut, X, MessageSquare } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useTheme } from '../context/ThemeContext';
@@ -11,6 +11,7 @@ import api from '../services/api';
 import DoctorHeader from '../components/doctor/DoctorHeader';
 import DoctorTabsNav from '../components/doctor/DoctorTabsNav';
 import SecretaryCheckoutBanner from '../components/doctor/SecretaryCheckoutBanner';
+import CabinetIntercomWidget from '../components/doctor/CabinetIntercomWidget';
 import MobileDoctorHub from '../components/doctor/MobileDoctorHub';
 import MobileDoctorProfileSheet from '../components/doctor/MobileDoctorProfileSheet';
 import { DashboardSkeleton } from '../components/common/SkeletonLoader';
@@ -690,7 +691,14 @@ export default function DoctorDashboardPage() {
           <h1 className="text-sm font-black text-white truncate flex-1 text-center">
             {mobileSectionTitles[activeTab] || ''}
           </h1>
-          <div className="w-16 shrink-0" />
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', { detail: { mode: isSecretary ? 'TASK' : 'CHAT' } }))}
+            className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0 cursor-pointer"
+            title={isAr ? 'الإنتركوم ومهام الممرضة' : 'Intercom & Soins'}
+          >
+            <MessageSquare className="w-4 h-4" />
+          </button>
         </header>
       ) : (
         <DoctorHeader
@@ -756,6 +764,14 @@ export default function DoctorDashboardPage() {
 
         {/* ════════ LIVE DOCTOR -> SECRETARY CHECKOUT HANDOFF ("À Encaisser") ════════ */}
         <SecretaryCheckoutBanner doctorId={doctorId} isSecretary={isSecretary} />
+
+        {/* ════════ CABINET INTERCOM & NURSING TASKS (Médecin <-> Secrétaire / Infirmier) ════════ */}
+        <CabinetIntercomWidget
+          doctorId={doctorId}
+          isSecretary={isSecretary}
+          currentPatient={currentPatient}
+          appointments={appointments}
+        />
 
         {/* ════════ ACTIVE TAB CONTENT ════════ */}
         <Suspense fallback={<DashboardSkeleton compact />}>

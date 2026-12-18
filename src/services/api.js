@@ -409,7 +409,27 @@ export const api = {
       body: JSON.stringify({ paymentMode, secretaryActs })
     }),
   deleteSecretaryCheckout: (id) =>
-    apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Cabinet Intercom & Nursing Tasks (Doctor <-> Secretary / Nurse real-time)
+  getCabinetIntercom: (doctorId) => {
+    const qs = doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : '';
+    return apiRequest(`/api/secretary/intercom${qs}`);
+  },
+  createCabinetIntercomItem: (payload) =>
+    apiRequest('/api/secretary/intercom', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  updateCabinetIntercomStatus: (id, status = 'DONE', secretaryNote = undefined) =>
+    apiRequest(`/api/secretary/intercom/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(
+        secretaryNote !== undefined ? { status, secretaryNote } : { status }
+      )
+    }),
+  deleteCabinetIntercomItem: (id) =>
+    apiRequest(`/api/secretary/intercom/${encodeURIComponent(id)}`, { method: 'DELETE' })
 };
 
 export default api;
