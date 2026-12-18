@@ -10,6 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSocket } from '../context/SocketContext';
 import { INITIAL_DOCTORS, GOVERNORATES_AR, SPECIALTIES, getDoctorCoordinates } from '../data/tunisiaData';
 import { Camera, Edit2 } from 'lucide-react';
+import { hasActiveDelay, isUnspecifiedDelay, formatDelayDuration } from '../utils/delayFormat';
 import DoctorProfileModal, { formatTunisianPhone } from '../components/doctor/DoctorProfileModal';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
 import { useRealtimeTranslation, useTranslatedList, resolveMedicalTerm, translateText, isArabicText } from '../services/translator';
@@ -2318,11 +2319,15 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                 </p>
 
                 {/* Real-time Delay Synchronization Status (only shown when doctor reports a delay) */}
-                {delayMinutes > 0 && (
+                {hasActiveDelay(delayMinutes) && (
                   <div className="pt-1 flex items-center justify-center">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 animate-in fade-in">
                       <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                      <span>{isAr ? `⏱️ تأخير بالعيادة اليوم: +${delayMinutes} دقيقة` : `⏱️ Retard estimé au cabinet : +${delayMinutes} min`}</span>
+                      <span>
+                        {isUnspecifiedDelay(delayMinutes)
+                          ? (isAr ? '⏳ يوجد تأخير بالعيادة حالياً (بدون مدة محددة)' : '⏳ Retard en cours au cabinet (durée non précisée)')
+                          : (isAr ? `⏱️ تأخير بالعيادة اليوم: ${formatDelayDuration(delayMinutes, true)}` : `⏱️ Retard estimé au cabinet : ${formatDelayDuration(delayMinutes, false)}`)}
+                      </span>
                     </span>
                   </div>
                 )}

@@ -10,6 +10,7 @@ import {
   formatExactNotificationTime
 } from '../../locales/notificationTranslator';
 import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
+import { hasActiveDelay, formatDelayDuration } from '../../utils/delayFormat';
 import DoctorBrandLogo from './DoctorBrandLogo';
 
 function resolveDoctorAvatar(avatar) {
@@ -246,9 +247,9 @@ export default function MobileDoctorHub({
             onClick={() => onSelectTab('retard')}
             className="flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform cursor-pointer"
           >
-            <Clock className={`w-4 h-4 ${delayMinutes > 0 ? 'text-amber-500' : 'text-emerald-500'}`} />
-            <span className={`text-lg font-black leading-none ${delayMinutes > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-              {delayMinutes > 0 ? `+${delayMinutes}m` : (isAr ? 'في الموعد' : "À l'heure")}
+            <Clock className={`w-4 h-4 ${hasActiveDelay(delayMinutes) ? 'text-amber-500' : 'text-emerald-500'}`} />
+            <span className={`text-lg font-black leading-none ${hasActiveDelay(delayMinutes) ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+              {hasActiveDelay(delayMinutes) ? formatDelayDuration(delayMinutes, isAr, { compact: true }) : (isAr ? 'في الموعد' : "À l'heure")}
             </span>
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
               {isAr ? 'حالة العيادة' : 'Statut'}

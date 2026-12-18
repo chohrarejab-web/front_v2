@@ -182,7 +182,7 @@ export const api = {
   // Queue
   getQueue: (doctorId) => apiRequest(`/api/queue${doctorId ? `?doctorId=${doctorId}` : ''}`),
   callNextPatient: (doctorId) => apiRequest(`/api/queue/call-next`, { method: 'POST', body: JSON.stringify({ doctorId }) }),
-  setDelay: (doctorId, minutes) => apiRequest('/api/queue/delay', { method: 'POST', body: JSON.stringify({ doctorId, minutes }) }),
+  setDelay: (doctorId, minutes, options = {}) => apiRequest('/api/queue/delay', { method: 'POST', body: JSON.stringify({ doctorId, minutes, ...options }) }),
 
   // Patient
   getPatientProfile: (params = {}) => {

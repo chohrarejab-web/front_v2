@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { hasActiveDelay, isUnspecifiedDelay, formatDelayDuration } from '../utils/delayFormat';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -1129,9 +1130,11 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                 <span className="text-emerald-300 text-[11px] font-bold">
                   {!activeDocId
                     ? (isAr ? '⚪ غير مرتبط بقاعة انتظار حالياً' : "⚪ Aucune file d'attente active")
-                    : delayMinutes > 0
-                      ? (isAr ? `⏱️ التأخير المقدر: +${delayMinutes} دقيقة` : `⏱️ Retard estimé: +${delayMinutes} min`)
-                      : (isAr ? '🟢 في الموعد المحدد (بدون تأخير)' : "🟢 À l'heure (Aucun retard)")}
+                    : isUnspecifiedDelay(delayMinutes)
+                      ? (isAr ? '⏳ يوجد تأخير في العيادة (بدون مدة محددة)' : '⏳ Retard en cours au cabinet (durée non précisée)')
+                      : hasActiveDelay(delayMinutes)
+                        ? (isAr ? `⏱️ التأخير المقدر: ${formatDelayDuration(delayMinutes, true)}` : `⏱️ Retard estimé: ${formatDelayDuration(delayMinutes, false)}`)
+                        : (isAr ? '🟢 في الموعد المحدد (بدون تأخير)' : "🟢 À l'heure (Aucun retard)")}
                 </span>
               </div>
             </div>

@@ -10,6 +10,7 @@ import { useSocket } from '../../context/SocketContext';
 import api from '../../services/api';
 import TunisianPhoneInput from '../common/TunisianPhoneInput';
 import { resolveActName, resolveCnamRegime } from '../../utils/i18nHelper';
+import { hasActiveDelay, isUnspecifiedDelay, formatDelayDuration } from '../../utils/delayFormat';
 import { ENABLE_TELECONSULTATION } from '../../config/features';
 import CompleteSessionModal from './CompleteSessionModal';
 
@@ -2197,7 +2198,7 @@ export default function DoctorAgendaTab({
         <div 
           onClick={() => onSelectTab && onSelectTab('retard')}
           className={`bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border shadow-xs flex flex-col justify-between cursor-pointer group hover:border-teal-400 dark:hover:border-teal-600 transition-colors ${
-            doctorDelay > 0 
+            hasActiveDelay(doctorDelay)
               ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/20' 
               : 'border-teal-100 dark:border-slate-800'
           }`}
@@ -2208,28 +2209,38 @@ export default function DoctorAgendaTab({
               {isAr ? 'التأخير' : t('doc_stat_estimated_delay', 'DÉCALAGE')}
             </span>
             <span className={`text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 ${
-              doctorDelay > 0
+              hasActiveDelay(doctorDelay)
                 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
                 : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
             }`}>
-              {doctorDelay > 0
-                ? (isAr ? `+${doctorDelay} دق` : `+${doctorDelay} min`)
+              {hasActiveDelay(doctorDelay)
+                ? formatDelayDuration(doctorDelay, isAr, { compact: true })
                 : (isAr ? '● في الموعد' : t('doc_stat_on_time', "● À l'heure"))}
             </span>
           </div>
           <div className="my-1.5 sm:my-2">
             <div className={`text-2xl sm:text-3xl font-black leading-tight ${
-              doctorDelay > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[#00A896]'
+              hasActiveDelay(doctorDelay) ? 'text-amber-600 dark:text-amber-400' : 'text-[#00A896]'
             }`}>
-              {doctorDelay > 0 ? `+${doctorDelay}` : 0}{' '}
-              <span className="text-sm sm:text-lg font-bold">{isAr ? 'دق' : t('doc_min', 'min')}</span>
+              {isUnspecifiedDelay(doctorDelay) ? (
+                <span className="text-lg sm:text-xl">{isAr ? '⏳ تأخير' : '⏳ En retard'}</span>
+              ) : doctorDelay >= 60 ? (
+                <span>{formatDelayDuration(doctorDelay, isAr)}</span>
+              ) : (
+                <>
+                  {doctorDelay > 0 ? `+${doctorDelay}` : 0}{' '}
+                  <span className="text-sm sm:text-lg font-bold">{isAr ? 'دق' : t('doc_min', 'min')}</span>
+                </>
+              )}
             </div>
           </div>
           <div className="flex items-center justify-between">
             <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {doctorDelay > 0
-                ? (isAr ? 'تم إعلام المرضى' : 'Signalé aux patients')
-                : (isAr ? 'العيادة في الوقت المحدد' : t('doc_stat_delay_sync', 'Flux synchronisé'))}
+              {isUnspecifiedDelay(doctorDelay)
+                ? (isAr ? 'مدة غير محددة' : 'Durée non précisée')
+                : hasActiveDelay(doctorDelay)
+                  ? (isAr ? 'تم إعلام المرضى' : 'Signalé aux patients')
+                  : (isAr ? 'العيادة في الوقت المحدد' : t('doc_stat_delay_sync', 'Flux synchronisé'))}
             </p>
             <span className="hidden sm:inline text-[10px] text-teal-600 dark:text-teal-400 font-extrabold opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
               {isAr ? 'تعديل ➔' : 'Gérer ➔'}

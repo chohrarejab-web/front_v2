@@ -10,6 +10,7 @@ import MobileDoctorProfileSheet from './MobileDoctorProfileSheet';
 import DoctorBrandLogo from './DoctorBrandLogo';
 import api from '../../services/api';
 import { resolveDoctorNotificationTarget } from '../../utils/notificationRouter';
+import { hasActiveDelay, formatDelayDuration } from '../../utils/delayFormat';
 
 const DoctorProfileModal = lazy(() => import('./DoctorProfileModal'));
 import {
@@ -655,14 +656,14 @@ export default function DoctorHeader({
               onClick={() => onSelectTab && onSelectTab('retard')}
               title={lang === 'ar' ? 'تعديل تأخير العيادة' : 'Modifier le retard / décalage du cabinet'}
               className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer hover:scale-105 active:scale-95 transition-all ${
-                currentDoctorDelay > 0
+                hasActiveDelay(currentDoctorDelay)
                   ? 'bg-amber-500/25 text-amber-300 border border-amber-500/50 hover:bg-amber-500/35'
                   : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
               }`}
             >
-              {lang === 'ar'
-                ? (currentDoctorDelay > 0 ? `⏱️ +${currentDoctorDelay} دق` : '🟢 في الموعد')
-                : (currentDoctorDelay > 0 ? `⏱️ +${currentDoctorDelay} min` : "🟢 À l'heure")}
+              {hasActiveDelay(currentDoctorDelay)
+                ? `⏱️ ${formatDelayDuration(currentDoctorDelay, lang === 'ar', { compact: true })}`
+                : (lang === 'ar' ? '🟢 في الموعد' : "🟢 À l'heure")}
             </button>
           </div>
 
