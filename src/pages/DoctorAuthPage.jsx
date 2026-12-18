@@ -92,6 +92,7 @@ export default function DoctorAuthPage() {
   const photoInputRef = useRef(null);
 
   const [signupErrors, setSignupErrors] = useState({});
+  const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupLoading, setSignupLoading] = useState(false);
 
   // --- SIGNIN FORM FIELDS (clean empty inputs — no prefilled credentials) ---
@@ -404,6 +405,12 @@ trailer
     const hasAnyDoc = Boolean(docFiles.diploma.name || docFiles.idCard.name || docFiles.ordrePaper.name || cvFileName);
     if (!hasAnyDoc) {
       errors.cv = "Documents manquants ! Veuillez téléverser vos justificatifs (1. Diplôme, 2. Pièce d'Identité, 3. Attestation d'inscription à l'Ordre).";
+    }
+
+    if (!signupTermsAccepted) {
+      errors.terms = lang === 'ar'
+        ? 'يرجى الموافقة على شروط الاستخدام وسياسة الخصوصية (INPDP) للمتابعة.'
+        : "Veuillez accepter les Conditions d'utilisation et la Politique de confidentialité (INPDP) pour valider votre demande.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -1715,6 +1722,74 @@ trailer
                         className="hidden"
                         onChange={handleCvChange}
                       />
+                    </div>
+
+                    {/* Required Terms & Privacy Consent (Unchecked by default) */}
+                    <div className="space-y-1.5 pt-1">
+                      <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          id="doctor-signup-terms"
+                          checked={signupTermsAccepted}
+                          onChange={(e) => {
+                            setSignupTermsAccepted(e.target.checked);
+                            if (e.target.checked) {
+                              setSignupErrors((prev) => ({ ...prev, terms: null }));
+                            }
+                          }}
+                          className="mt-0.5 w-4 h-4 rounded accent-[#00A896] shrink-0 cursor-pointer"
+                        />
+                        <span className="leading-snug">
+                          {lang === 'ar' ? (
+                            <>
+                              أوافق على{' '}
+                              <a
+                                href="/legal/terms"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#0086cd] font-bold underline"
+                              >
+                                شروط الاستخدام
+                              </a>
+                              {' '}و{' '}
+                              <a
+                                href="/legal/privacy"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#0086cd] font-bold underline"
+                              >
+                                سياسة الخصوصية (INPDP)
+                              </a>.
+                            </>
+                          ) : (
+                            <>
+                              J’accepte les{' '}
+                              <a
+                                href="/legal/terms"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#0086cd] font-bold underline"
+                              >
+                                Conditions d’utilisation
+                              </a>
+                              {' '}et la{' '}
+                              <a
+                                href="/legal/privacy"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#0086cd] font-bold underline"
+                              >
+                                Politique de confidentialité (INPDP)
+                              </a>.
+                            </>
+                          )}
+                        </span>
+                      </label>
+                      {signupErrors.terms && (
+                        <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-[11px] font-bold">
+                          ⚠️ {signupErrors.terms}
+                        </div>
+                      )}
                     </div>
 
                     {/* CTA Button */}

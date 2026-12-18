@@ -62,7 +62,7 @@ export default function LoginModal({
   const [signupPhone, setSignupPhone] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupShowPass, setSignupShowPass] = useState(false);
-  const [signupTermsAccepted, setSignupTermsAccepted] = useState(true);
+  const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupError, setSignupError] = useState('');
   const [signupLoading, setSignupLoading] = useState(false);
 
@@ -88,6 +88,7 @@ export default function LoginModal({
     if (!isModalOpen) {
       setError('');
       setSignupError('');
+      setSignupTermsAccepted(false);
       setRequires2FA(false);
       setTwoFactorError('');
       setTwoFactorCode('');
