@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
@@ -52,6 +52,7 @@ export default function BookingMonthCalendarModal({
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const touchStartXRef = useRef(null);
 
   // Sync displayed month to the currently selected date when opened
   useEffect(() => {
@@ -67,6 +68,41 @@ export default function BookingMonthCalendarModal({
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
   }, [isOpen, selectedDateIso, today]);
+
+  // Lock background scroll & intercept Android hardware Back button (Capacitor) + Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    let capBackListener = null;
+    import('@capacitor/app')
+      .then(({ App }) => {
+        if (App && typeof App.addListener === 'function') {
+          return App.addListener('backButton', () => {
+            onClose();
+          });
+        }
+        return null;
+      })
+      .then((handle) => {
+        capBackListener = handle;
+      })
+      .catch(() => {});
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      if (capBackListener && typeof capBackListener.remove === 'function') {
+        capBackListener.remove();
+      }
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -90,6 +126,28 @@ export default function BookingMonthCalendarModal({
       setViewMonth(0);
     } else {
       setViewMonth((m) => m + 1);
+    }
+  };
+
+  // Horizontal swipe gesture for native month switching (RTL-aware)
+  const handleTouchStart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      touchStartXRef.current = e.touches[0].clientX;
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartXRef.current === null || !e.changedTouches?.length) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(deltaX) < 48) return;
+    const swipedLeft = deltaX < 0;
+    if (isAr) {
+      if (swipedLeft) handlePrevMonth();
+      else handleNextMonth();
+    } else {
+      if (swipedLeft) handleNextMonth();
+      else handlePrevMonth();
     }
   };
 
@@ -135,10 +193,20 @@ export default function BookingMonthCalendarModal({
     onClose();
   };
 
-  const handleJumpToday = () => {
-    onSelectDate(0, todayIso);
+  const handleQuickJump = (offsetDays) => {
+    const target = new Date(today);
+    target.setDate(target.getDate() + offsetDays);
+    const iso = toIsoLocal(target.getFullYear(), target.getMonth(), target.getDate());
+    onSelectDate(offsetDays, iso);
     onClose();
   };
+
+  const quickChips = [
+    { offset: 0, label: isAr ? 'اليوم' : "Aujourd'hui" },
+    { offset: 1, label: isAr ? 'غداً' : 'Demain' },
+    { offset: 7, label: isAr ? 'الأسبوع القادم' : 'Semaine pro.' },
+    { offset: 14, label: isAr ? 'بعد أسبوعين' : 'Dans 2 sem.' }
+  ];
 
   const monthLabel = `${(isAr ? MONTHS_AR : MONTHS_FR)[viewMonth]} ${viewYear}`;
   const weekdays = isAr ? WEEKDAYS_AR : WEEKDAYS_FR;
@@ -151,7 +219,9 @@ export default function BookingMonthCalendarModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 pb-7 space-y-4 text-slate-900 dark:text-slate-100"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain bg-white dark:bg-[#0c1a2e] rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-4 text-slate-900 dark:text-slate-100"
       >
         {/* Mobile grab handle */}
         <div className="sm:hidden flex justify-center -mt-1.5 mb-0.5" aria-hidden="true">
@@ -169,18 +239,32 @@ export default function BookingMonthCalendarModal({
                 {isAr ? 'اختر تاريخ الموعد' : 'Choisir une date'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isAr ? 'انقر على أي يوم لعرض المواعيد المتاحة' : 'Cliquez sur un jour pour voir ses créneaux'}
+                {isAr ? 'اسحب لتغيير الشهر أو انقر على أي يوم' : 'Glissez pour changer de mois ou touchez un jour'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer active:scale-95"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Quick Jump Chips (1-tap shortcuts) */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {quickChips.map((chip) => (
+            <button
+              key={chip.offset}
+              type="button"
+              onClick={() => handleQuickJump(chip.offset)}
+              className="py-2 px-1.5 rounded-xl bg-slate-50 dark:bg-[#071322] hover:bg-[#0086cd]/10 dark:hover:bg-cyan-500/15 border border-slate-200/80 dark:border-slate-800 hover:border-[#0086cd]/40 text-[11px] font-black text-slate-700 dark:text-slate-200 hover:text-[#0086cd] dark:hover:text-cyan-300 cursor-pointer active:scale-95 transition-all truncate"
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
 
         {/* Month Switcher */}
@@ -189,7 +273,7 @@ export default function BookingMonthCalendarModal({
             type="button"
             onClick={handlePrevMonth}
             disabled={isPrevDisabled}
-            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-[#0086cd] disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-all"
+            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-[#0086cd] disabled:opacity-30 disabled:pointer-events-none cursor-pointer active:scale-95 transition-all"
             aria-label={isAr ? 'الشهر السابق' : 'Mois précédent'}
           >
             {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -202,7 +286,7 @@ export default function BookingMonthCalendarModal({
           <button
             type="button"
             onClick={handleNextMonth}
-            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-[#0086cd] cursor-pointer transition-all"
+            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-[#0086cd] cursor-pointer active:scale-95 transition-all"
             aria-label={isAr ? 'الشهر التالي' : 'Mois suivant'}
           >
             {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -221,11 +305,11 @@ export default function BookingMonthCalendarModal({
           ))}
         </div>
 
-        {/* Month Grid */}
-        <div className="grid grid-cols-7 gap-1.5">
+        {/* Month Grid (Thumb-friendly 44px tap targets) */}
+        <div className="grid grid-cols-7 gap-1.5 select-none">
           {cells.map((cell, idx) => {
             if (!cell) {
-              return <div key={`blank-${idx}`} className="h-10" />;
+              return <div key={`blank-${idx}`} className="h-11" />;
             }
             const isRestOrLeave = cell.isClosed || cell.onLeave;
             return (
@@ -234,13 +318,13 @@ export default function BookingMonthCalendarModal({
                 type="button"
                 disabled={cell.isPast}
                 onClick={() => handlePickCell(cell)}
-                className={`relative h-10 rounded-xl text-xs font-black flex flex-col items-center justify-center transition-all ${
+                className={`relative h-11 rounded-xl text-xs sm:text-sm font-black flex flex-col items-center justify-center transition-all ${
                   cell.isPast
                     ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
                     : cell.isSelected
                       ? 'bg-[#0086cd] text-white shadow-md shadow-cyan-500/30 ring-2 ring-cyan-300/60 cursor-pointer'
                       : isRestOrLeave
-                        ? 'bg-rose-50/80 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/60 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer'
+                        ? 'bg-rose-50/80 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/60 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer active:scale-95'
                         : 'bg-slate-50 dark:bg-[#071322] text-slate-800 dark:text-slate-100 border border-slate-200/70 dark:border-slate-800 hover:border-[#0086cd] hover:bg-cyan-50/60 dark:hover:bg-slate-800 cursor-pointer active:scale-95'
                 } ${cell.isToday && !cell.isSelected ? 'ring-2 ring-[#0086cd]/60' : ''}`}
                 title={
@@ -274,32 +358,22 @@ export default function BookingMonthCalendarModal({
           })}
         </div>
 
-        {/* Legend & Jump to Today */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-3 text-slate-500 dark:text-slate-400 font-semibold">
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {isAr ? 'متاح' : 'Ouvert'}
+        {/* Legend */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            {isAr ? 'متاح' : 'Ouvert'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-rose-400" />
+            {isAr ? 'مغلق / عطلة' : 'Fermé / Congé'}
+          </span>
+          {doctorReplacements?.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-indigo-500" />
+              {isAr ? 'معوّض' : 'Remplaçant'}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-rose-400" />
-              {isAr ? 'مغلق / عطلة' : 'Fermé / Congé'}
-            </span>
-            {doctorReplacements?.length > 0 && (
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                {isAr ? 'معوّض' : 'Remplaçant'}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleJumpToday}
-            className="px-3 py-1.5 rounded-xl bg-[#0086cd]/10 hover:bg-[#0086cd]/20 text-[#0086cd] dark:text-cyan-300 font-black cursor-pointer transition-colors"
-          >
-            {isAr ? 'اليوم' : "Aujourd'hui"}
-          </button>
+          )}
         </div>
       </div>
     </div>,
