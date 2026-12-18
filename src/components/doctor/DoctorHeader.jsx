@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X, Sun, Moon, MessageSquare } from 'lucide-react';
+import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X, Sun, Moon, MessageSquare, Syringe } from 'lucide-react';
 import DayNightToggle from '../common/DayNightToggle';
 import { isMobileApp } from '../../utils/mobilePlatform';
 import { useAuth } from '../../context/AuthContext';
@@ -299,7 +299,7 @@ export default function DoctorHeader({
 
   return (
     <header className="w-full max-w-full bg-[#071a2b] dark:bg-[#03111e] text-white border-b border-teal-900/40 px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 transition-colors sticky top-0 z-50 shadow-md select-none">
-      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap min-[1440px]:flex-nowrap items-center justify-start gap-x-2 gap-y-2 sm:gap-2.5">
+      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap xl:flex-nowrap items-center justify-start gap-x-2 gap-y-2 sm:gap-2">
 
         {/* ════════ 1A. BRAND LOGO (Desktop & Mobile Browser only — Row 1 Left) ════════ */}
         {!mobileMode && (
@@ -323,7 +323,7 @@ export default function DoctorHeader({
         )}
 
         {/* ════════ 1B. INTERACTIVE DOCTOR PROFILE (Row 2 Left on phone browser, Row 1 on md+ & mobileMode) ════════ */}
-        <div className={`flex items-center min-w-0 flex-1 min-[1440px]:flex-initial ${mobileMode ? 'order-1' : 'order-4 md:order-2'}`}>
+        <div className={`flex items-center min-w-0 flex-1 xl:flex-initial ${mobileMode ? 'order-1' : 'order-4 md:order-2 xl:order-2'}`}>
           <button
             type="button"
             id="doctor-profile-pic-btn"
@@ -383,9 +383,36 @@ export default function DoctorHeader({
           </button>
         </div>
 
-        {/* ════════ 2. UTILITY CONTROLS: HOME, NOTIFICATIONS, THEME, LANG ════════
-            (Row 1 Right on phone/tablet & mobileMode; Order 4 on 1440px+ desktop) */}
-        <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ms-auto min-[1440px]:ms-0 ${mobileMode ? 'order-2' : 'order-2 md:order-3 min-[1440px]:order-4'}`}>
+        {/* ════════ 2. UTILITY CONTROLS: INTERCOM/SOINS, HOME, NOTIFICATIONS, THEME, LANG ════════
+            (Row 1 Right on phone/tablet & mobileMode; Order 4 Right on xl+ desktop) */}
+        <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ms-auto xl:ms-0 ${mobileMode ? 'order-2' : 'order-2 md:order-3 xl:order-4'}`}>
+
+          {/* Prominent Secretary / Nursing Tasks & Intercom Button (High visibility for new doctors) */}
+          <button
+            type="button"
+            id="doctor-header-intercom-btn"
+            onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
+              detail: { mode: intercomBadge.pendingTasks > 0 || isSecretary ? 'TASK' : 'TASK' }
+            }))}
+            className="h-8 sm:h-auto px-2 sm:px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 border border-amber-300/60 flex items-center justify-center gap-1.5 text-white font-black shadow-md shadow-amber-500/25 transition-all active:scale-95 relative cursor-pointer shrink-0"
+            title={isSecretary
+              ? (lang === 'ar' ? 'تعليمات الطبيب ومهام التمريض والرسائل' : 'Consignes du médecin, soins infirmiers & chat direct')
+              : (lang === 'ar' ? 'إرسال مهمة تمريض أو رسالة إلى السكرتيرة' : 'Envoyer une consigne de soin ou un message à la secrétaire / infirmière')}
+          >
+            <Syringe className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline text-[11px] sm:text-xs font-black whitespace-nowrap">
+              {isSecretary
+                ? (lang === 'ar' ? 'مهام الطبيب' : 'Consignes')
+                : (lang === 'ar' ? 'السكرتيرة' : 'Secrétariat')}
+            </span>
+            {intercomBadge.totalBadge > 0 ? (
+              <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 bg-rose-600 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-sm ring-2 ring-[#071a2b] animate-pulse">
+                {intercomBadge.totalBadge > 9 ? '9+' : intercomBadge.totalBadge}
+              </span>
+            ) : (
+              <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse shrink-0" />
+            )}
+          </button>
 
           {/* Button: Return to Public Landing Page (hidden in mobile app since bottom tab bar has Accueil) */}
           {!mobileMode && (
@@ -396,31 +423,9 @@ export default function DoctorHeader({
               title={lang === 'ar' ? "العودة إلى الصفحة الرئيسية للموقع Maw3idi" : "Retour à la page d'accueil principale Maw3idi"}
             >
               <Home className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-              <span className="hidden min-[1600px]:inline whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil Maw3idi'}</span>
-              <span className="hidden min-[1440px]:inline min-[1600px]:hidden whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
+              <span className="hidden 2xl:inline whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
             </Link>
           )}
-
-          {/* Intercom & Nursing Tasks Button (Doctor <-> Secretary/Nurse) */}
-          <button
-            type="button"
-            id="doctor-header-intercom-btn"
-            onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
-              detail: { mode: intercomBadge.pendingTasks > 0 || isSecretary ? 'TASK' : 'CHAT' }
-            }))}
-            className="w-8 h-8 sm:w-auto sm:h-auto p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center gap-1.5 text-teal-200 hover:text-white transition-all relative cursor-pointer shrink-0"
-            title={lang === 'ar' ? 'الإنتركوم ومهام الممرضة' : 'Intercom & Consignes Infirmier (Médecin ↔ Secrétaire)'}
-          >
-            <MessageSquare className="w-4 h-4 shrink-0" />
-            <span className="hidden xl:inline text-xs font-bold whitespace-nowrap">
-              {lang === 'ar' ? 'الإنتركوم' : 'Intercom'}
-            </span>
-            {intercomBadge.totalBadge > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-amber-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
-                {intercomBadge.totalBadge > 9 ? '9+' : intercomBadge.totalBadge}
-              </span>
-            )}
-          </button>
 
           {/* Notifications Bell with Synchronized Live Badge */}
           <div className="relative" ref={notifRef}>
@@ -619,13 +624,13 @@ export default function DoctorHeader({
           )}
         </div>
 
-        {/* ════════ 2B. LOGOUT BUTTON (Row 2 Right on phone browser, inline Right on md+ & 1440px+) ════════ */}
+        {/* ════════ 2B. LOGOUT BUTTON (Row 2 Right on phone browser, inline Right on md+ & xl+) ════════ */}
         {!mobileMode && (
           <button
             type="button"
             onClick={handleLogout}
             id="doctor-header-logout-btn"
-            className="bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0 whitespace-nowrap order-5 md:order-4 min-[1440px]:order-5"
+            className="bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0 whitespace-nowrap order-5 md:order-4 xl:order-5"
             title={t('doc_logout', "Déconnexion de l'espace praticien")}
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -634,9 +639,9 @@ export default function DoctorHeader({
         )}
 
         {/* ════════ 3. CENTER: CABINET STATUS & CALL NEXT ════════
-            (Row 3 on phone browser, Row 2 on tablet/mobileMode, Center on 1440px+ desktop) */}
-        <div className={`w-full min-[1440px]:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-2.5 bg-[#0c2238] dark:bg-[#071727] px-2.5 sm:px-3 py-1.5 rounded-2xl border border-teal-900/50 shadow-inner shrink-0 ${mobileMode ? 'order-3' : 'order-6 min-[1440px]:order-3 min-[1440px]:mx-auto'}`}>
-          <div className="flex items-center flex-wrap gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold text-slate-300 min-w-0 flex-1 min-[1440px]:flex-initial">
+            (Row 3 on phone browser, Row 2 on tablet/mobileMode, Center on xl+ desktop) */}
+        <div className={`w-full xl:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-2.5 bg-[#0c2238] dark:bg-[#071727] px-2.5 sm:px-3 py-1.5 rounded-2xl border border-teal-900/50 shadow-inner shrink-0 ${mobileMode ? 'order-3' : 'order-6 md:order-6 xl:order-3 xl:mx-auto'}`}>
+          <div className="flex items-center flex-wrap gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold text-slate-300 min-w-0 flex-1 xl:flex-initial">
             <span className="inline-flex items-center gap-1.5 min-w-0">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
               <span className="sm:hidden truncate max-w-[140px]">{compactCabinetText}</span>
