@@ -261,9 +261,9 @@ export default function MobileAppHome({ onOpenLogin }) {
         </form>
       </div>
 
-      {/* MAIN CONTENT WITH STRICT 24px VERTICAL RHYTHM */}
-      <div className="px-4 pt-5 space-y-6">
-        {/* 2. SMART CONTEXTUAL CARD (Next Appointment / Doctor Hub / Patient Shortcut) */}
+      {/* MAIN CONTENT — CLEAN, AIRY NATIVE MOBILE LAYOUT */}
+      <div className="px-4 pt-4 space-y-5 pb-4">
+        {/* 2. SMART CONTEXTUAL CARD (Only shown when actionable: Doctor Hub or Next Appointment) */}
         {isDoctor ? (
           <button
             type="button"
@@ -324,67 +324,14 @@ export default function MobileAppHome({ onOpenLogin }) {
               </span>
             </div>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              if (isAuthenticated) navigate('/patient/dashboard');
-              else if (onOpenLogin) onOpenLogin();
-              else navigate('/patient/dashboard');
-            }}
-            className="w-full bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 active:scale-[0.99] transition-transform text-start cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 text-[#0086cd] flex items-center justify-center shrink-0">
-                <CalendarCheck className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-black text-slate-900 dark:text-white truncate">
-                  {isAr ? 'مواعيدي ومتابعة الدور المباشر' : 'Mes rendez-vous & suivi en direct'}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-                  {isAuthenticated
-                    ? (isAr ? 'لا توجد مواعيد قادمة حالياً' : 'Aucun rendez-vous à venir')
-                    : (isAr ? 'سجّل الدخول لإدارة مواعيدك وتذاكرك' : 'Connectez-vous pour suivre vos tickets')}
-                </div>
-              </div>
-            </div>
-            <ArrowIcon className="w-4 h-4 text-slate-400 shrink-0" />
-          </button>
-        )}
+        ) : null}
 
-        {/* 3. UNIFORM VECTOR ICON SPECIALTY GRID (7 TOP + "+ TOUT" SHEET) */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-black text-slate-900 dark:text-white">
-                {isAr ? 'الاختصاصات الطبية' : 'Spécialités médicales'}
-              </h2>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {isAr ? 'اختر اختصاصاً للبحث الفوري' : 'Trouvez un spécialiste en 1 clic'}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2.5">
-            {QUICK_SPECIALTIES.map(({ id, Icon, fr, ar, badge }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleSpecialtyTap(id)}
-                className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-2 shadow-2xs active:scale-95 transition-transform cursor-pointer"
-              >
-                <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${badge}`}>
-                  <Icon className="w-5 h-5 stroke-[2.2]" />
-                </span>
-                <span className="text-[10.5px] font-extrabold text-slate-800 dark:text-slate-100 text-center leading-tight line-clamp-1">
-                  {isAr ? ar : fr}
-                </span>
-              </button>
-            ))}
-
-            {/* 8th tile: All Specialties Sheet Trigger */}
+        {/* 3. SINGLE-ROW HORIZONTAL SPECIALTY STRIP */}
+        <section className="space-y-2.5 -mx-4">
+          <div className="px-4 flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900 dark:text-white">
+              {isAr ? 'الاختصاصات' : 'Spécialités'}
+            </h2>
             <button
               type="button"
               onClick={() => {
@@ -392,13 +339,42 @@ export default function MobileAppHome({ onOpenLogin }) {
                 setSpecialtySearch('');
                 setSpecialtySheetOpen(true);
               }}
-              className="bg-white dark:bg-[#0c1a2e] border border-dashed border-cyan-300 dark:border-cyan-800 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-2 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+              className="text-xs font-extrabold text-[#0086cd] dark:text-cyan-400 inline-flex items-center gap-0.5 cursor-pointer"
             >
-              <span className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#0086cd] dark:text-cyan-400 flex items-center justify-center">
-                <LayoutGrid className="w-5 h-5 stroke-[2.2]" />
-              </span>
-              <span className="text-[10.5px] font-extrabold text-[#0086cd] dark:text-cyan-400 text-center leading-tight">
-                {isAr ? 'الكل +' : 'Tout +'}
+              <span>{isAr ? 'الكل' : 'Toutes'}</span>
+              <ArrowIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-4 pb-1">
+            {QUICK_SPECIALTIES.map(({ id, Icon, fr, ar, badge }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSpecialtyTap(id)}
+                className="shrink-0 bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3 py-2 flex items-center gap-2 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+              >
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${badge}`}>
+                  <Icon className="w-3.5 h-3.5 stroke-[2.2]" />
+                </span>
+                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                  {isAr ? ar : fr}
+                </span>
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setSpecialtySearch('');
+                setSpecialtySheetOpen(true);
+              }}
+              className="shrink-0 bg-cyan-50/70 dark:bg-cyan-950/40 border border-dashed border-cyan-300 dark:border-cyan-800 rounded-2xl px-3 py-2 flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+            >
+              <LayoutGrid className="w-4 h-4 text-[#0086cd] dark:text-cyan-400" />
+              <span className="text-xs font-extrabold text-[#0086cd] dark:text-cyan-400 whitespace-nowrap">
+                {isAr ? 'المزيد +' : 'Plus +'}
               </span>
             </button>
           </div>
@@ -527,248 +503,60 @@ export default function MobileAppHome({ onOpenLogin }) {
           )}
         </section>
 
-        {/* 5. QUICK SERVICES GRID (2x2) */}
-        <section className="cv-section space-y-3">
-          <div>
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">
-              {isAr ? 'خدمات سريعة' : 'Services rapides'}
-            </h2>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {isAr ? 'وصول فوري لأهم خدمات موعدي' : 'Accès direct aux outils essentiels'}
-            </p>
-          </div>
+        {/* 5. SLIM 1-ROW QUICK SHORTCUTS (Map + QR Prescription) */}
+        <section className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              const params = new URLSearchParams({ map: '1' });
+              if (selectedCity) params.set('city', selectedCity);
+              navigate(`/search?${params.toString()}`);
+            }}
+            className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3.5 py-3 flex items-center gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center shrink-0">
+              <Map className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-black text-slate-800 dark:text-white truncate">
+              {isAr ? 'الخريطة' : 'Carte'}
+            </span>
+          </button>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                const params = new URLSearchParams({ map: '1' });
-                if (selectedCity) params.set('city', selectedCity);
-                navigate(`/search?${params.toString()}`);
-              }}
-              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center">
-                <Map className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
-                  {isAr ? 'البحث بالخريطة' : 'Carte interactive'}
-                </div>
-                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                  {isAr ? 'أطباء قريبون منك' : 'Praticiens près de vous'}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                navigate('/search?sos=1');
-              }}
-              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <ShieldAlert className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
-                  {isAr ? 'طوارئ SOS' : 'Urgences & Garde'}
-                </div>
-                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                  {isAr ? 'أقرب طبيب متاح الآن' : 'Disponibilité immédiate'}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                const params = new URLSearchParams({ cnam: '1' });
-                if (selectedCity) params.set('city', selectedCity);
-                navigate(`/search?${params.toString()}`);
-              }}
-              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0086cd] dark:text-cyan-400 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
-                  {isAr ? 'متعاقد مع الكنام' : 'Médecins CNAM'}
-                </div>
-                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                  {isAr ? 'تغطية صحية معتمدة' : 'Conventionnés & remboursés'}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                navigate('/verify/prescription');
-              }}
-              className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 text-start flex flex-col gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
-                <QrCode className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="text-xs font-black text-slate-900 dark:text-white leading-snug">
-                  {isAr ? 'التحقق من وصفة' : 'Vérifier ordonnance'}
-                </div>
-                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                  {isAr ? 'فحص رمز QR الطبي' : 'Code QR sécurisé'}
-                </div>
-              </div>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              navigate('/verify/prescription');
+            }}
+            className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3.5 py-3 flex items-center gap-2.5 shadow-2xs active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            <span className="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+              <QrCode className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-black text-slate-800 dark:text-white truncate">
+              {isAr ? 'تحقق من وصفة' : 'Vérifier QR'}
+            </span>
+          </button>
         </section>
 
-        {/* 6. HOW IT WORKS (3-STEP COMPACT GUIDE) */}
-        <section className="cv-section bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-3.5">
-          <div className="text-start">
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">
-              {isAr ? 'كيف يعمل موعدي؟' : 'Comment ça marche ?'}
-            </h2>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {isAr ? 'احجز موعدك الطبي في 3 خطوات بسيطة' : 'Prenez rendez-vous en 3 étapes simples'}
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {[
-              {
-                step: '1',
-                Icon: Search,
-                color: 'bg-cyan-50 text-[#0086cd] dark:bg-cyan-950/60 dark:text-cyan-400',
-                title: isAr ? 'ابحث عن طبيبك' : 'Trouvez votre praticien',
-                desc: isAr
-                  ? 'حسب الاختصاص، الولاية أو مباشرة عبر الخريطة.'
-                  : 'Par spécialité, gouvernorat ou directement sur la carte.'
-              },
-              {
-                step: '2',
-                Icon: CalendarCheck,
-                color: 'bg-teal-50 text-[#00A896] dark:bg-teal-950/60 dark:text-teal-400',
-                title: isAr ? 'احجز الموعد المناسب' : 'Réservez en 1 clic',
-                desc: isAr
-                  ? 'اختر التوقيت المتاح مجاناً دون الحاجة للاتصال.'
-                  : 'Choisissez un créneau libre gratuitement, 24h/24 et 7j/7.'
-              },
-              {
-                step: '3',
-                Icon: BellRing,
-                color: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
-                title: isAr ? 'تابع دورك مباشرة' : 'Suivez votre tour en direct',
-                desc: isAr
-                  ? 'تلقّ تذكيرات فورية وتابع قائمة الانتظار من هاتفك.'
-                  : 'Recevez vos rappels et suivez la file d’attente en temps réel.'
-              }
-            ].map(({ step, Icon, color, title, desc }) => (
-              <div key={step} className="flex items-start gap-3 text-start">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${color}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      0{step}
-                    </span>
-                    <span className="truncate">{title}</span>
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 7. COMPACT DOCTOR PORTAL CARD */}
-        {!isDoctor && (
-          <section>
-            <div
+        {/* 6. SUBTLE 1-LINE DOCTOR PORTAL LINK (Guests only) */}
+        {!isDoctor && !isAuthenticated && (
+          <div className="pt-1 text-center">
+            <button
+              type="button"
               onClick={() => {
                 triggerHaptic('light');
                 navigate('/doctor/auth');
               }}
-              className="bg-gradient-to-r from-[#032b43] to-[#005073] text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#0086cd] dark:hover:text-cyan-400 transition-colors cursor-pointer"
             >
-              <div className="space-y-0.5 text-start">
-                <div className="text-xs font-black">
-                  {isAr ? 'هل أنت طبيب أو ممارس صحي؟' : 'Vous êtes médecin ou praticien ?'}
-                </div>
-                <div className="text-[11px] text-cyan-100/90 font-medium">
-                  {isAr ? 'أدر عيادتك ومواعيدك الرقمية بسهولة' : 'Gérez votre agenda et votre cabinet en ligne'}
-                </div>
-              </div>
-              <span className="shrink-0 bg-[#00b4b6] text-white text-[11px] font-black px-3 py-2 rounded-xl">
-                {isAr ? 'انضم إلينا' : 'Espace Pro'}
-              </span>
-            </div>
-          </section>
+              <Stethoscope className="w-3.5 h-3.5 text-[#00A896]" />
+              <span>{isAr ? 'هل أنت طبيب؟ الدخول إلى فضاء المهنيين' : 'Vous êtes médecin ? Accéder à l’espace Pro'}</span>
+              <ArrowIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
-
-        {/* 8. TRUST METRICS & SECURITY STRIP */}
-        <section className="cv-section space-y-3 pb-2">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
-              <div className="text-sm font-black text-[#0086cd] dark:text-cyan-400">1 400+</div>
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                {isAr ? 'طبيب وأخصائي' : 'Praticiens'}
-              </div>
-            </div>
-            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
-              <div className="text-sm font-black text-[#00A896] dark:text-teal-400">24</div>
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                {isAr ? 'ولاية تونسية' : 'Gouvernorats'}
-              </div>
-            </div>
-            <div className="bg-white dark:bg-[#0c1a2e] border border-slate-200/80 dark:border-slate-800 rounded-2xl py-3 px-2 text-center shadow-2xs">
-              <div className="text-sm font-black text-emerald-600 dark:text-emerald-400">100%</div>
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                {isAr ? 'مجاني للمرضى' : 'Gratuit patients'}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white/80 dark:bg-[#0c1a2e]/80 border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <Lock className="w-3.5 h-3.5 text-[#00A896]" />
-              {isAr ? 'بيانات طبية مشفرة' : 'Données chiffrées'}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Star className="w-3.5 h-3.5 text-amber-500" />
-              {isAr ? 'تقييمات موثقة' : 'Avis vérifiés'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-center gap-3 text-[10.5px] font-bold text-slate-400 dark:text-slate-500 pt-1">
-            <button
-              type="button"
-              onClick={() => navigate('/legal/terms')}
-              className="hover:text-[#0086cd] transition-colors cursor-pointer"
-            >
-              {isAr ? 'شروط الاستخدام' : 'Conditions'}
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => navigate('/legal/privacy')}
-              className="hover:text-[#0086cd] transition-colors cursor-pointer"
-            >
-              {isAr ? 'الخصوصية' : 'Confidentialité'}
-            </button>
-            <span>•</span>
-            <span>Maw3idi © {new Date().getFullYear()}</span>
-          </div>
-        </section>
       </div>
 
       {/* SLIDE-UP CITY PICKER BOTTOM SHEET */}
