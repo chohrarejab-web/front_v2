@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X } from 'lucide-react';
+import { Stethoscope, Bell, LogOut, Volume2, Camera, Edit2, Home, X, Sun, Moon } from 'lucide-react';
 import DayNightToggle from '../common/DayNightToggle';
 import { isMobileApp } from '../../utils/mobilePlatform';
 import { useAuth } from '../../context/AuthContext';
@@ -283,34 +283,43 @@ export default function DoctorHeader({
     }
   };
 
-  return (
-    <header className="w-full max-w-full bg-[#071a2b] dark:bg-[#03111e] text-white border-b border-teal-900/40 px-2 sm:px-3 lg:px-4 py-2 sm:py-2.5 transition-colors sticky top-0 z-50 shadow-md select-none">
-      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap min-[1440px]:flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
-        
-        {/* ════════ 1. LEFT: LOGOS & INTERACTIVE DOCTOR PROFILE (Order 1 on all screens) ════════ */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 min-[1440px]:flex-initial order-1">
-          {/* Brand Logo: Maw3idi (compact icon-only on mobile app so Row 1 never wraps) */}
-          {!mobileMode && (
-            <>
-              <Link
-                to="/doctor/dashboard"
-                id="doctor-brand-logo-link"
-                onClick={() => onResetTab && onResetTab()}
-                className="flex items-center gap-2 shrink-0 group hover:opacity-90 transition-opacity cursor-pointer"
-                title={lang === 'ar' ? "لوحة تحكم الطبيب (الصفحة الرئيسية)" : "Espace Praticien — Tableau de bord (Page principale)"}
-              >
-                <DoctorBrandLogo lang={lang} size="sm" theme="dark" showProBadge={true} />
-              </Link>
-              <div className="h-5 sm:h-6 w-px bg-slate-700/80 hidden xs:block"></div>
-            </>
-          )}
+  const resolvedCabinetText = t('doc_cabinet_free', cabinetStatus);
+  const compactCabinetText = typeof resolvedCabinetText === 'string'
+    ? resolvedCabinetText.replace(/^(Cabinet|العيادة)\s*:\s*/i, '')
+    : resolvedCabinetText;
 
-          {/* Interactive Doctor Profile Picture & Name */}
+  return (
+    <header className="w-full max-w-full bg-[#071a2b] dark:bg-[#03111e] text-white border-b border-teal-900/40 px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 transition-colors sticky top-0 z-50 shadow-md select-none">
+      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap min-[1440px]:flex-nowrap items-center justify-start gap-x-2 gap-y-2 sm:gap-2.5">
+
+        {/* ════════ 1A. BRAND LOGO (Desktop & Mobile Browser only — Row 1 Left) ════════ */}
+        {!mobileMode && (
+          <div className="flex items-center gap-2 shrink-0 order-1">
+            <Link
+              to="/doctor/dashboard"
+              id="doctor-brand-logo-link"
+              onClick={() => onResetTab && onResetTab()}
+              className="flex items-center gap-2 shrink-0 group hover:opacity-90 transition-opacity cursor-pointer"
+              title={lang === 'ar' ? "لوحة تحكم الطبيب (الصفحة الرئيسية)" : "Espace Praticien — Tableau de bord (Page principale)"}
+            >
+              <DoctorBrandLogo lang={lang} size="sm" theme="dark" showProBadge={true} />
+            </Link>
+            <div className="h-5 sm:h-6 w-px bg-slate-700/80 hidden md:block"></div>
+          </div>
+        )}
+
+        {/* ════════ Mobile Browser Line Break between Row 1 (Logo + Utility Icons) & Row 2 (Profile + Logout) ════════ */}
+        {!mobileMode && (
+          <div className="w-full border-t border-white/10 md:hidden order-3" aria-hidden="true" />
+        )}
+
+        {/* ════════ 1B. INTERACTIVE DOCTOR PROFILE (Row 2 Left on phone browser, Row 1 on md+ & mobileMode) ════════ */}
+        <div className={`flex items-center min-w-0 flex-1 min-[1440px]:flex-initial ${mobileMode ? 'order-1' : 'order-4 md:order-2'}`}>
           <button
             type="button"
             id="doctor-profile-pic-btn"
             onClick={() => { if (!isSecretary) setShowProfileModal(true); }}
-            className={`group flex items-center gap-2 p-1 -m-1 rounded-2xl transition-all text-left rtl:text-right focus:outline-none ${isSecretary ? 'cursor-default' : 'hover:bg-slate-800/80 active:scale-98 cursor-pointer'}`}
+            className={`group flex items-center gap-2 p-1 md:-my-1 rounded-2xl min-w-0 max-w-full overflow-hidden transition-all text-left rtl:text-right focus:outline-none ${isSecretary ? 'cursor-default' : 'hover:bg-slate-800/80 active:scale-98 cursor-pointer'}`}
             title={isSecretary
               ? (lang === 'ar' ? `حساب السكرتيرة: ${secretaryName || user?.name || ''}` : `Session Secrétariat : ${secretaryName || user?.name || ''}`)
               : 'Cliquez sur la photo pour voir et modifier le profil du praticien'}
@@ -326,7 +335,7 @@ export default function DoctorHeader({
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#071a2b] rounded-full flex items-center justify-center">
                 <span className="w-1 h-1 bg-white rounded-full"></span>
               </span>
-              
+
               {/* Camera Icon on Hover (Doctor only) */}
               {!isSecretary && (
                 <div className="absolute inset-0 bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -336,24 +345,24 @@ export default function DoctorHeader({
             </div>
 
             {/* Doctor Name & Specialty */}
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black text-white whitespace-nowrap truncate max-w-[90px] xs:max-w-[120px] md:max-w-[150px] 2xl:max-w-[180px] group-hover:text-teal-300 transition-colors">
+            <div className="flex flex-col min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs sm:text-sm font-black text-white whitespace-nowrap truncate max-w-full md:max-w-[150px] 2xl:max-w-[180px] group-hover:text-teal-300 transition-colors">
                   {resolveDoctorName(currentDoctorName, lang)}
                 </span>
                 {isSecretary ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] sm:text-[10px] font-black whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] sm:text-[10px] font-black whitespace-nowrap shrink-0">
                     <span>👩‍💼</span>
                     <span>{lang === 'ar' ? 'السكرتارية' : 'Secrétariat'}</span>
                   </span>
                 ) : (
-                  <span className="text-[10px] text-teal-400 opacity-60 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 font-bold">
+                  <span className="text-[10px] text-teal-400 opacity-70 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 font-bold shrink-0">
                     <Edit2 className="w-2.5 h-2.5" />
                     <span className="hidden md:inline">Modifier</span>
                   </span>
                 )}
               </div>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-teal-950/70 border border-teal-700/60 text-teal-300 text-[9px] sm:text-[10px] font-bold max-w-[140px] sm:max-w-[180px] 2xl:max-w-[210px]">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-teal-950/70 border border-teal-700/60 text-teal-300 text-[9px] sm:text-[10px] font-bold max-w-full md:max-w-[180px] 2xl:max-w-[210px] w-fit">
                 <span className="w-1 h-1 rounded-full bg-teal-400 shrink-0"></span>
                 <span className="truncate">
                   {isSecretary && (secretaryName || user?.name)
@@ -365,16 +374,16 @@ export default function DoctorHeader({
           </button>
         </div>
 
-        {/* ════════ 2. CONTROLS: NOTIFICATIONS, THEME, LANG & LOGOUT ════════
-            (Order 2 on mobile/tablet to sit on Row 1; Order 3 on desktop) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 order-2 min-[1440px]:order-3 ml-auto">
-          
+        {/* ════════ 2. UTILITY CONTROLS: HOME, NOTIFICATIONS, THEME, LANG ════════
+            (Row 1 Right on phone/tablet & mobileMode; Order 4 on 1440px+ desktop) */}
+        <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ms-auto min-[1440px]:ms-0 ${mobileMode ? 'order-2' : 'order-2 md:order-3 min-[1440px]:order-4'}`}>
+
           {/* Button: Return to Public Landing Page (hidden in mobile app since bottom tab bar has Accueil) */}
           {!mobileMode && (
             <Link
               to="/"
               id="doctor-header-home-btn"
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0"
+              className="flex items-center justify-center gap-1 sm:gap-1.5 h-8 sm:h-auto px-2 sm:px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0"
               title={lang === 'ar' ? "العودة إلى الصفحة الرئيسية للموقع Maw3idi" : "Retour à la page d'accueil principale Maw3idi"}
             >
               <Home className="w-3.5 h-3.5 text-teal-300 shrink-0" />
@@ -382,18 +391,18 @@ export default function DoctorHeader({
               <span className="hidden min-[1440px]:inline min-[1600px]:hidden whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
             </Link>
           )}
-          
+
           {/* Notifications Bell with Synchronized Live Badge */}
           <div className="relative" ref={notifRef}>
             <button
               type="button"
               onClick={() => setNotifOpen(!notifOpen)}
-              className="p-2 rounded-xl bg-white/10 sm:bg-transparent text-slate-200 hover:text-white hover:bg-slate-800/60 transition-colors relative cursor-pointer"
+              className="w-8 h-8 sm:w-auto sm:h-auto p-1.5 sm:p-2 rounded-xl bg-white/10 sm:bg-transparent border border-white/15 sm:border-transparent flex items-center justify-center text-slate-200 hover:text-white hover:bg-slate-800/60 transition-colors relative cursor-pointer"
               title={t('doc_notif_title', 'Notifications Praticien')}
             >
               <Bell className="w-4 h-4" />
               {doctorUnreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
+                <span className="absolute -top-1 -right-1 sm:-top-0.5 sm:-right-0.5 min-w-4 h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
                   {doctorUnreadCount > 9 ? '9+' : doctorUnreadCount}
                 </span>
               )}
@@ -410,7 +419,7 @@ export default function DoctorHeader({
             {/* Synchronized Dropdown Menu — centered modal sheet on mobile, right-aligned dropdown on desktop */}
             {notifOpen && (
               <div
-                className="fixed inset-x-3 top-[72px] w-auto max-w-md mx-auto sm:mx-0 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2 sm:w-96 bg-white dark:bg-[#0c162d] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-3 text-slate-800 dark:text-white z-[60] text-xs space-y-2 animate-in fade-in zoom-in-95"
+                className="fixed inset-x-3 top-[64px] w-auto max-w-md mx-auto sm:mx-0 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2 sm:w-96 bg-white dark:bg-[#0c162d] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-3 text-slate-800 dark:text-white z-[60] text-xs space-y-2 animate-in fade-in zoom-in-95"
                 dir={lang === 'ar' ? 'rtl' : 'ltr'}
               >
                 <div className="flex items-center justify-between gap-2 font-bold border-b border-slate-100 dark:border-slate-800 pb-2">
@@ -482,7 +491,7 @@ export default function DoctorHeader({
                             <span>{n.icon || '🔔'}</span>
                             <span className="truncate">{getNotificationTitle(n, lang)}</span>
                           </span>
-                          <span 
+                          <span
                             className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 shrink-0 font-bold"
                             title={getExactNotificationFull(n)}
                           >
@@ -512,17 +521,34 @@ export default function DoctorHeader({
             )}
           </div>
 
-          {/* Day/Night Toggle Switch (desktop web only — removed on mobile app) */}
+          {/* Theme Toggle: Compact icon pill on <sm phone browser, animated Day/Night toggle on sm+ */}
           {!mobileMode && (
-            <div className="scale-[0.78] sm:scale-90 origin-center shrink-0">
-              <DayNightToggle
-                isDark={isDark}
-                onToggle={onToggleTheme}
-              />
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="sm:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0"
+                title={isDark ? 'Passer en Mode Jour' : 'Passer en Mode Nuit'}
+                aria-label={isDark ? 'Passer en Mode Jour' : 'Passer en Mode Nuit'}
+              >
+                {isDark ? (
+                  <Sun className="w-4 h-4 text-amber-300" />
+                ) : (
+                  <Moon className="w-4 h-4 text-sky-200" />
+                )}
+              </button>
+              <div className="hidden sm:flex items-center justify-center w-[70px] h-[30px] shrink-0">
+                <div className="scale-[0.85] origin-center">
+                  <DayNightToggle
+                    isDark={isDark}
+                    onToggle={onToggleTheme}
+                  />
+                </div>
+              </div>
+            </>
           )}
 
-          {/* Language Switcher — Compact pill in mobile app, full Flag Toggle on desktop */}
+          {/* Language Switcher — Compact pill in mobile app, Flag Toggle on web/mobile browser */}
           {mobileMode ? (
             <button
               type="button"
@@ -561,29 +587,31 @@ export default function DoctorHeader({
               <span className="slt-label slt-label-ar">AR</span>
             </button>
           )}
-
-          {/* Red Logout Button — Desktop web only (in mobile app, Logout lives in Mon Profil / حسابي) */}
-          {!mobileMode && (
-            <button
-              type="button"
-              onClick={handleLogout}
-              id="doctor-header-logout-btn"
-              className="bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white font-extrabold text-xs px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0 whitespace-nowrap"
-              title={t('doc_logout', "Déconnexion de l'espace praticien")}
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span className="inline font-bold tracking-tight">{t('doc_logout', 'Déconnexion')}</span>
-            </button>
-          )}
-
         </div>
 
+        {/* ════════ 2B. LOGOUT BUTTON (Row 2 Right on phone browser, inline Right on md+ & 1440px+) ════════ */}
+        {!mobileMode && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            id="doctor-header-logout-btn"
+            className="bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0 whitespace-nowrap order-5 md:order-4 min-[1440px]:order-5"
+            title={t('doc_logout', "Déconnexion de l'espace praticien")}
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className="inline font-bold tracking-tight">{t('doc_logout', 'Déconnexion')}</span>
+          </button>
+        )}
+
         {/* ════════ 3. CENTER: CABINET STATUS & CALL NEXT ════════
-            (Order 3 & w-full on mobile/tablet to sit on Row 2; Order 2 on desktop) */}
-        <div className="w-full min-[1440px]:w-auto flex items-center justify-between sm:justify-center gap-1.5 sm:gap-2.5 bg-[#0c2238] dark:bg-[#071727] px-2 sm:px-3 py-1 sm:py-1.5 rounded-2xl border border-teal-900/50 shadow-inner order-3 min-[1440px]:order-2 shrink-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-300 truncate">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-            <span className="truncate max-w-[110px] sm:max-w-none">{t('doc_cabinet_free', cabinetStatus)}</span>
+            (Row 3 on phone browser, Row 2 on tablet/mobileMode, Center on 1440px+ desktop) */}
+        <div className={`w-full min-[1440px]:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-2.5 bg-[#0c2238] dark:bg-[#071727] px-2.5 sm:px-3 py-1.5 rounded-2xl border border-teal-900/50 shadow-inner shrink-0 ${mobileMode ? 'order-3' : 'order-6 min-[1440px]:order-3 min-[1440px]:mx-auto'}`}>
+          <div className="flex items-center flex-wrap gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold text-slate-300 min-w-0 flex-1 min-[1440px]:flex-initial">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+              <span className="sm:hidden truncate max-w-[140px]">{compactCabinetText}</span>
+              <span className="hidden sm:inline">{resolvedCabinetText}</span>
+            </span>
             <span className="text-slate-500">·</span>
             <span className="shrink-0">{t('doc_waiting', 'En Attente :')} <strong className="text-rose-400 font-mono font-black">{waitingCount}</strong></span>
             <span className="text-slate-500">·</span>
@@ -606,7 +634,7 @@ export default function DoctorHeader({
           <button
             type="button"
             onClick={onCallNext}
-            className="bg-[#00A896] hover:bg-[#008F80] active:scale-95 text-white font-black text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-sm ml-1 shrink-0 whitespace-nowrap"
+            className="bg-[#00A896] hover:bg-[#008F80] active:scale-95 text-white font-black text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-sm ms-1 shrink-0 whitespace-nowrap"
             title={t('doc_call_next', 'Appeler le patient suivant')}
           >
             <Volume2 className="w-3.5 h-3.5 shrink-0" />
