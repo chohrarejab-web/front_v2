@@ -1,2 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /doctor/dashboard
+Disallow: /patient/dashboard
+Disallow: /parametres
+
+Sitemap: https://maw3iditn.com/sitemap.xml
