@@ -16,6 +16,7 @@ import {
   Clock
 } from 'lucide-react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import SecretaryCheckoutDetailModal from './SecretaryCheckoutDetailModal';
@@ -69,7 +70,8 @@ function syncCollectedToLocalCaisse(item, mode) {
       baseFee: Number(item.baseFee ?? item.total ?? 0),
       extraActs: Array.isArray(item.extraActs) ? item.extraActs : [],
       isFreeControl: Boolean(item.isFreeControl),
-      validatedBy: item.collectedBy || 'Secrétariat',
+      collectedBy: item.collectedBy || item.validatedBy || 'Secrétariat',
+      validatedBy: item.collectedBy || item.validatedBy || 'Secrétariat',
       completedAt: item.collectedAt || new Date().toISOString(),
       mode,
       partPatient: Number(item.partPatient ?? item.total ?? 0),
@@ -109,7 +111,8 @@ function syncCollectedToLocalCaisse(item, mode) {
         paid: !isUnpaid,
         paymentStatus: isUnpaid ? 'UNPAID' : 'PAID',
         statut: isUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
-        collectedBy: item.collectedBy || 'Secrétariat'
+        collectedBy: item.collectedBy || item.validatedBy || 'Secrétariat',
+        validatedBy: item.collectedBy || item.validatedBy || 'Secrétariat'
       };
     });
     localStorage.setItem(sessKey, JSON.stringify(updatedSess));
@@ -138,6 +141,7 @@ function formatShortTime(ts) {
 }
 
 export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false }) {
+  const { user } = useAuth();
   const { lang } = useLanguage();
   const isAr = lang === 'ar';
   const currency = isAr ? 'د.ت' : 'TND';
@@ -231,9 +235,12 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
         && Array.isArray(serverData.extraActs)
         && serverData.extraActs.some((a) => a?.addedBy === 'SECRETARY');
 
+      const resolvedCollector = serverData?.collectedBy || item.collectedBy || user?.name || 'Secrétariat';
       const collected = serverData
         ? {
             ...serverData,
+            collectedBy: resolvedCollector,
+            validatedBy: resolvedCollector,
             baseFee: serverData.baseFee ?? item.baseFee,
             extraActs: (cleanSecActs.length > 0 && !serverAlreadyMerged) ? mergedClientActs : (Array.isArray(serverData.extraActs) ? serverData.extraActs : mergedClientActs),
             acte: (cleanSecActs.length > 0 && !serverAlreadyMerged) ? expectedActe : (serverData.acte || expectedActe),
@@ -243,6 +250,8 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
           }
         : {
             ...item,
+            collectedBy: resolvedCollector,
+            validatedBy: resolvedCollector,
             extraActs: mergedClientActs,
             acte: expectedActe,
             total: expectedTotal,

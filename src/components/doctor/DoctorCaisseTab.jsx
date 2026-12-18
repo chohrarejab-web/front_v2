@@ -474,12 +474,16 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           : Math.max(0, chkTotal - chkExtraSum);
         const chkMode = chk.paymentMode || 'Espèces';
         const chkUnpaid = chkMode === 'Impayé';
+        const chkDateStr = new Date(chk.collectedAt || chk.createdAt || Date.now()).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const chkPatNorm = String(chk.patientName || '').trim().toLowerCase();
         const matchIdx = baseList.findIndex((s) =>
           (chk.appointmentId && (String(s.appointmentId) === String(chk.appointmentId) || String(s.recuId) === String(chk.appointmentId) || String(s.id) === String(chk.appointmentId)))
           || (String(s.recuId) === String(chk.id) || String(s.id) === String(chk.id))
+          || (chkPatNorm && String(s.patient || '').trim().toLowerCase() === chkPatNorm && getExactPaymentDate(s) === chkDateStr)
         );
         if (matchIdx >= 0) {
           const prev = baseList[matchIdx];
+          const resolvedCollector = chk.collectedBy || prev.collectedBy || 'Secrétariat';
           baseList[matchIdx] = {
             ...prev,
             acte: chk.acte || prev.acte,
@@ -493,7 +497,8 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             paid: !chkUnpaid,
             paymentStatus: chkUnpaid ? 'UNPAID' : 'PAID',
             statut: chkUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
-            collectedBy: chk.collectedBy || prev.collectedBy || 'Secrétariat',
+            collectedBy: resolvedCollector,
+            validatedBy: resolvedCollector,
             completedAt: chk.collectedAt || prev.completedAt
           };
         } else {
@@ -762,8 +767,23 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           const prevIsPending = prev.mode === 'En attente Secrétariat' || prev.statut === 'Impayé';
           const sessIsSettled = !isUnpaid && sess.mode && sess.mode !== 'En attente Secrétariat';
           const prevActsLen = Array.isArray(prev.extraActs) ? prev.extraActs.length : 0;
-          const shouldUpgrade = (prevIsPending && sessIsSettled) || (sessExtraActs.length > prevActsLen) || (prev.baseFee === undefined && sessBaseFee !== undefined);
+          const prevCol = String(prev.collectedBy || prev.validatedBy || '').trim();
+          const sessCol = String(sess.collectedBy || sess.secretaryName || '').trim();
+          const isGenericOrDoc = (n) =>
+            !n ||
+            n === 'Secrétariat' ||
+            n === 'Praticien' ||
+            (doctorName && n.toLowerCase() === String(doctorName).trim().toLowerCase());
+          const hasBetterCollector = Boolean(sessCol && sessCol !== prevCol && (isGenericOrDoc(prevCol) || !prev.collectedBy));
+          const shouldUpgrade =
+            (prevIsPending && sessIsSettled) ||
+            (sessExtraActs.length > prevActsLen) ||
+            (prev.baseFee === undefined && sessBaseFee !== undefined) ||
+            hasBetterCollector;
           if (shouldUpgrade) {
+            const nextCollector = hasBetterCollector
+              ? sessCol
+              : (sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.collectedBy) : (prev.collectedBy || sess.collectedBy || ''));
             curEnc[existingIdx] = {
               ...prev,
               acte: sessIsSettled || sessExtraActs.length > prevActsLen ? (sess.acte || prev.acte) : prev.acte,
@@ -774,8 +794,8 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
               total: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.total,
               partPatient: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.partPatient,
               partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : (prev.partCnam || 0),
-              collectedBy: sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.collectedBy) : (prev.collectedBy || sess.collectedBy || ''),
-              validatedBy: sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.validatedBy) : (prev.validatedBy || sess.validatedBy || ''),
+              collectedBy: nextCollector,
+              validatedBy: nextCollector || prev.validatedBy || '',
               statut: sessIsSettled ? 'Réglé' : prev.statut
             };
           }
