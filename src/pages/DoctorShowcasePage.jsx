@@ -272,51 +272,62 @@ export default function DoctorShowcasePage() {
           TOP STATIC MODE BAR (Slim Control Strip: Back + Role Toggle + Activate CTA)
          ══════════════════════════════════════════════════════════════ */}
       <div className="bg-gradient-to-r from-[#03192b] via-[#062c43] to-[#005f73] text-white border-b border-teal-500/30 px-2.5 sm:px-6 py-2">
-        <div className="max-w-[1780px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => navigate('/doctor/auth')}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-white/12 hover:bg-white/22 text-white text-xs font-black border border-white/20 transition-all cursor-pointer shrink-0"
+        <div className="max-w-[1780px] mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+          {/* Row 1 on mobile / Left on desktop: Back + Preview Badge + Mobile Activate CTA */}
+          <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/doctor/auth')}
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-white/12 hover:bg-white/22 text-white text-[11px] sm:text-xs font-black border border-white/20 transition-all cursor-pointer shrink-0"
+              >
+                {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
+                <span>{isAr ? 'رجوع' : 'Retour'}</span>
+              </button>
+              <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[10px] sm:text-[11px] font-black min-w-0 truncate">
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span className="sm:hidden truncate">{isAr ? 'معاينة' : 'Aperçu'}</span>
+                <span className="hidden sm:inline">{isAr ? 'معاينة ثابتة للوحة التحكم • بيانات تجريبية' : 'Mode Aperçu Statique • Identique au vrai Tableau de Bord (données fictives)'}</span>
+              </span>
+            </div>
+
+            <Link
+              to="/doctor/auth"
+              className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white text-[#032b43] hover:bg-teal-50 text-[11px] font-black shadow-sm whitespace-nowrap shrink-0"
             >
-              {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
-              <span>{isAr ? 'رجوع' : 'Retour'}</span>
-            </button>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[11px] font-black min-w-0 truncate">
-              <Sparkles className="w-3 h-3 shrink-0" />
-              <span className="sm:hidden truncate">{isAr ? 'معاينة ثابتة' : 'Aperçu Statique'}</span>
-              <span className="hidden sm:inline">{isAr ? 'معاينة ثابتة للوحة التحكم • بيانات تجريبية' : 'Mode Aperçu Statique • Identique au vrai Tableau de Bord (données fictives)'}</span>
-            </span>
+              <span>{isAr ? 'تفعيل عيادتي' : 'Activer'}</span>
+              {isAr ? <ArrowLeft className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}
+            </Link>
           </div>
 
-          {/* Role Toggle (Médecin vs Secrétaire) */}
-          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap">
-            <div className="inline-flex p-0.5 rounded-xl bg-black/30 border border-white/15">
+          {/* Role Toggle (Full-width 50/50 segmented switch on mobile / Right on desktop) */}
+          <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-0.5 rounded-xl bg-black/30 border border-white/15">
               <button
                 type="button"
                 onClick={() => setRoleView('doctor')}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`justify-center px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                   roleView === 'doctor' ? 'bg-[#00A896] text-white shadow-sm' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <Stethoscope className="w-3.5 h-3.5" />
+                <Stethoscope className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAr ? 'حساب الطبيب' : 'Vue Médecin'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setRoleView('secretary')}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`justify-center px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                   roleView === 'secretary' ? 'bg-indigo-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <UserCheck className="w-3.5 h-3.5" />
+                <UserCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAr ? 'حساب السكرتيرة' : 'Vue Secrétaire'}</span>
               </button>
             </div>
 
             <Link
               to="/doctor/auth"
-              className="px-3 sm:px-3.5 py-1.5 rounded-xl bg-white text-[#032b43] hover:bg-teal-50 text-[11px] sm:text-xs font-black shadow-sm flex items-center gap-1.5 whitespace-nowrap"
+              className="hidden sm:inline-flex px-3.5 py-1.5 rounded-xl bg-white text-[#032b43] hover:bg-teal-50 text-xs font-black shadow-sm items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span>{isAr ? 'تفعيل عيادتي' : 'Activer mon Cabinet'}</span>
               {isAr ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
@@ -429,8 +440,12 @@ export default function DoctorShowcasePage() {
                 </span>
               </span>
               <span className="text-slate-500">·</span>
-              <span className="shrink-0">En Attente : <strong className="text-rose-400 font-mono font-black">{waitingList.length}</strong></span>
-              <span className="text-slate-500">·</span>
+              <span className="shrink-0">
+                <span className="sm:hidden">Attente :</span>
+                <span className="hidden sm:inline">En Attente :</span>{' '}
+                <strong className="text-rose-400 font-mono font-black">{waitingList.length}</strong>
+              </span>
+              <span className="text-slate-500 hidden sm:inline">·</span>
               <button
                 type="button"
                 onClick={() => setActiveTab('retard')}
