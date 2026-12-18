@@ -557,6 +557,42 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
     );
   }, [appointments]);
 
+  // Replacement periods by doctorId for upcoming appointments
+  const [doctorReplacementsMap, setDoctorReplacementsMap] = useState({});
+
+  useEffect(() => {
+    let mounted = true;
+    const docIds = Array.from(new Set(activeUpcomingAppointments.map(a => a.doctorId).filter(Boolean)));
+    if (!docIds.length) return;
+    Promise.all(
+      docIds.map((docId) =>
+        api.getDoctorReplacements(docId)
+          .then((res) => [docId, Array.isArray(res?.replacements) ? res.replacements : []])
+          .catch(() => [docId, []])
+      )
+    ).then((entries) => {
+      if (!mounted) return;
+      const map = {};
+      entries.forEach(([docId, list]) => { map[docId] = list; });
+      setDoctorReplacementsMap(map);
+    });
+    return () => { mounted = false; };
+  }, [activeUpcomingAppointments]);
+
+  const getAppointmentReplacement = (apt) => {
+    const list = doctorReplacementsMap[apt?.doctorId];
+    if (!Array.isArray(list) || !list.length) return null;
+    const raw = String(apt?.date || apt?.appointmentDate || '').trim();
+    let iso = '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) iso = raw.slice(0, 10);
+    else {
+      const m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) iso = `${m[3]}-${m[2]}-${m[1]}`;
+    }
+    if (!iso) return null;
+    return list.find(r => r.startDate <= iso && r.endDate >= iso) || null;
+  };
+
   // Past appointments (completed, cancelled, expired, or date passed)
   const pastAppointments = useMemo(() => {
     return (appointments || []).filter(a =>
@@ -1380,6 +1416,15 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
                             <span>{isAr ? 'استشارة فيديو عن بعد' : 'Téléconsultation Vidéo'}</span>
                           </span>
                         )}
+                        {(() => {
+                          const rep = !isCancelled && !isExpired ? getAppointmentReplacement(apt) : null;
+                          if (!rep) return null;
+                          return (
+                            <span className="bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                              <span>🩺 {isAr ? `يؤمنه المعوّض: ${rep.replacementName}` : `Assuré par ${rep.replacementName}`}</span>
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2 flex-wrap">

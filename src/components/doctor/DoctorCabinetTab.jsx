@@ -11,7 +11,8 @@ import {
   CabinetScheduleSection,
   CabinetLeavesSection,
   CabinetBlockedSlotsSection,
-  CabinetSecretarySection
+  CabinetSecretarySection,
+  CabinetReplacementSection
 } from './cabinet';
 
 export default function DoctorCabinetTab({
@@ -117,6 +118,7 @@ export default function DoctorCabinetTab({
   const [lockTime, setLockTime] = useState('09:00');
   const [lockReason, setLockReason] = useState('Indisponibilité exceptionnelle');
   const [blockedSlots, setBlockedSlots] = useState([]);
+  const [replacementsCount, setReplacementsCount] = useState(0);
 
   // Toast / Statut de sauvegarde
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -743,6 +745,28 @@ export default function DoctorCabinetTab({
             </div>
           </button>
 
+          {/* Bouton 4b: Médecin Remplaçant */}
+          <button
+            type="button"
+            onClick={() => handleSelectSection('replacement')}
+            className={`p-3 rounded-2xl border text-start transition-all cursor-pointer flex flex-col justify-between gap-2 active:scale-98 ${
+              activeCabinetSection === 'replacement'
+                ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-500 text-sky-900 dark:text-sky-100 shadow-xs ring-2 ring-sky-400/20'
+                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xl">🩺</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
+                {replacementsCount > 0 ? `${replacementsCount} ${isAr ? 'نشط' : 'actif(s)'}` : (isAr ? 'تعويض' : 'Remplaçant')}
+              </span>
+            </div>
+            <div>
+              <p className="text-xs font-black truncate">{isAr ? 'الطبيب المعوّض' : 'Médecin Remplaçant'}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">{isAr ? 'تعيين معوّض وإعلام المرضى' : 'Désigner un confrère & notifier'}</p>
+            </div>
+          </button>
+
           {/* Bouton 5: Secrétariat du Cabinet (Médecin uniquement) */}
           {!isSecretary && (
             <button
@@ -842,6 +866,18 @@ export default function DoctorCabinetTab({
         </div>
       )}
 
+      {/* ════════ SECTION 4B: MÉDECIN REMPLAÇANT AU CABINET ════════ */}
+      {(activeCabinetSection === 'all' || activeCabinetSection === 'replacement') && (
+        <div className="animate-in fade-in duration-200">
+          <CabinetReplacementSection
+            doctorId={doctorId}
+            doctorName={docName || doctorName}
+            doctorSpecialty={docSpec || doctorSpecialty}
+            onReplacementsChange={(list) => setReplacementsCount(Array.isArray(list) ? list.length : 0)}
+          />
+        </div>
+      )}
+
       {/* ════════ SECTION 5: GESTION DU SECRÉTARIAT (Médecin uniquement) ════════ */}
       {!isSecretary && activeCabinetSection === 'secretary' && (
         <div className="animate-in fade-in duration-200">
@@ -850,7 +886,7 @@ export default function DoctorCabinetTab({
       )}
 
       {/* ════════ BARRE FIXE D'ENREGISTREMENT FLOTTANTE ANCRÉE AU-DESSUS DU MENU MOBILE ════════ */}
-      {activeCabinetSection !== 'secretary' && (
+      {activeCabinetSection !== 'secretary' && activeCabinetSection !== 'replacement' && (
       <div className="sticky bottom-20 sm:bottom-3 z-40 w-full pt-2 pb-20 sm:pb-0">
         <div className="bg-[#0B1E33]/95 dark:bg-[#07131e]/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-700/80 shadow-2xl shadow-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-white animate-in slide-in-from-bottom-2 duration-300">
           <div className="flex items-center gap-3 w-full sm:w-auto">

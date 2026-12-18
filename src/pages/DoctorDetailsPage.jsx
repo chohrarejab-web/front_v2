@@ -435,6 +435,27 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
   const [slotPeriodFilter, setSlotPeriodFilter] = useState('all'); // 'all', 'morning', 'afternoon'
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const { socket, delayMinutes = 0 } = useSocket() || {};
+  const [doctorReplacements, setDoctorReplacements] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const targetId = doctor?.id || id;
+    if (!targetId) return;
+    api.getDoctorReplacements(targetId)
+      .then((res) => {
+        if (mounted && Array.isArray(res?.upcomingReplacements)) {
+          setDoctorReplacements(res.upcomingReplacements);
+        }
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [doctor?.id, id]);
+
+  const activeBookingReplacement = useMemo(() => {
+    if (!bookingDateIso || !doctorReplacements.length) return null;
+    const iso = String(bookingDateIso).slice(0, 10);
+    return doctorReplacements.find(r => r.startDate <= iso && r.endDate >= iso) || null;
+  }, [bookingDateIso, doctorReplacements]);
 
   // Booking Modal State
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -2331,6 +2352,38 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                     </span>
                   </div>
                 )}
+
+                {/* Active / Upcoming Replacement Doctor Notice */}
+                {doctorReplacements.length > 0 && (() => {
+                  const rep = doctorReplacements[0];
+                  const fmt = (iso) => {
+                    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || '';
+                    const [y, m, d] = iso.slice(0, 10).split('-');
+                    return isAr ? `${y}/${m}/${d}` : `${d}/${m}/${y}`;
+                  };
+                  const period = rep.startDate === rep.endDate
+                    ? (isAr ? `يوم ${fmt(rep.startDate)}` : `le ${fmt(rep.startDate)}`)
+                    : (isAr ? `من ${fmt(rep.startDate)} إلى ${fmt(rep.endDate)}` : `du ${fmt(rep.startDate)} au ${fmt(rep.endDate)}`);
+                  return (
+                    <div className="pt-1.5 text-start">
+                      <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs space-y-1">
+                        <div className="font-black flex items-center gap-1.5">
+                          <span>🩺</span>
+                          <span>
+                            {isAr
+                              ? `طبيب معوّض ${period} : ${rep.replacementName}`
+                              : `Remplacement ${period} : ${rep.replacementName}`}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-indigo-700/90 dark:text-indigo-300/90 leading-snug">
+                          {rep.note || rep.reason || (isAr
+                            ? 'تتواصل الاستشارات بشكل عادي في العيادة بإشراف الطبيب المعوّض.'
+                            : 'Les consultations sont maintenues normalement au cabinet par son confrère remplaçant.')}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Period Selector Filter (Always visible, larger & clearly styled ABOVE the 3-day calendar) */}
@@ -2723,6 +2776,21 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
               </div>
             ) : (
               <>
+                {activeBookingReplacement && (
+                  <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs space-y-0.5">
+                    <p className="font-black">
+                      🩺 {isAr
+                        ? `ملاحظة: هذه الاستشارة سيؤمنها الطبيب المعوّض ${activeBookingReplacement.replacementName}`
+                        : `Information : cette consultation sera assurée par le remplaçant ${activeBookingReplacement.replacementName}`}
+                    </p>
+                    {(activeBookingReplacement.note || activeBookingReplacement.reason) && (
+                      <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                        {activeBookingReplacement.note || activeBookingReplacement.reason}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* 1. Header: Doctor Avatar, Name & Specialty + Close */}
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-3 min-w-0">

@@ -49,6 +49,7 @@ export default function DoctorHeader({
   const { lang, toggleLanguage, t } = useLanguage();
   const { notifications = [], unreadCount = 0, markAsRead, markAllAsRead, markAllAsUnread, clearNotifications, refreshNotifications, delayMinutes = 0, socket } = useSocket() || {};
   const [currentDoctorDelay, setCurrentDoctorDelay] = useState(0);
+  const [activeReplacement, setActiveReplacement] = useState(null);
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
   const [intercomBadge, setIntercomBadge] = useState({ pendingTasks: 0, unreadChat: 0, totalBadge: 0 });
@@ -165,6 +166,35 @@ export default function DoctorHeader({
     window.addEventListener('sahatn:delay-updated', handleLocalDelay);
     return () => window.removeEventListener('sahatn:delay-updated', handleLocalDelay);
   }, [activeDocId]);
+
+  // Fetch & sync active replacement doctor pill
+  useEffect(() => {
+    let mounted = true;
+    if (activeDocId) {
+      api.getDoctorReplacements(activeDocId)
+        .then((res) => {
+          if (mounted) setActiveReplacement(res?.activeReplacement || null);
+        })
+        .catch(() => {});
+    }
+    const handleLocalRep = (e) => {
+      if (e?.detail && (!e.detail.doctorId || String(e.detail.doctorId) === String(activeDocId))) {
+        setActiveReplacement(e.detail.activeReplacement || null);
+      }
+    };
+    const handleSocketRep = (data) => {
+      if (data && String(data.doctorId) === String(activeDocId)) {
+        setActiveReplacement(data.activeReplacement || null);
+      }
+    };
+    window.addEventListener('sahatn:replacement-updated', handleLocalRep);
+    if (socket) socket.on('doctor:replacement-updated', handleSocketRep);
+    return () => {
+      mounted = false;
+      window.removeEventListener('sahatn:replacement-updated', handleLocalRep);
+      if (socket) socket.off('doctor:replacement-updated', handleSocketRep);
+    };
+  }, [activeDocId, socket]);
 
   const handleMarkAllAsRead = async () => {
     if (typeof markAllAsRead === 'function') {
@@ -665,6 +695,19 @@ export default function DoctorHeader({
                 ? `⏱️ ${formatDelayDuration(currentDoctorDelay, lang === 'ar', { compact: true })}`
                 : (lang === 'ar' ? '🟢 في الموعد' : "🟢 À l'heure")}
             </button>
+            {activeReplacement && (
+              <>
+                <span className="text-slate-500">·</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab && onSelectTab('cabinet')}
+                  title={lang === 'ar' ? 'إدارة الطبيب المعوّض' : 'Gérer le médecin remplaçant'}
+                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer bg-indigo-500/25 text-indigo-200 border border-indigo-400/50 hover:bg-indigo-500/35 transition-all"
+                >
+                  <span>🩺 {lang === 'ar' ? `معوّض: ${activeReplacement.replacementName}` : `Remplaçant : ${activeReplacement.replacementName}`}</span>
+                </button>
+              </>
+            )}
           </div>
 
           <button
