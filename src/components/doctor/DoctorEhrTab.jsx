@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   FileText, Eye, AlertTriangle, Activity, ShieldCheck, Download, Plus, 
   FolderOpen, Upload, Paperclip, X, Check, Calendar, User, Heart, 
-  Stethoscope, FileUp, Sparkles, Trash2, ArrowRight, Phone, FileCheck
+  Stethoscope, FileUp, Sparkles, Trash2, ArrowRight, Phone, FileCheck, Search
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/api';
@@ -192,6 +192,35 @@ export default function DoctorEhrTab({
   }, [customPatients, isDemoDoctor, demoLoaded, appointments, doctorName, recordsOverrides, isAr]);
 
   const [selectedPatientId, setSelectedPatientId] = useState(() => (patientsList[0]?.id || ''));
+  const [patientSearch, setPatientSearch] = useState('');
+
+  // Filter patients by name, phone number (digits-normalized), or CNAM number
+  const filteredPatients = useMemo(() => {
+    const q = patientSearch.trim();
+    if (!q) return patientsList;
+    const normText = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const normDigits = q.replace(/\D/g, '');
+
+    return patientsList.filter((p) => {
+      const nameNorm = String(p.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const phoneRaw = String(p.phone || '');
+      const phoneDigits = phoneRaw.replace(/\D/g, '');
+      const cnamNorm = String(p.cnamNumber || '').toLowerCase();
+
+      if (nameNorm.includes(normText)) return true;
+      if (phoneRaw.toLowerCase().includes(normText)) return true;
+      if (normDigits.length >= 2 && phoneDigits.includes(normDigits)) return true;
+      if (cnamNorm.includes(normText)) return true;
+      return false;
+    });
+  }, [patientsList, patientSearch]);
+
+  // Auto-select when search narrows down to a single matching patient
+  useEffect(() => {
+    if (patientSearch.trim() && filteredPatients.length === 1 && filteredPatients[0].id !== selectedPatientId) {
+      setSelectedPatientId(filteredPatients[0].id);
+    }
+  }, [patientSearch, filteredPatients, selectedPatientId]);
 
   // Ensure selected patient exists or fallback to first
   const currentPatient = useMemo(() => {
@@ -505,19 +534,115 @@ Signature & Sceau numérique apposés.
             </button>
           </div>
 
-          {/* Patient Selector Dropdown */}
+          {/* Search Patient by Name or Phone Number */}
+          {patientsList.length > 0 && (
+            <div className="relative">
+              <Search className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${isAr ? 'right-3.5' : 'left-3.5'}`} />
+              <input
+                type="text"
+                value={patientSearch}
+                onChange={(e) => setPatientSearch(e.target.value)}
+                placeholder={isAr ? 'ابحث بالاسم أو رقم الهاتف...' : 'Rechercher par nom ou N° tél...'}
+                aria-label={isAr ? 'البحث عن مريض بالاسم أو رقم الهاتف' : 'Rechercher un patient par nom ou numéro de téléphone'}
+                className={`w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#00A896] focus:ring-2 focus:ring-[#00A896]/15 transition-all ${
+                  isAr ? 'pr-10 pl-9' : 'pl-10 pr-9'
+                }`}
+              />
+              {patientSearch && (
+                <button
+                  type="button"
+                  onClick={() => setPatientSearch('')}
+                  className={`absolute top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+                    isAr ? 'left-2.5' : 'right-2.5'
+                  }`}
+                  title={isAr ? 'مسح البحث' : 'Effacer la recherche'}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Patient Selector: Search Results List when typing, Dropdown otherwise */}
           {patientsList.length > 0 ? (
-            <select
-              value={selectedPatientId}
-              onChange={(e) => setSelectedPatientId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white outline-none focus:border-[#00A896] cursor-pointer shadow-xs transition-colors"
-            >
-              {patientsList.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.summary || p.ageGender}) {p.isCustom ? '★' : ''}
-                </option>
-              ))}
-            </select>
+            patientSearch.trim() ? (
+              filteredPatients.length > 0 ? (
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
+                  <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 px-1">
+                    {filteredPatients.length} {isAr ? 'نتيجة' : filteredPatients.length > 1 ? 'patients trouvés' : 'patient trouvé'}
+                  </p>
+                  {filteredPatients.map((p) => {
+                    const isSelected = currentPatient?.id === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedPatientId(p.id)}
+                        className={`w-full text-left px-3.5 py-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-teal-50 dark:bg-teal-950/50 border-[#00A896] text-slate-900 dark:text-white shadow-xs'
+                            : 'bg-slate-50/70 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 hover:border-[#00A896]/60 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-bold truncate flex items-center gap-1.5">
+                            <span className="truncate">{p.name}</span>
+                            {p.isCustom && <span className="text-[#00A896] shrink-0">★</span>}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 truncate mt-0.5">
+                            {p.phone && (
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-600 dark:text-slate-300">
+                                <Phone className="w-3 h-3 text-slate-400" />
+                                {p.phone}
+                              </span>
+                            )}
+                            <span className="truncate">{p.summary || p.ageGender}</span>
+                          </div>
+                        </div>
+                        {isSelected && <Check className="w-4 h-4 text-[#00A896] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-2">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {isAr
+                      ? `لا يوجد مريض مطابق لـ "${patientSearch}"`
+                      : `Aucun patient trouvé pour « ${patientSearch} »`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = patientSearch.trim();
+                      const isPhone = /^\+?[\d\s\-().]{4,}$/.test(q);
+                      setNewPatientForm((prev) => ({
+                        ...prev,
+                        name: isPhone ? prev.name : q,
+                        phone: isPhone ? q : prev.phone
+                      }));
+                      setIsNewPatientModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00A896]/10 hover:bg-[#00A896]/20 text-[#008F80] dark:text-teal-300 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إنشاء ملف بهذا البحث' : 'Créer un nouveau dossier'}</span>
+                  </button>
+                </div>
+              )
+            ) : (
+              <select
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white outline-none focus:border-[#00A896] cursor-pointer shadow-xs transition-colors"
+              >
+                {patientsList.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.phone ? ` · ${p.phone}` : ''} ({p.summary || p.ageGender}) {p.isCustom ? '★' : ''}
+                  </option>
+                ))}
+              </select>
+            )
           ) : (
             <select
               disabled
