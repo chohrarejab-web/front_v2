@@ -9,8 +9,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSocket } from '../context/SocketContext';
 import { INITIAL_DOCTORS, GOVERNORATES_AR, SPECIALTIES, getDoctorCoordinates } from '../data/tunisiaData';
-import { Camera, Edit2 } from 'lucide-react';
+import { Camera, Edit2, Calendar } from 'lucide-react';
 import { hasActiveDelay, isUnspecifiedDelay, formatDelayDuration } from '../utils/delayFormat';
+import BookingMonthCalendarModal from '../components/common/BookingMonthCalendarModal';
 import DoctorProfileModal, { formatTunisianPhone } from '../components/doctor/DoctorProfileModal';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
 import { useRealtimeTranslation, useTranslatedList, resolveMedicalTerm, translateText, isArabicText } from '../services/translator';
@@ -408,6 +409,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
 
   // Calendar Offset (for sliding 5 days forward/backward)
   const [calendarOffset, setCalendarOffset] = useState(0);
+  const [showMonthCalendar, setShowMonthCalendar] = useState(false);
 
   // Reviews list & Filter state
   const [reviewsList, setReviewsList] = useState(() => {
@@ -2426,6 +2428,51 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                   </button>
                 </div>
 
+                {/* Month Label + Open Full Calendar Button */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <span className="text-[#0086cd] dark:text-cyan-400">📅</span>
+                    <span>
+                      {(() => {
+                        const refDay = calendarDaysWithSlots[selectedDayIdx] || calendarDaysWithSlots[0];
+                        const iso = refDay?.iso || refDay?.dateIso;
+                        if (iso && /^\d{4}-\d{2}-\d{2}/.test(iso)) {
+                          const [y, m] = iso.slice(0, 10).split('-').map(Number);
+                          const months = isAr
+                            ? ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+                            : ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+                          return `${months[(m - 1) % 12]} ${y}`;
+                        }
+                        return isAr ? 'التقويم' : 'Calendrier';
+                      })()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {calendarOffset > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCalendarOffset(0);
+                          setSelectedDayIdx(0);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+                      >
+                        {isAr ? 'اليوم' : "Aujourd'hui"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowMonthCalendar(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0086cd]/10 dark:bg-cyan-500/15 hover:bg-[#0086cd]/20 dark:hover:bg-cyan-500/25 border border-[#0086cd]/25 dark:border-cyan-400/30 text-[#0086cd] dark:text-cyan-300 text-xs font-black cursor-pointer active:scale-95 transition-all"
+                      title={isAr ? 'عرض التقويم الشهري الكامل' : 'Ouvrir le calendrier mensuel complet'}
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'التقويم' : 'Calendrier'}</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* 3-Day Clickable Selector with Inline Préc. / Suiv. Arrows (Rest days in Red) */}
                 <div className="grid grid-cols-5 gap-1.5 text-center border-b border-slate-200/60 dark:border-slate-800 pb-3 items-stretch" id="calendar-header-grid">
                   <button
@@ -2678,6 +2725,20 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
       {/* ══════════════════════════════════════════════════════════════
           BOOKING CONFIRMATION MODAL
           ══════════════════════════════════════════════════════════════ */}
+      {/* Interactive Full-Month Calendar Modal */}
+      <BookingMonthCalendarModal
+        isOpen={showMonthCalendar}
+        onClose={() => setShowMonthCalendar(false)}
+        selectedDateIso={(calendarDaysWithSlots[selectedDayIdx] || calendarDaysWithSlots[0])?.iso || ''}
+        onSelectDate={(diffDays) => {
+          setCalendarOffset(Math.max(0, diffDays));
+          setSelectedDayIdx(0);
+        }}
+        doctorSchedule={doctorSchedule}
+        doctorReplacements={doctorReplacements}
+        isAr={isAr}
+      />
+
       {showBookingModal && typeof document !== 'undefined' && createPortal(
         <div
           dir={isAr ? 'rtl' : 'ltr'}
