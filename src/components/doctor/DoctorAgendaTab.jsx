@@ -485,7 +485,7 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
 
     const normTime = time.replace(/^0/, '');
     const apt = dbAppointments.find(a => {
-      if (a.status === 'CANCELLED') return false;
+      if (a.status === 'CANCELLED' || a.status === 'ANNULE') return false;
       const aIso = normalizeToIso(a.dateIso || (a.date && /^\d{4}-\d{2}-\d{2}/.test(String(a.date)) ? a.date : null));
       if (aIso && aIso !== dateKey) return false;
       const aDateObj = parseAppointmentToDate(a);
@@ -532,7 +532,7 @@ const getDefaultSlotsForDate = (dateObj, schedule = null, dbAppointments = [], d
       .map(m => `${(m.time || '').replace(/^0/, '')}|${String(m.patient).toLowerCase().trim()}`)
   );
   (dbAppointments || []).forEach((apt, idx) => {
-    if (apt.status === 'CANCELLED') return;
+    if (apt.status === 'CANCELLED' || apt.status === 'ANNULE') return;
     const aIso = normalizeToIso(apt.dateIso || (apt.date && /^\d{4}-\d{2}-\d{2}/.test(String(apt.date)) ? apt.date : null));
     const aDateObj = parseAppointmentToDate(apt);
     const matchesDate = (aIso && aIso === dateKey) || (!aIso && aDateObj && getISODate(aDateObj) === dateKey);
@@ -801,7 +801,7 @@ export default function DoctorAgendaTab({
   const appointmentCountsByIso = useMemo(() => {
     const counts = {};
     combinedAllAppointments.forEach(apt => {
-      if (apt.status === 'CANCELLED' || apt.status === 'BLOCKED') return;
+      if (apt.status === 'CANCELLED' || apt.status === 'ANNULE' || apt.status === 'BLOCKED') return;
       const targetDate = parseAppointmentToDate(apt);
       const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
       if (iso && !isDateClosedInSchedule(targetDate, iso)) {
@@ -951,11 +951,11 @@ export default function DoctorAgendaTab({
     };
 
     const inConsultFromQueue = (queue || []).find(a => 
-      (a.stage === 'EN_CONSULTATION' || a.status === 'IN_CONSULTATION' || a.status === 'IN_PROGRESS') &&
+      (a.status === 'EN_BUREAU' || a.stage === 'EN_CONSULTATION' || a.status === 'IN_CONSULTATION' || a.status === 'IN_PROGRESS') &&
       !isCompleted(a)
     );
     const inConsultFromDb = (dbAppointments || []).find(a => 
-      (a.status === 'IN_CONSULTATION' || a.stage === 'EN_CONSULTATION' || a.status === 'IN_PROGRESS') &&
+      (a.status === 'EN_BUREAU' || a.status === 'IN_CONSULTATION' || a.stage === 'EN_CONSULTATION' || a.status === 'IN_PROGRESS') &&
       !isCompleted(a)
     );
     const activeApt = inConsultFromQueue || inConsultFromDb;

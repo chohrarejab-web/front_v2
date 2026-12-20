@@ -235,7 +235,7 @@ export default function DoctorBureauTab({
       active = allTodayDb.find((a) => {
         const st = String(a.status || '').toUpperCase();
         const stage = String(a.stage || '').toUpperCase();
-        return st === 'IN_CONSULTATION' || st === 'IN_PROGRESS' || stage === 'EN_CONSULTATION';
+        return st === 'EN_BUREAU' || st === 'IN_CONSULTATION' || st === 'IN_PROGRESS' || stage === 'EN_CONSULTATION';
       }) || null;
     }
     if (!active && !bureauClearedAt && currentPatient) {
@@ -391,7 +391,7 @@ export default function DoctorBureauTab({
     const calledIso = new Date().toISOString();
     const updatedApt = {
       ...apt,
-      status: 'IN_CONSULTATION',
+      status: 'EN_BUREAU',
       stage: 'EN_CONSULTATION',
       callTime: nowHM,
       calledAt: calledIso
@@ -433,7 +433,7 @@ export default function DoctorBureauTab({
         prev.map((x) => (String(x.appointmentId || x.id || x.uuid) === String(aptId) ? updatedApt : x))
       );
       await api.updateAppointment(aptId, {
-        status: 'IN_CONSULTATION',
+        status: 'EN_BUREAU',
         stage: 'EN_CONSULTATION',
         callTime: nowHM,
         calledAt: calledIso,
@@ -546,11 +546,11 @@ export default function DoctorBureauTab({
       });
     }
 
-    // 3. Mark appointment COMPLETED / TERMINE in backend
+    // 3. Mark appointment TERMINE in backend
     const nowIso = new Date().toISOString();
     if (isRealApt) {
       await api.updateAppointment(aptId, {
-        status: 'COMPLETED',
+        status: 'TERMINE',
         stage: 'TERMINE',
         completedAt: nowIso,
         acte: billing.acte,

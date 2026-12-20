@@ -370,6 +370,7 @@ export default function DoctorDashboardPage() {
         setAppointments(scoped);
         const inConsult = scoped.find(a => {
           const isConsulting = (
+            a.status === 'EN_BUREAU' ||
             a.stage === 'EN_CONSULTATION' ||
             a.status === 'IN_CONSULTATION' ||
             a.status === 'IN_PROGRESS'
@@ -507,7 +508,7 @@ export default function DoctorDashboardPage() {
       if (!matchDoc) return false;
       const itemDate = item.dateIso || (item.createdAt ? item.createdAt.slice(0, 10) : null) || (item.date ? String(item.date).slice(0, 10) : null);
       const isToday = !itemDate || itemDate === todayIso;
-      const isWaiting = item.stage === 'SALLE_D_ATTENTE' || item.stage === 'ARRIVE' || item.status === 'EN_ATTENTE';
+      const isWaiting = item.status === 'EN_ATTENTE' || item.stage === 'SALLE_D_ATTENTE' || item.stage === 'ARRIVE';
       return isToday && isWaiting;
     }).length;
   }, [appointments, queue, doctorId, doctorName, todayIso]);

@@ -177,7 +177,8 @@ export const api = {
   },
   cancelAppointment: (id) => apiRequest(`/api/appointments/${id}/cancel`, { method: 'PUT' }),
   updateAppointment: (id, payload) => apiRequest(`/api/appointments/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  completeAppointment: (id, payload = {}) => apiRequest(`/api/appointments/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'COMPLETED', ...payload }) }),
+  updateAppointmentStatus: (id, status) => apiRequest(`/api/appointments/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  completeAppointment: (id, payload = {}) => apiRequest(`/api/appointments/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'TERMINE', ...payload }) }),
 
   // Queue
   getQueue: (doctorId) => apiRequest(`/api/queue${doctorId ? `?doctorId=${doctorId}` : ''}`),
