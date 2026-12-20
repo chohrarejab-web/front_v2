@@ -76,9 +76,12 @@ export default function DoctorBureauTab({
   const docKey = doctorId || 'doc-1';
 
   const [appointments, setAppointments] = useState(Array.isArray(queue) ? queue : []);
+  const [queueItems, setQueueItems] = useState(Array.isArray(queue) ? queue : []);
   const [intercomItems, setIntercomItems] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeAptOverride, setActiveAptOverride] = useState(null);
+  const [bureauClearedAt, setBureauClearedAt] = useState(0);
+  const [finishedIdsLocal, setFinishedIdsLocal] = useState(() => new Set());
   const [startedAtMs, setStartedAtMs] = useState(null);
   const [elapsedSec, setElapsedSec] = useState(0);
 
@@ -105,21 +108,28 @@ export default function DoctorBureauTab({
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Sync queue prop
+  // Sync queue prop from DoctorDashboardPage (live api.getQueue)
   useEffect(() => {
-    if (Array.isArray(queue) && queue.length > 0) {
-      setAppointments(queue);
+    if (Array.isArray(queue)) {
+      setQueueItems(queue);
     }
   }, [queue]);
+
+  const todayIso = getTodayIso();
 
   const fetchLiveData = useCallback(async (silent = true) => {
     if (!docKey) return;
     if (!silent) setRefreshing(true);
     try {
-      const [aptRes, icRes] = await Promise.all([
-        api.getAppointments({ doctorId: docKey }).catch(() => null),
+      const [queueRes, aptRes, icRes] = await Promise.all([
+        api.getQueue(docKey).catch(() => null),
+        api.getAppointments({ doctorId: docKey, date: todayIso }).catch(() => null),
         api.getCabinetIntercom(docKey).catch(() => null)
       ]);
+      const qList = queueRes?.appointments || queueRes?.data || queueRes?.queue || [];
+      if (Array.isArray(qList)) {
+        setQueueItems(qList);
+      }
       if (aptRes?.success && Array.isArray(aptRes.data)) {
         setAppointments(aptRes.data);
       }
@@ -129,7 +139,7 @@ export default function DoctorBureauTab({
     } finally {
       if (!silent) setRefreshing(false);
     }
-  }, [docKey]);
+  }, [docKey, todayIso]);
 
   useEffect(() => {
     fetchLiveData(true);
@@ -167,30 +177,71 @@ export default function DoctorBureauTab({
     };
   }, [socket, docKey, fetchLiveData]);
 
-  const todayIso = getTodayIso();
-
-  // Derive active consultation patient & waiting queue strictly for this doctor
+  // Derive active consultation patient & live DB waiting room STRICTLY for TODAY
   const { activePatient, waitingList } = useMemo(() => {
-    const docApts = (appointments || []).filter((a) => {
-      const aDoc = a.doctorId || a.doctor_id;
-      if (aDoc && String(aDoc) !== String(docKey)) return false;
-      const st = String(a.status || '').toUpperCase();
-      if (st === 'CANCELLED' || st === 'ANNULE' || st === 'ANNULÉ') return false;
-      return true;
+    // Load completed IDs so finished sessions never resurrect
+    const completedIds = new Set(finishedIdsLocal);
+    try {
+      const raw = localStorage.getItem(`sahatn_completed_sessions_${docKey}`);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          list.forEach((item) => {
+            if (item?.appointmentId) completedIds.add(String(item.appointmentId));
+            if (item?.recuId && !String(item.recuId).startsWith('REC-00')) completedIds.add(String(item.recuId));
+            if (item?.id && !String(item.id).startsWith('SNC-')) completedIds.add(String(item.id));
+          });
+        }
+      }
+    } catch {}
+
+    const isDoneStatus = (st, stage) =>
+      ['COMPLETED', 'TERMINE', 'TERMINÉ', 'DONE', 'CANCELLED', 'ANNULE', 'ANNULÉ'].includes(st) ||
+      ['TERMINE', 'TERMINÉ', 'CANCELLED'].includes(stage);
+
+    const isItemDone = (a) => {
+      const st = String(a?.status || '').toUpperCase();
+      const stage = String(a?.stage || '').toUpperCase();
+      if (isDoneStatus(st, stage)) return true;
+      const ids = [a?.id, a?.uuid, a?.appointmentId].filter(Boolean).map(String);
+      return ids.some((id) => completedIds.has(id));
+    };
+
+    // Merge live DB queue (api.getQueue) + today's DB appointments
+    const mergedById = new Map();
+    const ingest = (list) => {
+      (Array.isArray(list) ? list : []).forEach((a) => {
+        if (!a) return;
+        const aDoc = a.doctorId || a.doctor_id;
+        if (aDoc && String(aDoc) !== String(docKey)) return;
+        const key = String(a.appointmentId || a.id || a.uuid || '');
+        if (!key) return;
+        const prev = mergedById.get(key) || {};
+        mergedById.set(key, { ...prev, ...a });
+      });
+    };
+    ingest(appointments);
+    ingest(queueItems);
+
+    const allTodayDb = Array.from(mergedById.values()).filter((a) => {
+      if (isItemDone(a)) return false;
+      const iso = a.dateIso || a.date_iso || (a.createdAt ? String(a.createdAt).slice(0, 10) : '');
+      return !iso || iso === todayIso;
     });
 
-    const isDoneStatus = (st) => ['COMPLETED', 'TERMINE', 'TERMINÉ', 'DONE'].includes(st);
-
-    // 1. Active in bureau
+    // 1. Active patient in Bureau
     let active = activeAptOverride;
-    if (!active) {
-      active = docApts.find((a) => String(a.status || '').toUpperCase() === 'IN_CONSULTATION') || null;
+    if (!active && !bureauClearedAt) {
+      active = allTodayDb.find((a) => {
+        const st = String(a.status || '').toUpperCase();
+        const stage = String(a.stage || '').toUpperCase();
+        return st === 'IN_CONSULTATION' || st === 'IN_PROGRESS' || stage === 'EN_CONSULTATION';
+      }) || null;
     }
-    if (!active && currentPatient) {
+    if (!active && !bureauClearedAt && currentPatient) {
       const normCur = String(currentPatient).trim().toLowerCase();
-      active = docApts.find(
-        (a) => !isDoneStatus(String(a.status || '').toUpperCase()) &&
-          String(a.patientName || a.patient || a.name || '').trim().toLowerCase() === normCur
+      active = allTodayDb.find(
+        (a) => String(a.patientName || a.patient || a.name || '').trim().toLowerCase() === normCur
       ) || {
         id: `cur-${normCur}`,
         patientName: currentPatient,
@@ -200,33 +251,65 @@ export default function DoctorBureauTab({
       };
     }
 
-    // 2. Waiting queue (today's non-completed, non-active appointments first; if none today, upcoming confirmed)
-    const activeId = active?.id || active?.uuid || null;
+    // 2. Live Salle d'Attente: STRICTLY patients checked into waiting room TODAY (DB EN_ATTENTE / SALLE_D_ATTENTE / ARRIVE + daily Pointage cache)
+    const activeIds = new Set([active?.id, active?.uuid, active?.appointmentId].filter(Boolean).map(String));
     const activeNameNorm = String(active?.patientName || active?.patient || active?.name || '').trim().toLowerCase();
 
-    const candidates = docApts.filter((a) => {
+    const waitMap = new Map();
+    const addWaiter = (w) => {
+      if (!w) return;
+      if (isItemDone(w)) return;
+      const wid = String(w.appointmentId || w.id || w.uuid || '');
+      const wName = String(w.patientName || w.patient || w.name || '').trim();
+      if (!wName) return;
+      if (wid && activeIds.has(wid)) return;
+      if (activeNameNorm && wName.toLowerCase() === activeNameNorm) return;
+      const mapKey = wid || `${wName.toLowerCase()}_${w.time || ''}`;
+      if (!waitMap.has(mapKey)) {
+        waitMap.set(mapKey, {
+          ...w,
+          id: w.id || w.appointmentId || mapKey,
+          appointmentId: w.appointmentId || w.id || null,
+          patientName: wName,
+          patientPhone: w.patientPhone || w.phone || '',
+          time: w.time || '10:00',
+          motif: w.motif || w.act || w.acte || w.type || `Consultation ${doctorSpecialty || ''}`.trim()
+        });
+      }
+    };
+
+    // Live DB waiting room entries (strictly waiting-room statuses/stages for TODAY)
+    allTodayDb.forEach((a) => {
       const st = String(a.status || '').toUpperCase();
-      if (isDoneStatus(st) || st === 'IN_CONSULTATION') return false;
-      if (activeId && String(a.id || a.uuid) === String(activeId)) return false;
-      const pName = String(a.patientName || a.patient || a.name || '').trim().toLowerCase();
-      if (activeNameNorm && pName === activeNameNorm && (a.dateIso === todayIso || a.date_iso === todayIso)) return false;
-      return true;
+      const stage = String(a.stage || '').toUpperCase();
+      const isWaitingRoom =
+        st === 'EN_ATTENTE' ||
+        st === 'WAITING' ||
+        stage === 'SALLE_D_ATTENTE' ||
+        stage === 'ARRIVE' ||
+        stage === 'EN_ATTENTE';
+      if (isWaitingRoom) addWaiter(a);
     });
 
-    const todayWaiting = candidates.filter((a) => {
-      const iso = a.dateIso || a.date_iso || '';
-      return !iso || iso === todayIso;
-    });
+    // Also include today's daily Pointage Comptoir cache (synced with DoctorAgendaTab)
+    try {
+      const waitKey = `sahatn_waiting_patients_${docKey}_${todayIso}`;
+      const cachedWait = JSON.parse(localStorage.getItem(waitKey) || '[]');
+      if (Array.isArray(cachedWait)) {
+        cachedWait.forEach((p) => addWaiter(p));
+      }
+    } catch {}
 
-    const finalWaiting = (todayWaiting.length > 0 ? todayWaiting : candidates).sort((a, b) => {
-      const da = String(a.dateIso || a.date_iso || todayIso);
-      const db = String(b.dateIso || b.date_iso || todayIso);
-      if (da !== db) return da.localeCompare(db);
+    // FIFO order by check-in createdAt / appointment time
+    const finalWaiting = Array.from(waitMap.values()).sort((a, b) => {
+      const ca = a.createdAt || a.created_at || '';
+      const cb = b.createdAt || b.created_at || '';
+      if (ca && cb && ca !== cb) return String(ca).localeCompare(String(cb));
       return String(a.time || '09:00').localeCompare(String(b.time || '09:00'));
     });
 
     return { activePatient: active, waitingList: finalWaiting };
-  }, [appointments, docKey, activeAptOverride, currentPatient, doctorSpecialty, todayIso]);
+  }, [appointments, queueItems, docKey, activeAptOverride, bureauClearedAt, finishedIdsLocal, currentPatient, doctorSpecialty, todayIso]);
 
   // Live consultation timer
   useEffect(() => {
@@ -309,9 +392,11 @@ export default function DoctorBureauTab({
     const updatedApt = {
       ...apt,
       status: 'IN_CONSULTATION',
+      stage: 'EN_CONSULTATION',
       callTime: nowHM,
       calledAt: calledIso
     };
+    setBureauClearedAt(0);
     setActiveAptOverride(updatedApt);
     setStartedAtMs(Date.now());
     setConsultNote('');
@@ -319,17 +404,37 @@ export default function DoctorBureauTab({
     setPostVisitPresets([]);
     setPostVisitNote('');
 
+    // Remove from today's local waiting list cache so Agenda & Bureau stay 100% synced
+    const aptId = apt.appointmentId || apt.id || apt.uuid;
+    try {
+      const waitKey = `sahatn_waiting_patients_${docKey}_${todayIso}`;
+      const cachedWait = JSON.parse(localStorage.getItem(waitKey) || '[]');
+      if (Array.isArray(cachedWait)) {
+        const nextWait = cachedWait.filter((w) => {
+          const wId = String(w?.appointmentId || w?.id || '');
+          const wName = String(w?.name || w?.patientName || '').trim().toLowerCase();
+          if (aptId && wId && wId === String(aptId)) return false;
+          if (wName && wName === pName.trim().toLowerCase()) return false;
+          return true;
+        });
+        localStorage.setItem(waitKey, JSON.stringify(nextWait));
+      }
+    } catch {}
+
     if (typeof onCallPatient === 'function') {
       onCallPatient(pName);
     }
 
-    const aptId = apt.id || apt.uuid;
     if (aptId && !String(aptId).startsWith('cur-')) {
       setAppointments((prev) =>
         prev.map((x) => (String(x.id || x.uuid) === String(aptId) ? updatedApt : x))
       );
+      setQueueItems((prev) =>
+        prev.map((x) => (String(x.appointmentId || x.id || x.uuid) === String(aptId) ? updatedApt : x))
+      );
       await api.updateAppointment(aptId, {
         status: 'IN_CONSULTATION',
+        stage: 'EN_CONSULTATION',
         callTime: nowHM,
         calledAt: calledIso,
         patientName: pName,
@@ -341,7 +446,7 @@ export default function DoctorBureauTab({
       isAr ? `تم استدعاء ${pName} للدخول إلى مكتب الطبيب` : `${pName} appelé(e) — entré(e) au bureau`,
       'teal'
     );
-  }, [playChime, onCallPatient, docKey, isAr, showToast]);
+  }, [playChime, onCallPatient, docKey, todayIso, isAr, showToast]);
 
   // Column 2 Action: Save quick consultation note into patient's EHR
   const handleSaveQuickEhrNote = () => {
@@ -441,11 +546,12 @@ export default function DoctorBureauTab({
       });
     }
 
-    // 3. Mark appointment COMPLETED in backend
+    // 3. Mark appointment COMPLETED / TERMINE in backend
     const nowIso = new Date().toISOString();
     if (isRealApt) {
       await api.updateAppointment(aptId, {
         status: 'COMPLETED',
+        stage: 'TERMINE',
         completedAt: nowIso,
         acte: billing.acte,
         baseFee: billing.baseFee,
@@ -493,11 +599,22 @@ export default function DoctorBureauTab({
       localStorage.setItem(sessKey, JSON.stringify(prev.slice(0, 200)));
     } catch {}
 
-    // 5. Clear active patient & optionally call next patient
+    // 5. Clear active patient strictly so bureau becomes empty (unless Terminer & Appeler Suivant was clicked)
+    if (isRealApt) {
+      setFinishedIdsLocal((prev) => {
+        const next = new Set(prev);
+        next.add(String(aptId));
+        return next;
+      });
+    }
     setAppointments((prev) =>
-      prev.map((x) => (isRealApt && String(x.id || x.uuid) === String(aptId) ? { ...x, status: 'COMPLETED' } : x))
+      prev.map((x) => (isRealApt && String(x.id || x.uuid) === String(aptId) ? { ...x, status: 'COMPLETED', stage: 'TERMINE' } : x))
+    );
+    setQueueItems((prev) =>
+      prev.map((x) => (isRealApt && String(x.appointmentId || x.id || x.uuid) === String(aptId) ? { ...x, status: 'COMPLETED', stage: 'TERMINE' } : x))
     );
     setActiveAptOverride(null);
+    setBureauClearedAt(Date.now());
     setPostVisitPresets([]);
     setPostVisitNote('');
     setConsultNote('');
@@ -505,8 +622,8 @@ export default function DoctorBureauTab({
 
     showToast(
       sentToSecretary
-        ? (isAr ? `تم إنهاء الفحص وإرسال المستحقات للسكرتيرة (${pName})` : `Séance terminée — envoyé au secrétariat (${pName})`)
-        : (isAr ? `تم إنهاء الفحص بنجاح (${pName})` : `Séance terminée et encaissée (${pName})`),
+        ? (isAr ? `تم إنهاء الفحص وإرسال المستحقات للسكرتيرة (${pName})` : `Séance terminée — bureau libéré (${pName})`)
+        : (isAr ? `تم إنهاء الفحص وإفراغ المكتب (${pName})` : `Séance terminée — bureau libéré (${pName})`),
       'emerald'
     );
 
@@ -537,7 +654,7 @@ export default function DoctorBureauTab({
         : []);
 
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4 animate-in fade-in duration-200">
+    <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4 pb-20 animate-in fade-in duration-200">
       {/* Live Feedback Toast */}
       {toast && (
         <div
