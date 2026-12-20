@@ -26,6 +26,7 @@ const DoctorEhrTab = lazy(() => import('../components/doctor/DoctorEhrTab'));
 const DoctorCabinetTab = lazy(() => import('../components/doctor/DoctorCabinetTab'));
 const DoctorWhatsappTab = lazy(() => import('../components/doctor/DoctorWhatsappTab'));
 const DoctorAgendaTab = lazy(() => import('../components/doctor/DoctorAgendaTab'));
+const DoctorBureauTab = lazy(() => import('../components/doctor/DoctorBureauTab'));
 const DoctorOrdonnanceTab = lazy(() => import('../components/doctor/DoctorOrdonnanceTab'));
 const DoctorCnamTab = lazy(() => import('../components/doctor/DoctorCnamTab'));
 const DoctorRetardTab = lazy(() => import('../components/doctor/DoctorRetardTab'));
@@ -617,6 +618,7 @@ export default function DoctorDashboardPage() {
   };
 
   const mobileSectionTitles = {
+    bureau: isAr ? 'مكتب الطبيب' : 'Bureau Docteur',
     agenda: isAr ? 'الجدول وقائمة الانتظار' : 'Agenda & File d\'Attente',
     retard: isAr ? 'تأخير العيادة' : 'Retard Cabinet',
     caisse: isAr ? 'الصندوق والمداخيل' : 'Caisse & Recettes',
@@ -775,6 +777,26 @@ export default function DoctorDashboardPage() {
 
         {/* ════════ ACTIVE TAB CONTENT ════════ */}
         <Suspense fallback={<DashboardSkeleton compact />}>
+        {!isSecretary && activeTab === 'bureau' && (
+          <DoctorBureauTab
+            key={`bureau-${doctorId}`}
+            doctorId={doctorId}
+            doctorName={doctorName}
+            doctorSpecialty={doctorSpecialty}
+            doctorProfile={doctorProfile}
+            queue={appointments}
+            currentPatient={currentPatient}
+            onCallPatient={handleCallSpecificPatient}
+            onEndConsultation={() => setCurrentPatient('')}
+            playChime={playMedicalChime}
+            onSelectTab={setActiveTab}
+            onOpenPatientEhr={(patientData) => {
+              setEhrTargetPatient(patientData ? { ...patientData, _reqTs: Date.now() } : null);
+              setActiveTab('ehr');
+            }}
+          />
+        )}
+
         {activeTab === 'agenda' && (
           <DoctorAgendaTab
             key={`agenda-${doctorId}`}

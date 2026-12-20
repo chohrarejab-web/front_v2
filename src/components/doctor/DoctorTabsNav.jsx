@@ -10,6 +10,7 @@ export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour, allo
   const mobileMode = isMobileApp();
 
   const allTabs = [
+    { id: 'bureau', icon: '🩺', label: t('doc_tab_bureau', lang === 'ar' ? 'مكتب الطبيب' : 'Bureau Docteur') },
     { id: 'agenda', icon: '📅', label: t('doc_tab_agenda', 'Agenda & File d\'Attente') },
     { id: 'caisse', icon: '💳', label: t('doc_tab_caisse', 'Caisse & Recettes') },
     { id: 'whatsapp', icon: '💬', label: t('doc_tab_whatsapp', 'WhatsApp & SMS') },
