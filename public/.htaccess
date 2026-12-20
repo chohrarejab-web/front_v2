@@ -6,6 +6,9 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # Block WordPress/PHP scanner bots & sensitive probes before SPA fallback
+  RewriteRule ^(.*\.php|wp-admin|wp-login|wp-content|wp-includes|xmlrpc|\.env|\.git) - [F,L,NC]
+
   # React Router SPA fallback (serve real files/folders normally, everything else -> index.html)
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
