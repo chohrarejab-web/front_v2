@@ -969,6 +969,26 @@ export function resolveActName(act, targetLang = 'fr') {
       matches: [/suivi/i, /متابعة/, /مراقبة/]
     },
     {
+      fr: 'Consultation Cabinet',
+      ar: 'فحص بالعيادة',
+      matches: [/^cabinet$/i, /consultation.*cabinet/i, /فحص.*عيادة/]
+    },
+    {
+      fr: 'Présentiel (Cabinet)',
+      ar: 'حضوري بالعيادة',
+      matches: [/^pr[eé]sentiel$/i, /حضوري/]
+    },
+    {
+      fr: 'Téléconsultation',
+      ar: 'استشارة عن بُعد',
+      matches: [/^t[eé]l[eé]consult/i, /عن بعد/, /عن بُعد/]
+    },
+    {
+      fr: 'Pointage Comptoir',
+      ar: 'تسجيل مباشر بالاستقبال',
+      matches: [/pointage.*comptoir/i, /walk.?in/i]
+    },
+    {
       fr: 'Consultation Médicale',
       ar: 'استشارة طبية',
       matches: [/consultation/i, /استشارة/, /فحص/]
@@ -1043,10 +1063,313 @@ export function resolveCnamRegime(regime, targetLang = 'fr') {
   return trimmed;
 }
 
+const PATIENT_NAME_PARTS_AR = {
+  ben: 'بن',
+  b: 'بن',
+  el: 'ال',
+  al: 'ال',
+  ouled: 'أولاد',
+  abdel: 'عبد ال',
+  abd: 'عبد',
+  mohamed: 'محمد',
+  mohammed: 'محمد',
+  med: 'محمد',
+  ahmed: 'أحمد',
+  ahmad: 'أحمد',
+  ali: 'علي',
+  '3li': 'علي',
+  '3ali': 'علي',
+  selim: 'سليم',
+  salim: 'سليم',
+  salah: 'صالح',
+  saleh: 'صالح',
+  kamel: 'كمال',
+  karim: 'كريم',
+  khaled: 'خالد',
+  youssef: 'يوسف',
+  yousseff: 'يوسف',
+  yassin: 'ياسين',
+  yassine: 'ياسين',
+  amine: 'أمين',
+  amin: 'أمين',
+  aymen: 'أيمن',
+  ayman: 'أيمن',
+  anis: 'أنيس',
+  bilel: 'بلال',
+  bilal: 'بلال',
+  firas: 'فراس',
+  hamza: 'حمزة',
+  houssem: 'حسام',
+  houssemeddine: 'حسام الدين',
+  '7oussi': 'حوسي',
+  houssi: 'حوسي',
+  houssine: 'حسين',
+  hussein: 'حسين',
+  mahdi: 'مهدي',
+  mehdi: 'مهدي',
+  malek: 'مالك',
+  marwen: 'مروان',
+  marouane: 'مروان',
+  mourad: 'مراد',
+  nabil: 'نبيل',
+  nizar: 'نزار',
+  omar: 'عمر',
+  ramzi: 'رمزي',
+  rayen: 'ريان',
+  rejab: 'رجب',
+  riad: 'رياض',
+  riadh: 'رياض',
+  sami: 'سامي',
+  sameh: 'سامح',
+  saif: 'سيف',
+  seif: 'سيف',
+  skander: 'إسكندر',
+  sofien: 'سفيان',
+  soufiane: 'سفيان',
+  tarek: 'طارق',
+  walid: 'وليد',
+  wassim: 'وسيم',
+  wissem: 'وسام',
+  ziad: 'زياد',
+  zied: 'زياد',
+  amira: 'أميرة',
+  amel: 'أمل',
+  asma: 'أسماء',
+  aya: 'آية',
+  aziza: 'عزيزة',
+  chaima: 'شيماء',
+  emna: 'آمنة',
+  farah: 'فرح',
+  fatma: 'فاطمة',
+  fatima: 'فاطمة',
+  hana: 'هناء',
+  hanen: 'حنان',
+  imen: 'إيمان',
+  imene: 'إيمان',
+  ines: 'إيناس',
+  khadija: 'خديجة',
+  leila: 'ليلى',
+  lina: 'لينا',
+  mariem: 'مريم',
+  meriem: 'مريم',
+  marwa: 'مروة',
+  mouna: 'منى',
+  nadia: 'نادية',
+  nesrine: 'نسرين',
+  nour: 'نور',
+  ons: 'أنس',
+  rania: 'رانيا',
+  rim: 'ريم',
+  salma: 'سلمى',
+  sara: 'سارة',
+  sarra: 'سارة',
+  sirine: 'سيرين',
+  sonia: 'سنية',
+  wafa: 'وفاء',
+  yasmine: 'ياسمين',
+  yosra: 'يسرى',
+  zeineb: 'زينب',
+  zaineb: 'زينب',
+  karoui: 'القروي',
+  trabelsi: 'الطرابلسي',
+  gharbi: 'الغربي',
+  mansouri: 'المنصوري',
+  jaziri: 'الجزيري',
+  khelifi: 'الخليفي',
+  dridi: 'الدريدي',
+  hammami: 'الحمامي',
+  ayari: 'العياري',
+  mejri: 'الماجري',
+  oueslati: 'الوسلاتي',
+  bouazizi: 'البوعزيزي',
+  chohra: 'شهرة',
+  patient: 'مريض',
+  anonyme: 'مجهول'
+};
+
+const PATIENT_NAME_PARTS_FR = {};
+Object.entries(PATIENT_NAME_PARTS_AR).forEach(([lat, ar]) => {
+  if (!/^\d/.test(lat) && !PATIENT_NAME_PARTS_FR[ar]) {
+    PATIENT_NAME_PARTS_FR[ar] = lat.charAt(0).toUpperCase() + lat.slice(1);
+  }
+});
+
+function transliterateLatinWordToArabic(word) {
+  if (!word) return '';
+  let w = word
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  // Collapse 3+ repeated identical letters (e.g. "bbbbbb" -> "bb")
+  w = w.replace(/(.)\1{2,}/g, '$1$1');
+
+  // Ordered digraph & Tunisian Arabizi substitutions
+  const rules = [
+    ['tch', 'تش'],
+    ['ch', 'ش'],
+    ['sh', 'ش'],
+    ['kh', 'خ'],
+    ['gh', 'غ'],
+    ['th', 'ث'],
+    ['dh', 'ذ'],
+    ['ph', 'ف'],
+    ['ou', 'و'],
+    ['oo', 'و'],
+    ['ee', 'ي'],
+    ['ai', 'اي'],
+    ['ay', 'اي'],
+    ['ei', 'اي'],
+    ['ey', 'اي'],
+    ['dj', 'ج'],
+    ['qu', 'ك'],
+    ['ss', 'س'],
+    ['ll', 'ل'],
+    ['mm', 'م'],
+    ['nn', 'ن'],
+    ['rr', 'ر'],
+    ['tt', 'ت'],
+    ['bb', 'ب'],
+    ['dd', 'د'],
+    ['ff', 'ف'],
+    ['kk', 'ك'],
+    ['vv', 'ف']
+  ];
+
+  let out = '';
+  let i = 0;
+  while (i < w.length) {
+    let matched = false;
+    for (const [pat, rep] of rules) {
+      if (w.startsWith(pat, i)) {
+        out += rep;
+        i += pat.length;
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+
+    const ch = w[i];
+    const isStart = i === 0;
+    const isEnd = i === w.length - 1;
+    const map = {
+      '2': 'أ',
+      '3': 'ع',
+      '5': 'خ',
+      '6': 'ط',
+      '7': 'ح',
+      '8': 'غ',
+      '9': 'ق',
+      a: isStart ? 'أ' : 'ا',
+      b: 'ب',
+      c: 'ك',
+      d: 'د',
+      e: isStart ? 'إ' : (isEnd ? 'ة' : ''),
+      f: 'ف',
+      g: 'ق',
+      h: 'ه',
+      i: isStart ? 'إي' : 'ي',
+      j: 'ج',
+      k: 'ك',
+      l: 'ل',
+      m: 'م',
+      n: 'ن',
+      o: isStart ? 'أو' : 'و',
+      p: 'ب',
+      q: 'ق',
+      r: 'ر',
+      s: 'س',
+      t: 'ت',
+      u: isStart ? 'أو' : 'و',
+      v: 'ف',
+      w: 'و',
+      x: 'كس',
+      y: 'ي',
+      z: 'ز'
+    };
+    out += map[ch] !== undefined ? map[ch] : ch;
+    i += 1;
+  }
+  return out || word;
+}
+
+function transliterateArabicWordToLatin(word) {
+  if (!word) return '';
+  const map = {
+    'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ء': '',
+    'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h',
+    'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
+    'س': 's', 'ش': 'ch', 'ص': 's', 'ض': 'd', 'ط': 't',
+    'ظ': 'dh', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'k',
+    'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h',
+    'ة': 'a', 'و': 'ou', 'ي': 'i', 'ى': 'a', 'ئ': 'i', 'ؤ': 'ou'
+  };
+  let out = '';
+  for (const ch of word) {
+    out += map[ch] !== undefined ? map[ch] : ch;
+  }
+  return out ? out.charAt(0).toUpperCase() + out.slice(1) : word;
+}
+
+/**
+ * Smart bidirectional patient name resolver & transliterator (FR <-> AR).
+ * Supports Tunisian dictionary names, Arabizi (e.g. "7oussi" -> "حوسي"), and phonetic fallback.
+ */
+export function resolvePatientName(name, targetLang = 'fr') {
+  if (!name || typeof name !== 'string') {
+    return targetLang === 'ar' ? 'مريض' : 'Patient';
+  }
+  const trimmed = name.trim();
+  if (!trimmed) return targetLang === 'ar' ? 'مريض' : 'Patient';
+
+  const inputIsArabic = isArabicText(trimmed);
+
+  if (targetLang === 'ar') {
+    if (inputIsArabic) return trimmed;
+    const parts = trimmed.split(/\s+/).filter(Boolean);
+    return parts
+      .map((part) => {
+        const key = part.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (PATIENT_NAME_PARTS_AR[key]) return PATIENT_NAME_PARTS_AR[key];
+        if (DOCTOR_FIRST_NAMES_AR[key]) return DOCTOR_FIRST_NAMES_AR[key];
+        if (DOCTOR_LAST_NAMES_AR[key]) return DOCTOR_LAST_NAMES_AR[key];
+        return transliterateLatinWordToArabic(part);
+      })
+      .join(' ');
+  }
+
+  // targetLang === 'fr'
+  if (!inputIsArabic) return trimmed;
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  return parts
+    .map((part) => {
+      if (PATIENT_NAME_PARTS_FR[part]) return PATIENT_NAME_PARTS_FR[part];
+      return transliterateArabicWordToLatin(part);
+    })
+    .join(' ');
+}
+
+/**
+ * Computes clean initials from the localized/resolved patient name (avoids "70" for "7oussi" in AR).
+ */
+export function getSmartInitials(name, targetLang = 'fr') {
+  const resolved = resolvePatientName(name, targetLang);
+  const parts = String(resolved || 'P').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return targetLang === 'ar' ? 'م' : 'P';
+  if (isArabicText(resolved)) {
+    return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : parts[0].slice(0, 1);
+  }
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export default {
   cleanDoctorName,
   formatDoctorName,
   resolveDoctorName,
+  resolvePatientName,
+  getSmartInitials,
   resolveDoctorAddress,
   resolveDoctorSpecialty,
   resolveDoctorCity,

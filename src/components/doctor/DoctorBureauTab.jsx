@@ -23,6 +23,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import VoiceMicButton from '../common/VoiceMicButton';
 import CompleteSessionModal from './CompleteSessionModal';
+import { resolvePatientName, resolveActName, getSmartInitials } from '../../utils/i18nHelper';
 
 const POST_VISIT_PRESETS = [
   { id: 'Injection IM / IV', icon: '💉', fr: 'Injection', ar: 'حقنة' },
@@ -668,7 +669,7 @@ export default function DoctorBureauTab({
       )}
 
       {/* Cockpit Top Strip */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-3xl px-5 py-3.5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div data-tour="bureau-header" className="bg-white dark:bg-[#0c162d] rounded-3xl px-5 py-3.5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#00A896] to-[#0086cd] text-white flex items-center justify-center shadow-sm">
             <Stethoscope className="w-5 h-5" />
@@ -701,7 +702,7 @@ export default function DoctorBureauTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
         {/* ════════ PART 1 (LEFT - 3 COLS): SALLE D'ATTENTE — PROCHAIN PATIENT ════════ */}
-        <section className="lg:col-span-3 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
+        <section data-tour="bureau-waiting" className="lg:col-span-3 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
@@ -729,11 +730,11 @@ export default function DoctorBureauTab({
 
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#00A896] to-[#0086cd] text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
-                  {getInitials(nextPatient.patientName || nextPatient.patient || nextPatient.name)}
+                  {getSmartInitials(nextPatient.patientName || nextPatient.patient || nextPatient.name, lang)}
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-sm font-black text-slate-900 dark:text-white truncate">
-                    {nextPatient.patientName || nextPatient.patient || nextPatient.name || 'Patient'}
+                    {resolvePatientName(nextPatient.patientName || nextPatient.patient || nextPatient.name || 'Patient', lang)}
                   </h4>
                   {(nextPatient.patientPhone || nextPatient.phone) && (
                     <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
@@ -745,7 +746,7 @@ export default function DoctorBureauTab({
               </div>
 
               <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-slate-950/60 rounded-xl px-2.5 py-1.5 border border-slate-200/70 dark:border-slate-800 truncate">
-                🩺 {nextPatient.motif || nextPatient.acte || nextPatient.type || `Consultation ${doctorSpecialty || ''}`}
+                🩺 {resolveActName(nextPatient.motif || nextPatient.acte || nextPatient.type || `Consultation ${doctorSpecialty || ''}`, lang)}
               </div>
 
               {nextPatientVitals.length > 0 && (
@@ -806,7 +807,7 @@ export default function DoctorBureauTab({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] font-mono font-black text-teal-600">#{i + 2}</span>
-                          <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">{pName}</span>
+                          <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">{resolvePatientName(pName, lang)}</span>
                         </div>
                         <div className="text-[10px] text-slate-400 font-semibold">{p.time || '--:--'}</div>
                       </div>
@@ -843,7 +844,7 @@ export default function DoctorBureauTab({
         </section>
 
         {/* ════════ PART 2 (CENTER - 6 COLS): PATIENT AU BUREAU (OPTION A: FULL CLINICAL PROFILE) ════════ */}
-        <section className="lg:col-span-6 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
+        <section data-tour="bureau-patient" className="lg:col-span-6 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-[#0086cd]" />
@@ -866,10 +867,10 @@ export default function DoctorBureauTab({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 text-white font-black text-base flex items-center justify-center shrink-0">
-                      {getInitials(activePatientName)}
+                      {getSmartInitials(activePatientName, lang)}
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-base sm:text-lg font-black truncate">{activePatientName}</h4>
+                      <h4 className="text-base sm:text-lg font-black truncate">{resolvePatientName(activePatientName, lang)}</h4>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-teal-200 font-bold mt-0.5">
                         {activePatientPhone && (
                           <span className="flex items-center gap-1">
@@ -936,7 +937,7 @@ export default function DoctorBureauTab({
               )}
 
               {/* Quick Consultation Note with Voice Dictation */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div data-tour="bureau-notes" className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                     <ClipboardList className="w-4 h-4 text-[#00A896]" />
@@ -1073,8 +1074,8 @@ export default function DoctorBureauTab({
                   <DoorOpen className="w-4 h-4" />
                   <span>
                     {isAr
-                      ? `إدخال ${nextPatient.patientName || nextPatient.patient || nextPatient.name}`
-                      : `Faire entrer ${nextPatient.patientName || nextPatient.patient || nextPatient.name}`}
+                      ? `إدخال ${resolvePatientName(nextPatient.patientName || nextPatient.patient || nextPatient.name, lang)}`
+                      : `Faire entrer ${resolvePatientName(nextPatient.patientName || nextPatient.patient || nextPatient.name, lang)}`}
                   </span>
                 </button>
               )}
@@ -1083,7 +1084,7 @@ export default function DoctorBureauTab({
         </section>
 
         {/* ════════ PART 3 (RIGHT - 3 COLS): CLÔTURE & FIN DE SÉANCE ════════ */}
-        <section className="lg:col-span-3 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
+        <section data-tour="bureau-finish" className="lg:col-span-3 bg-white dark:bg-[#0c162d] rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -1099,7 +1100,7 @@ export default function DoctorBureauTab({
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500 font-bold">{isAr ? 'المريض:' : 'Patient :'}</span>
               <span className="font-black text-slate-900 dark:text-white truncate max-w-[140px]">
-                {activePatient ? activePatientName : '—'}
+                {activePatient ? resolvePatientName(activePatientName, lang) : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">

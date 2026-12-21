@@ -248,7 +248,7 @@ export default function DoctorSubscriptionTab({ doctorId, doctorName }) {
   return (
     <div className="space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
       {/* ════════ 1. CURRENT SUBSCRIPTION STATUS BANNER ════════ */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div data-tour="abonnement-status" className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
           <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center shrink-0">
             <ShieldCheck className="w-6 h-6" />
@@ -318,7 +318,7 @@ export default function DoctorSubscriptionTab({ doctorId, doctorName }) {
       )}
 
       {/* ════════ 2. PLAN & BILLING CYCLE SELECTOR ════════ */}
-      <div className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-5">
+      <div data-tour="abonnement-plans" className="bg-white dark:bg-[#0c162d] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">

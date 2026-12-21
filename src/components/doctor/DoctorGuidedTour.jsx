@@ -7,6 +7,49 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 
 export const TOUR_DEFINITIONS = {
+  bureau: [
+    {
+      target: 'bureau-header',
+      titleFr: '1. Cockpit Bureau Docteur (Privé Médecin)',
+      titleAr: '1. مكتب الطبيب — قاعة الفحص (خاص بالطبيب)',
+      descFr: 'Votre espace de travail principal divisé en 3 zones verticales pour enchaîner vos consultations sans changer d’onglet : salle d’attente à gauche, patient examiné au centre, et clôture de séance à droite.',
+      descAr: 'فضاء عملك الرئيسي المقسّم إلى 3 أقسام متكاملة لإدارة الفحوصات بسرعة دون التنقل بين الصفحات: قاعة الانتظار، ملف المريض داخل المكتب، وإنهاء الحصة.',
+      position: 'bottom'
+    },
+    {
+      target: 'bureau-waiting',
+      titleFr: '2. Salle d’Attente en Direct & Entrée au Bureau',
+      titleAr: '2. قاعة الانتظار المباشرة وإدخال المريض',
+      descFr: 'Visualisez uniquement les patients physiquement présents en salle d’attente (statut EN_ATTENTE). Cliquez sur « Faire entrer au bureau » pour appeler le prochain patient ou sur l’icône seringue pour demander une prise de TA avant l’entrée.',
+      descAr: 'تعرض فقط المرضى الحاضرين فعلياً في قاعة الانتظار. اضغط على « دخول إلى المكتب » لإدخال المريض التالي أو على رمز الحقنة لطلب قياس الضغط أو عناية قبل الدخول.',
+      position: 'bottom'
+    },
+    {
+      target: 'bureau-patient',
+      titleFr: '3. Profil Clinique du Patient au Bureau',
+      titleAr: '3. الملف السريري للمريض داخل المكتب',
+      descFr: 'Affiche l’identité du patient, le chronomètre de consultation, ses allergies, antécédents et constantes saisies par l’infirmière, avec accès en 1 clic au Dossier Médical complet, à l’Ordonnance PCT et à l’Intercom.',
+      descAr: 'يعرض هوية المريض، عدّاد مدة الفحص، الحساسيات والسوابق المرضية وثوابت الممرضة، مع اختصارات فورية للملف الطبي الكامل والوصفة الطبية ومراسلة الممرضة.',
+      position: 'bottom'
+    },
+    {
+      target: 'bureau-notes',
+      titleFr: '4. Notes de Consultation Rapides (Écrit ou Dictée Vocale)',
+      titleAr: '4. ملاحظات الفحص السريعة (كتابة أو إملاء صوتي)',
+      descFr: 'Dictez à la voix ou saisissez vos observations cliniques directement pendant l’examen, puis enregistrez-les instantanément dans le Dossier Médical (EHR) du patient.',
+      descAr: 'أملِ ملاحظاتك بالصوت أو اكتب الأعراض والتشخيص مباشرة أثناء الفحص واحفظها فوراً في الملف الطبي للمريض.',
+      position: 'top'
+    },
+    {
+      target: 'bureau-finish',
+      titleFr: '5. Fin de Séance, Soin Post-Visite & Enchaînement',
+      titleAr: '5. إنهاء الحصة، العناية بعد الفحص والمريض التالي',
+      descFr: 'Sélectionnez si besoin un soin infirmier de sortie, puis cliquez sur « Terminer la Séance » pour clôturer et libérer le bureau, ou sur « Terminer & Appeler Suivant » pour faire entrer immédiatement le prochain patient.',
+      descAr: 'اختر عند الحاجة عناية للممرضة بعد الفحص، ثم اضغط « إنهاء الحصة » لإفراغ المكتب أو « إنهاء وإدخال المريض التالي » للانتقال مباشرة للمريض الموالي.',
+      position: 'top'
+    }
+  ],
+
   agenda: [
     {
       target: 'agenda-kpis',
@@ -289,6 +332,25 @@ export const TOUR_DEFINITIONS = {
       titleAr: '2. سجل آراء المرضى وحق الرد المهني',
       descFr: 'Consultez les commentaires déposés par vos patients vérifiés et publiez une réponse officielle bienveillante valorisant votre écoute.',
       descAr: 'مراجعة ملاحظات المرضى بعد الفحص ونشر رد مهني رسمي يبرز اهتمامك بجودة الرعاية الطبية.',
+      position: 'top'
+    }
+  ],
+
+  abonnement: [
+    {
+      target: 'abonnement-status',
+      titleFr: '1. Statut de Votre Abonnement Maw3idi',
+      titleAr: '1. حالة اشتراكك في منصة Maw3idi',
+      descFr: 'Consultez votre formule active, la date d’expiration et le statut de validation de vos paiements en temps réel.',
+      descAr: 'اطّلع على باقتك الحالية، تاريخ انتهاء الصلاحية وحالة تأكيد مدفوعاتك في الوقت الفعلي.',
+      position: 'bottom'
+    },
+    {
+      target: 'abonnement-plans',
+      titleFr: '2. Choix de la Formule & Justification de Paiement',
+      titleAr: '2. اختيار الباقة وإرسال وصل الدفع',
+      descFr: 'Comparez les formules mensuelles ou annuelles et téléversez votre reçu de virement ou D17 pour activation rapide par l’équipe Maw3idi.',
+      descAr: 'قارن بين الباقات الشهرية والسنوية وارفع وصل التحويل البنكي أو D17 للتفعيل السريع من طرف فريق Maw3idi.',
       position: 'top'
     }
   ],

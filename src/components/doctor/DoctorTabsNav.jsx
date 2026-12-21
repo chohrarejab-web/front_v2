@@ -87,7 +87,7 @@ export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour, allo
         type="button"
         onClick={handleScrollLeft}
         className="w-8 h-8 rounded-2xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
-        title="Faire défiler vers la gauche"
+        title={lang === 'ar' ? 'التمرير لليسار' : 'Faire défiler vers la gauche'}
       >
         <ChevronLeft className="w-4 h-4" />
       </button>
@@ -125,7 +125,7 @@ export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour, allo
         type="button"
         onClick={handleScrollRight}
         className="w-8 h-8 rounded-2xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
-        title="Faire défiler vers la droite"
+        title={lang === 'ar' ? 'التمرير لليمين' : 'Faire défiler vers la droite'}
       >
         <ChevronRight className="w-4 h-4" />
       </button>
@@ -136,10 +136,10 @@ export default function DoctorTabsNav({ activeTab, onSelectTab, onOpenTour, allo
           type="button"
           onClick={onOpenTour}
           className="px-3 py-2 rounded-2xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all active:scale-95 shadow-xs text-xs font-black"
-          title={t('doc_tour_btn_title', 'Lancer le tutoriel animé de cette zone')}
+          title={t('doc_tour_btn_title', lang === 'ar' ? 'تشغيل الدليل التفاعلي لهذا القسم' : 'Lancer le tutoriel animé de cette zone')}
         >
           <span className="text-sm">💡</span>
-          <span className="hidden sm:inline">{t('doc_tour_btn_label', 'Aide & Tutoriel')}</span>
+          <span className="hidden sm:inline">{t('doc_tour_btn_label', lang === 'ar' ? 'مساعدة ودليل' : 'Aide & Tutoriel')}</span>
         </button>
       )}
 
