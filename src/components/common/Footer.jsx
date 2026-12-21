@@ -53,9 +53,6 @@ export default function Footer({ onOpenDoctorLogin, onOpenDoctorSignup }) {
                   Maw<span className="text-[#00b4b6]">3idi</span>
                 </span>
               </span>
-              <span className="text-[11px] bg-teal-500/20 text-teal-300 font-bold px-2.5 py-0.5 rounded-full border border-teal-400/30">
-                {isAr ? 'موعدي' : 'Maw3idi'}
-              </span>
             </Link>
 
             <p className="text-slate-300 text-xs sm:text-sm leading-relaxed max-w-sm font-normal">

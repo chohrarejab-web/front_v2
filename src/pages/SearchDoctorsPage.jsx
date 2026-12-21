@@ -1138,12 +1138,6 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                   <span className="text-sm">🚨</span>
                   <span>{isAr ? 'طوارئ 24/7 SOS' : 'SOS Urgences 24/7'}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
-                  <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold">
-                    {sosMode ? (isAr ? 'مفعّل' : 'ACTIF') : (isAr ? '24س/24' : '24h/24')}
-                  </span>
-                </div>
               </button>
             </div>
 
@@ -1692,17 +1686,6 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
-                  </span>
-                  <span className={`text-[10px] uppercase font-black px-2 py-0.5 rounded-full ${
-                    sosMode ? 'bg-white text-rose-900' : 'bg-white/25 text-white'
-                  }`}>
-                    {sosMode ? (isAr ? 'مفعّل' : 'ACTIF') : (isAr ? '24س' : '24h/24')}
-                  </span>
-                </div>
               </button>
             </div>
 
