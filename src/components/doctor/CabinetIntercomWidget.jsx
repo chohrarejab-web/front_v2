@@ -191,15 +191,41 @@ export default function CabinetIntercomWidget({
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Chat unread persistence key (so unread pill stays visible across refreshes until opened)
+  const chatReadStorageKey = `sahatn_chat_read_${doctorId || 'default'}_${isSecretary ? 'sec' : 'doc'}`;
+  const markChatReadNow = useCallback(() => {
+    setUnreadChat(0);
+    try {
+      localStorage.setItem(chatReadStorageKey, String(Date.now()));
+    } catch {}
+  }, [chatReadStorageKey]);
+
   const fetchIntercom = useCallback(async () => {
     if (!doctorId) return;
     try {
       const res = await api.getCabinetIntercom(doctorId);
       if (res?.success && Array.isArray(res.data)) {
         setItems(res.data);
+        // Compute persisted unread chats from the other role since last read timestamp
+        try {
+          const lastRead = Number(localStorage.getItem(chatReadStorageKey) || 0);
+          if (lastRead > 0 && (!drawerOpenRef.current || activeTabRef.current !== 'CHAT')) {
+            const count = res.data.filter(
+              (x) =>
+                x.kind === 'CHAT' &&
+                !x.isDeleted &&
+                x.status !== 'DELETED' &&
+                x.senderRole !== myRole &&
+                new Date(x.createdAt).getTime() > lastRead
+            ).length;
+            setUnreadChat(count);
+          } else if (!lastRead) {
+            localStorage.setItem(chatReadStorageKey, String(Date.now()));
+          }
+        } catch {}
       }
     } catch {}
-  }, [doctorId]);
+  }, [doctorId, chatReadStorageKey, myRole]);
 
   useEffect(() => {
     fetchIntercom();
@@ -233,7 +259,7 @@ export default function CabinetIntercomWidget({
         if (detail.appointmentId !== undefined) setTaskAppointmentId(detail.appointmentId || null);
       }
       if (mode === 'CHAT') {
-        setUnreadChat(0);
+        markChatReadNow();
       }
       setDrawerOpen(true);
     };
@@ -281,11 +307,9 @@ export default function CabinetIntercomWidget({
         } else {
           if (!drawerOpenRef.current || activeTabRef.current !== 'CHAT') {
             setUnreadChat((c) => c + 1);
+          } else {
+            markChatReadNow();
           }
-          showToast(
-            `💬 ${item.senderRole === 'DOCTOR' ? (isAr ? 'الطبيب' : 'Médecin') : (isAr ? 'السكرتيرة' : 'Secrétariat')} : ${item.message}`,
-            'indigo'
-          );
         }
       }
     };
@@ -388,12 +412,12 @@ export default function CabinetIntercomWidget({
 
   useEffect(() => {
     if (drawerOpen && activeTab === 'CHAT') {
-      setUnreadChat(0);
+      markChatReadNow();
       setTimeout(() => {
         chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
       }, 60);
     }
-  }, [drawerOpen, activeTab, chats.length]);
+  }, [drawerOpen, activeTab, chats.length, markChatReadNow]);
 
   const patientOptions = useMemo(() => {
     const seen = new Set();
@@ -587,8 +611,51 @@ export default function CabinetIntercomWidget({
             </div>
           )}
 
+          {/* Persistent WhatsApp/Checkout-Style Floating Pill for Unread Chat Messages */}
+          {unreadChat > 0 && (() => {
+            const latestIncoming = [...chats]
+              .reverse()
+              .find((m) => m.senderRole !== myRole && !m.isDeleted && m.status !== 'DELETED');
+            const senderLabel =
+              (latestIncoming?.senderName && latestIncoming.senderName.trim()) ||
+              (isSecretary ? (doctorName || (isAr ? 'الطبيب' : 'Médecin')) : displaySecretaryLabel);
+            const previewText = latestIncoming?.message
+              ? `${senderLabel}: ${latestIncoming.message}`
+              : (isAr ? 'افتح محادثة العيادة' : 'Ouvrir Chat Cabinet');
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('CHAT');
+                  markChatReadNow();
+                  setDrawerOpen(true);
+                }}
+                className="pointer-events-auto group flex items-center gap-3 pl-2.5 pr-4 py-2 rounded-full bg-white/95 dark:bg-[#081326]/95 backdrop-blur-xl border border-teal-300/75 dark:border-teal-500/45 shadow-[0_14px_34px_-10px_rgba(0,168,150,0.38)] hover:-translate-y-0.5 transition-all cursor-pointer max-w-[270px]"
+                title={isAr ? 'فتح محادثة العيادة' : 'Ouvrir les nouveaux messages du cabinet'}
+              >
+                <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#00A896] via-[#0284c7] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <span className="absolute inset-0 rounded-full bg-teal-400/35 animate-ping" />
+                  <MessageSquare className="w-4.5 h-4.5 relative z-10" />
+                </div>
+                <div className="text-start min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs sm:text-[13px] font-black text-slate-900 dark:text-white leading-tight">
+                      {isAr ? 'رسائل جديدة' : 'Messages'}
+                    </span>
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-black flex items-center justify-center tabular-nums shadow-xs">
+                      {unreadChat}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-extrabold text-[#00A896] dark:text-teal-400 truncate max-w-[175px] mt-0.5">
+                    {previewText}
+                  </div>
+                </div>
+              </button>
+            );
+          })()}
+
           {/* Secretary Expanded Floating Nursing Tasks Card OR Compact Pill */}
-          {(pendingTasks.length > 0 || unreadChat > 0) && (
+          {pendingTasks.length > 0 && (
             !isSecretary || bannerCollapsed ? (
               <button
                 type="button"
@@ -596,7 +663,7 @@ export default function CabinetIntercomWidget({
                   if (isSecretary && pendingTasks.length > 0) {
                     setBannerCollapsed(false);
                   } else {
-                    setActiveTab(unreadChat > 0 && pendingTasks.length === 0 ? 'CHAT' : 'TASK');
+                    setActiveTab('TASK');
                     setDrawerOpen(true);
                   }
                 }}
@@ -618,11 +685,6 @@ export default function CabinetIntercomWidget({
                     {pendingTasks.length > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black tabular-nums">
                         {pendingTasks.length}
-                      </span>
-                    )}
-                    {unreadChat > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black tabular-nums">
-                        💬 {unreadChat}
                       </span>
                     )}
                   </div>
