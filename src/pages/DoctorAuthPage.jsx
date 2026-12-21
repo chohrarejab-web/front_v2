@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { LOCATIONS, SPECIALTIES, GOVERNORATES_AR } from '../data/tunisiaData';
+import { matchSpecialty } from '../utils/fuzzySearch';
 import LoginModal from '../components/auth/LoginModal';
 import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
@@ -179,11 +180,9 @@ export default function DoctorAuthPage() {
   ];
 
   const filteredSpecialties = specialtiesList.filter(s => {
-    const q = specialtyQuery.toLowerCase().trim();
+    const q = specialtyQuery.trim();
     if (!q) return true;
-    const frName = s.name || s.fr || '';
-    const arName = s.ar || '';
-    return frName.toLowerCase().includes(q) || arName.includes(q) || s.id.toLowerCase().includes(q);
+    return matchSpecialty(s, q);
   });
 
   const locationsList = LOCATIONS || [];
@@ -1325,6 +1324,15 @@ trailer
                             onMouseDown={(e) => e.preventDefault()}
                             className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 max-h-64 overflow-y-auto p-2 text-start custom-scrollbar space-y-1"
                           >
+                            {filteredSpecialties.length > 0 && (
+                              <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-2 py-1 mb-1 border-b border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-400">
+                                <span>
+                                  {lang === 'ar'
+                                    ? `${filteredSpecialties.length} اختصاص متاح — اكتب للبحث`
+                                    : `${filteredSpecialties.length} spécialités disponibles — tapez pour filtrer`}
+                                </span>
+                              </div>
+                            )}
                             {filteredSpecialties.length === 0 ? (
                               <div className="p-3 text-xs font-semibold text-slate-400 text-center">
                                 {lang === 'ar' ? 'لم يتم العثور على أي اختصاص' : 'Aucune spécialité trouvée'}
@@ -1332,6 +1340,7 @@ trailer
                             ) : (
                               filteredSpecialties.map(s => {
                                 const displayName = (lang === 'ar' && s.ar) ? s.ar : (s.name || s.fr || s.id);
+                                const frSub = s.fr || s.name || '';
                                 return (
                                   <div
                                     key={s.id}
@@ -1350,7 +1359,7 @@ trailer
                                     <div className="min-w-0 flex-1">
                                       <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{displayName}</div>
                                       {s.ar && lang !== 'ar' && <div className="text-[10px] text-slate-400 font-medium truncate" dir="rtl">{s.ar}</div>}
-                                      {s.name && lang === 'ar' && <div className="text-[10px] text-slate-400 font-medium truncate">{s.name}</div>}
+                                      {frSub && lang === 'ar' && <div className="text-[10px] text-slate-400 font-medium truncate" dir="ltr">{frSub}</div>}
                                     </div>
                                     {specialtyId === s.id && (
                                       <span className="text-xs text-[#00A896] font-black shrink-0">✓</span>

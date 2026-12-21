@@ -1,4 +1,4 @@
-﻿// Tunisia locations, specialties, symptom taxonomy & governorate Arabic mapping
+// Tunisia locations, specialties, symptom taxonomy & governorate Arabic mapping
 export const GOVERNORATES_AR = {
   "Tunis": "تونس",
   "Ariana": "أريانة",
@@ -400,86 +400,115 @@ export const LOCATIONS = [
 ];
 
 export const SPECIALTIES = [
-  {
-    "id": "cardio",
-    "fr": "Cardiologie & Maladies Vasculaires",
-    "ar": "أخصائي أمراض القلب والأوعية الدموية"
-  },
-  {
-    "id": "pediatrie",
-    "fr": "Pédiatrie & Néonatologie",
-    "ar": "أخصائية طب الأطفال وحديثي الولادة"
-  },
-  {
-    "id": "dentiste",
-    "fr": "Chirurgie Dentaire & Implantologie",
-    "ar": "جراحة وتجميل الأسنان"
-  },
-  {
-    "id": "generaliste",
-    "fr": "Médecine Générale & Urgences",
-    "ar": "طب عام واستشارات عاجلة"
-  },
-  {
-    "id": "gyneco",
-    "fr": "Gynécologie Obstétrique & PMA",
-    "ar": "أخصائية أمراض النساء والتوليد"
-  },
-  {
-    "id": "ophtalmo",
-    "fr": "Ophtalmologie & Chirurgie Réfractive",
-    "ar": "أخصائي أمراض وجراحة العيون"
-  },
-  {
-    "id": "dermato",
-    "fr": "Dermatologie & Vénérologie",
-    "ar": "أخصائي الأمراض الجلدية والتناسلية"
-  },
-  {
-    "id": "orthopedie",
-    "fr": "Chirurgie Orthopédique & Traumatologie",
-    "ar": "جراحة العظام والمفاصل"
-  },
-  {
-    "id": "orl",
-    "fr": "Oto-Rhino-Laryngologie (ORL)",
-    "ar": "أخصائي الأنف والأذن والحنجرة"
-  },
-  {
-    "id": "psy",
-    "fr": "Psychiatrie & Santé Mentale",
-    "ar": "الطب النفسي والأعصاب"
-  },
-  {
-    "id": "neuro",
-    "fr": "Neurologie & Neurochirurgie",
-    "ar": "أخصائي أمراض الأعصاب"
-  },
-  {
-    "id": "gastro",
-    "fr": "Gastro-Entérologie & Hépatologie",
-    "ar": "أمراض الجهاز الهضمي والكبد"
-  },
-  {
-    "id": "pneumo",
-    "fr": "Pneumologie & Allergologie",
-    "ar": "أمراض الرئة والحساسية"
-  },
-  {
-    "id": "endocrino",
-    "fr": "Endocrinologie & Diabétologie",
-    "ar": "أخصائي الغدد الصماء والسكري"
-  },
-  {
-    "id": "urologie",
-    "fr": "Chirurgie Urologique & Andrologie",
-    "ar": "جراحة الكلى والمسالك البولية"
-  },
-  {
-    "id": "radiologie",
-    "fr": "Radiologie & Imagerie Médicale",
-    "ar": "التصوير الطبي والأشعة"
-  }
+  // ── Core & Most Searched Specialties (original 16 IDs preserved) ──
+  { id: "cardio", fr: "Cardiologie & Maladies Vasculaires", ar: "أخصائي أمراض القلب والأوعية الدموية" },
+  { id: "pediatrie", fr: "Pédiatrie & Néonatologie", ar: "أخصائي طب الأطفال وحديثي الولادة" },
+  { id: "dentiste", fr: "Chirurgie Dentaire & Implantologie", ar: "جراحة وتجميل الأسنان" },
+  { id: "generaliste", fr: "Médecine Générale & Urgences", ar: "طب عام واستشارات عاجلة" },
+  { id: "gyneco", fr: "Gynécologie Obstétrique & PMA", ar: "أخصائي أمراض النساء والتوليد" },
+  { id: "ophtalmo", fr: "Ophtalmologie & Chirurgie Réfractive", ar: "أخصائي أمراض وجراحة العيون" },
+  { id: "dermato", fr: "Dermatologie & Vénérologie", ar: "أخصائي الأمراض الجلدية والتناسلية" },
+  { id: "orthopedie", fr: "Chirurgie Orthopédique & Traumatologie", ar: "جراحة العظام والمفاصل" },
+  { id: "orl", fr: "Oto-Rhino-Laryngologie (ORL)", ar: "أخصائي الأنف والأذن والحنجرة" },
+  { id: "psy", fr: "Psychiatrie & Santé Mentale", ar: "الطب النفسي والأعصاب" },
+  { id: "neuro", fr: "Neurologie & Neurochirurgie", ar: "أخصائي أمراض الأعصاب" },
+  { id: "gastro", fr: "Gastro-Entérologie & Hépatologie", ar: "أمراض الجهاز الهضمي والكبد" },
+  { id: "pneumo", fr: "Pneumologie & Allergologie", ar: "أمراض الرئة والحساسية" },
+  { id: "endocrino", fr: "Endocrinologie & Diabétologie", ar: "أخصائي الغدد الصماء والسكري" },
+  { id: "urologie", fr: "Chirurgie Urologique & Andrologie", ar: "جراحة الكلى والمسالك البولية" },
+  { id: "radiologie", fr: "Radiologie & Imagerie Médicale", ar: "التصوير الطبي والأشعة" },
+
+  // ── Médecine Interne & Spécialités Médicales ──
+  { id: "medecine_interne", fr: "Médecine Interne", ar: "الطب الباطني" },
+  { id: "medecine_famille", fr: "Médecine de Famille", ar: "طب العائلة" },
+  { id: "rhumatologie", fr: "Rhumatologie", ar: "أمراض الروماتيزم والمفاصل" },
+  { id: "nephrologie", fr: "Néphrologie & Dialyse", ar: "أمراض الكلى وتصفية الدم" },
+  { id: "hematologie", fr: "Hématologie Clinique", ar: "أمراض الدم" },
+  { id: "oncologie", fr: "Oncologie Médicale", ar: "طب الأورام والسرطان" },
+  { id: "radiotherapie", fr: "Radiothérapie Carcinologique", ar: "العلاج بالأشعة للأورام" },
+  { id: "infectiologie", fr: "Maladies Infectieuses", ar: "الأمراض الجرثومية والمعدية" },
+  { id: "allergologie", fr: "Allergologie & Immunologie Clinique", ar: "أمراض الحساسية والمناعة" },
+  { id: "geriatrie", fr: "Gériatrie & Médecine du Sujet Âgé", ar: "طب الشيخوخة والمسنين" },
+  { id: "medecine_physique", fr: "Médecine Physique & Réadaptation (MPR)", ar: "الطب الفيزيائي وإعادة التأهيل" },
+  { id: "medecine_sport", fr: "Médecine du Sport", ar: "طب الرياضة" },
+  { id: "medecine_travail", fr: "Médecine du Travail", ar: "طب الشغل" },
+  { id: "medecine_legale", fr: "Médecine Légale", ar: "الطب الشرعي" },
+  { id: "medecine_urgence", fr: "Médecine d'Urgence & Réanimation", ar: "طب الاستعجالي والإنعاش" },
+  { id: "anesthesie", fr: "Anesthésie & Réanimation", ar: "التخدير والإنعاش" },
+  { id: "algologie", fr: "Algologie & Traitement de la Douleur", ar: "طب علاج الألم المزمن" },
+  { id: "angiologie", fr: "Angiologie & Phlébologie", ar: "أمراض الأوعية الدموية والدوالي" },
+  { id: "diabetologie", fr: "Diabétologie & Nutrition", ar: "طب السكري والتغذية" },
+  { id: "nutrition", fr: "Nutrition & Diététique Médicale", ar: "التغذية والحمية العلاجية" },
+  { id: "pedopsychiatrie", fr: "Pédopsychiatrie", ar: "الطب النفسي للأطفال والمراهقين" },
+  { id: "addictologie", fr: "Addictologie & Tabacologie", ar: "طب الإدمان والإقلاع عن التدخين" },
+  { id: "sexologie", fr: "Sexologie Clinique & Andrologie", ar: "طب الصحة الجنسية والذكورة" },
+  { id: "somnologie", fr: "Médecine du Sommeil", ar: "طب اضطرابات النوم" },
+  { id: "medecine_esthetique", fr: "Médecine Esthétique & Anti-Âge", ar: "الطب التجميلي ومقاومة الشيخوخة" },
+  { id: "homeopathie", fr: "Homéopathie & Phytothérapie", ar: "الطب التجانسي والتداوي بالأعشاب" },
+  { id: "acupuncture", fr: "Acupuncture & Médecine Traditionnelle", ar: "الوخز بالإبر الصينية" },
+  { id: "medecine_nucleaire", fr: "Médecine Nucléaire", ar: "الطب النووي" },
+
+  // ── Spécialités Chirurgicales ──
+  { id: "chirurgie_generale", fr: "Chirurgie Générale & Viscérale", ar: "الجراحة العامة وجراحة الأحشاء" },
+  { id: "chirurgie_digestive", fr: "Chirurgie Digestive & Bariatrique", ar: "جراحة الجهاز الهضمي والسمنة" },
+  { id: "chirurgie_plastique", fr: "Chirurgie Plastique, Reconstructrice & Esthétique", ar: "جراحة التجميل والترميم" },
+  { id: "chirurgie_cardiovasculaire", fr: "Chirurgie Cardiovasculaire & Thoracique", ar: "جراحة القلب والشرايين والصدر" },
+  { id: "chirurgie_vasculaire", fr: "Chirurgie Vasculaire & Endovasculaire", ar: "جراحة الأوعية الدموية" },
+  { id: "neurochirurgie", fr: "Neurochirurgie & Rachis", ar: "جراحة الأعصاب والدماغ والعمود الفقري" },
+  { id: "chirurgie_pediatrique", fr: "Chirurgie Pédiatrique", ar: "جراحة الأطفال" },
+  { id: "chirurgie_maxillo", fr: "Chirurgie Maxillo-Faciale & Stomatologie", ar: "جراحة الوجه والفكين" },
+  { id: "chirurgie_thoracique", fr: "Chirurgie Thoracique", ar: "جراحة الصدر" },
+  { id: "chirurgie_carcinologique", fr: "Chirurgie Carcinologique & Oncologique", ar: "جراحة الأورام والسرطان" },
+  { id: "chirurgie_main", fr: "Chirurgie de la Main & Microchirurgie", ar: "جراحة اليد والجراحة المجهرية" },
+  { id: "chirurgie_rachis", fr: "Chirurgie du Rachis & Colonne Vertébrale", ar: "جراحة العمود الفقري" },
+  { id: "chirurgie_genou", fr: "Chirurgie du Genou, Hanche & Épaule", ar: "جراحة الركبة والورك والكتف" },
+  { id: "chirurgie_pied", fr: "Chirurgie du Pied & Cheville", ar: "جراحة القدم والكاحل" },
+  { id: "chirurgie_gyneco", fr: "Chirurgie Gynécologique & Sénologie", ar: "جراحة أمراض النساء والثدي" },
+  { id: "senologie", fr: "Sénologie & Pathologie Mammaire", ar: "أمراض وجراحة الثدي" },
+  { id: "proctologie", fr: "Proctologie Médicale & Chirurgicale", ar: "أمراض وجراحة الشرج والمستقيم" },
+  { id: "chirurgie_orl", fr: "Chirurgie Cervico-Faciale & ORL", ar: "جراحة الرأس والعنق والأنف والأذن" },
+  { id: "chirurgie_ophtalmo", fr: "Chirurgie Ophtalmologique & Rétine", ar: "جراحة العيون والشبكية" },
+  { id: "greffe_cheveux", fr: "Greffe Capillaire & Trichologie", ar: "زراعة الشعر وعلاج تساقطه" },
+  { id: "chirurgie_bariatrique", fr: "Chirurgie de l'Obésité (Bariatrique)", ar: "جراحة السمنة وتكميم المعدة" },
+  { id: "chirurgie_hepatobiliaire", fr: "Chirurgie Hépato-Biliaire & Pancréatique", ar: "جراحة الكبد والمرارة والبنكرياس" },
+
+  // ── Médecine Dentaire & Odontologie ──
+  { id: "orthodontie", fr: "Orthodontie & Orthopédie Dento-Faciale", ar: "تقويم الأسنان والفكين" },
+  { id: "parodontologie", fr: "Parodontologie & Chirurgie Gingivale", ar: "أمراض وجراحة اللثة" },
+  { id: "endodontie", fr: "Endodontie & Soins Conservateurs", ar: "علاج جذور وأعصاب الأسنان" },
+  { id: "pedodontie", fr: "Pédodontie (Dentiste Pédiatrique)", ar: "طب أسنان الأطفال" },
+  { id: "implantologie", fr: "Implantologie & Prothèse Dentaire", ar: "زراعة وتركيب الأسنان" },
+  { id: "esthetique_dentaire", fr: "Esthétique Dentaire & Sourire", ar: "تجميل الأسنان وابتسامة هوليود" },
+  { id: "stomatologie", fr: "Stomatologie & Chirurgie Orale", ar: "طب وجراحة الفم والأسنان" },
+  { id: "occlusodontie", fr: "Occlusodontie & ATM", ar: "إطباق الأسنان ومفصل الفك" },
+
+  // ── Biologie, Diagnostic & Imagerie ──
+  { id: "biologie_medicale", fr: "Biologie Médicale & Laboratoire d'Analyses", ar: "مخبر التحاليل الطبية" },
+  { id: "anatomopathologie", fr: "Anatomie & Cytologie Pathologiques", ar: "التشريح المرضي وفحص الخلايا" },
+  { id: "genetique", fr: "Génétique Médicale", ar: "علم الوراثة الطبية" },
+  { id: "echographie", fr: "Échographie & Doppler Médical", ar: "التصوير بالصدى الصوتي والدوبلر" },
+  { id: "radiologie_interventionnelle", fr: "Radiologie Interventionnelle", ar: "الأشعة التداخلية" },
+  { id: "hematobiologie", fr: "Hématobiologie & Transfusion", ar: "بيولوجيا الدم" },
+
+  // ── Pédiatrie & Périnatalité Spécialisées ──
+  { id: "neonatologie", fr: "Néonatologie & Réanimation Néonatale", ar: "طب حديثي الولادة والخدج" },
+  { id: "cardio_pediatrie", fr: "Cardiologie Pédiatrique", ar: "أمراض قلب الأطفال" },
+  { id: "neuro_pediatrie", fr: "Neuropédiatrie", ar: "أمراض أعصاب الأطفال" },
+  { id: "pneumo_pediatrie", fr: "Pneumo-Allergologie Pédiatrique", ar: "أمراض صدر وحساسية الأطفال" },
+  { id: "pma_fertilite", fr: "Médecine de la Reproduction & Fertilité (PMA/FIV)", ar: "المساعدة على الإنجاب وأطفال الأنابيب" },
+
+  // ── Paramédical & Soins Complémentaires ──
+  { id: "kinesitherapie", fr: "Kinésithérapie & Physiothérapie", ar: "العلاج الطبيعي والترويض الطبي" },
+  { id: "osteopathie", fr: "Ostéopathie", ar: "تقويم العظام اليدوي (أوستيوباتي)" },
+  { id: "psychologie", fr: "Psychologie Clinique & Psychothérapie", ar: "علم النفس العيادي والعلاج النفسي" },
+  { id: "orthophonie", fr: "Orthophonie & Troubles du Langage", ar: "تقويم النطق واضطرابات الكلام" },
+  { id: "podologie", fr: "Podologie & Pédicurie Médicale", ar: "طب وعناية القدمين" },
+  { id: "dietetique", fr: "Diététique & Rééquilibrage Alimentaire", ar: "أخصائي تغذية وحمية" },
+  { id: "psychomotricite", fr: "Psychomotricité", ar: "العلاج النفسي الحركي" },
+  { id: "ergotherapie", fr: "Ergothérapie", ar: "العلاج الوظيفي" },
+  { id: "orthoptie", fr: "Orthoptie & Rééducation Visuelle", ar: "تقويم وتأهيل البصر" },
+  { id: "audioprothese", fr: "Audioprothèse & Audition", ar: "السمعيات وتصحيح السمع" },
+  { id: "sage_femme", fr: "Sage-Femme & Suivi de Grossesse", ar: "قابلة ومتابعة الحمل والولادة" }
 ];
 
 export const SYMPTOM_TAXONOMY = [
