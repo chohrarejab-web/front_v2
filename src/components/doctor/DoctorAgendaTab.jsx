@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { 
   ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Calendar as CalendarIcon, 
   Search, Plus, Zap, Lock, Unlock, Volume2, FileText, Folder, 
-  MessageSquare, CheckCircle, Clock, Users, X, Phone, User, Check, History,
+  MessageSquare, CheckCircle, Clock, Users, X, Phone, User, UserCheck, Check, History,
   LayoutGrid, List, Syringe
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -642,6 +642,7 @@ export default function DoctorAgendaTab({
   const [allDoctorAppointments, setAllDoctorAppointments] = useState([]);
   const [slotsMap, setSlotsMap] = useState({});
   const [liveToast, setLiveToast] = useState(null);
+  const [checkingInId, setCheckingInId] = useState(null);
 
   // Real-time doctor delay state
   const [doctorDelay, setDoctorDelay] = useState(0);
@@ -713,6 +714,31 @@ export default function DoctorAgendaTab({
       console.warn('Doctor agenda load notice:', err);
     }
   }, [doctorId, currentDateKey]);
+
+  // Mark an online-booked patient (NOT_ON_CABINET) as arrived in the waiting room (EN_ATTENTE)
+  const handleCheckInToWaitingRoom = useCallback(async (apt) => {
+    const aptId = apt?.id || apt?.appointmentId;
+    if (!aptId) return;
+    setCheckingInId(String(aptId));
+    const nowIso = new Date().toISOString();
+    try {
+      await api.updateAppointmentStatus(aptId, 'EN_ATTENTE');
+      const applyUpdate = (list) =>
+        (list || []).map((item) =>
+          String(item.id || item.appointmentId) === String(aptId)
+            ? { ...item, status: 'EN_ATTENTE', stage: 'SALLE_D_ATTENTE', checkedInAt: nowIso }
+            : item
+        );
+      setDbAppointments(applyUpdate);
+      setAllDoctorAppointments(applyUpdate);
+      setSlotsMap({});
+      fetchSlotsAndAppointments();
+    } catch (err) {
+      console.error('Check-in to waiting room failed:', err);
+    } finally {
+      setCheckingInId(null);
+    }
+  }, [fetchSlotsAndAppointments]);
 
   // Real-time ticker: keeps UI synchronized with current date and non-expired appointments
   const [ticker, setTicker] = useState(Date.now());
@@ -2750,7 +2776,33 @@ export default function DoctorAgendaTab({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                          <div className="flex items-center gap-2 self-end sm:self-center shrink-0 flex-wrap justify-end">
+                            {apt.status === 'EN_ATTENTE' ? (
+                              <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>{isAr ? 'في قاعة الانتظار' : "En salle d'attente"}</span>
+                              </span>
+                            ) : (apt.status === 'EN_BUREAU' || apt.status === 'IN_CONSULTATION') ? (
+                              <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 flex items-center gap-1">
+                                <UserCheck className="w-3.5 h-3.5" />
+                                <span>{isAr ? 'في مكتب الطبيب' : 'En bureau'}</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={checkingInId === String(apt.id || apt.appointmentId)}
+                                onClick={() => handleCheckInToWaitingRoom(apt)}
+                                className="px-3 py-1.5 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                                title={isAr ? 'تأكيد وصول المريض وإضافته لقاعة الانتظار' : "Marquer le patient comme arrivé en salle d'attente"}
+                              >
+                                <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {checkingInId === String(apt.id || apt.appointmentId)
+                                    ? (isAr ? 'جاري...' : 'Ajout...')
+                                    : (isAr ? 'وصل ← قاعة الانتظار' : "Arrivé → Salle d'attente")}
+                                </span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -3548,35 +3600,68 @@ export default function DoctorAgendaTab({
                       </div>
                     )}
 
-                    {isOccupied && (
-                      <div className={`grid ${isSecretary ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5`}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            triggerCallPatient();
-                          }}
-                          className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
-                        >
-                          <Volume2 className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{t('doc_call_btn', 'Appeler')}</span>
-                        </button>
-                        {!isSecretary && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCompleteSlot(slot);
-                            }}
-                            className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
-                            title="Terminer la séance"
-                          >
-                            <CheckCircle className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{t('doc_btn_finish', 'Terminer')}</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    {isOccupied && (() => {
+                      const aptStatus = slot.appointment?.status;
+                      const isWaitingNow = aptStatus === 'EN_ATTENTE';
+                      const isInBureauNow = aptStatus === 'EN_BUREAU' || aptStatus === 'IN_CONSULTATION';
+                      const isCheckingIn = checkingInId === String(slot.appointment?.id || slot.id);
+                      return (
+                        <div className="space-y-1.5">
+                          {slot.appointment && !isWaitingNow && !isInBureauNow && (
+                            <button
+                              type="button"
+                              disabled={isCheckingIn}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCheckInToWaitingRoom(slot.appointment);
+                              }}
+                              className="w-full py-1.5 px-2 rounded-xl text-[10px] font-black bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                              title={isAr ? 'تأكيد وصول المريض لقاعة الانتظار' : "Marquer arrivé en salle d'attente"}
+                            >
+                              <UserCheck className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                {isCheckingIn
+                                  ? (isAr ? 'جاري...' : 'Ajout...')
+                                  : (isAr ? 'وصل ← قاعة الانتظار' : "Arrivé → Salle d'attente")}
+                              </span>
+                            </button>
+                          )}
+                          {isWaitingNow && (
+                            <div className="w-full py-1 px-2 rounded-xl text-[10px] font-black bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center justify-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{isAr ? 'في قاعة الانتظار' : "En salle d'attente"}</span>
+                            </div>
+                          )}
+                          <div className={`grid ${isSecretary ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5`}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                triggerCallPatient();
+                              }}
+                              className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                            >
+                              <Volume2 className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{t('doc_call_btn', 'Appeler')}</span>
+                            </button>
+                            {!isSecretary && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCompleteSlot(slot);
+                                }}
+                                className="py-1.5 px-2 rounded-xl text-[10px] font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                                title="Terminer la séance"
+                              >
+                                <CheckCircle className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{t('doc_btn_finish', 'Terminer')}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {isCompleted && (
                       <button
@@ -3742,30 +3827,58 @@ export default function DoctorAgendaTab({
                     )
                   )}
 
-                  {isOccupied && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={triggerCallPatient}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>{t('doc_call_btn', 'Appeler')}</span>
-                      </button>
-
-                      {!isSecretary && (
+                  {isOccupied && (() => {
+                    const aptStatus = slot.appointment?.status;
+                    const isWaitingNow = aptStatus === 'EN_ATTENTE';
+                    const isInBureauNow = aptStatus === 'EN_BUREAU' || aptStatus === 'IN_CONSULTATION';
+                    const isCheckingIn = checkingInId === String(slot.appointment?.id || slot.id);
+                    return (
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {slot.appointment && !isWaitingNow && !isInBureauNow && (
+                          <button
+                            type="button"
+                            disabled={isCheckingIn}
+                            onClick={() => handleCheckInToWaitingRoom(slot.appointment)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-black bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
+                            title={isAr ? 'تأكيد وصول المريض لقاعة الانتظار' : "Marquer arrivé en salle d'attente"}
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>
+                              {isCheckingIn
+                                ? (isAr ? 'جاري...' : 'Ajout...')
+                                : (isAr ? 'وصل ← قاعة الانتظار' : "Salle d'attente")}
+                            </span>
+                          </button>
+                        )}
+                        {isWaitingNow && (
+                          <span className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'في قاعة الانتظار' : "En salle d'attente"}</span>
+                          </span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleCompleteSlot(slot)}
-                          className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
-                          title="Marquer la séance comme terminée & synchroniser avec la caisse"
+                          onClick={triggerCallPatient}
+                          className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
                         >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>{t('doc_btn_finish', 'Terminer')}</span>
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>{t('doc_call_btn', 'Appeler')}</span>
                         </button>
-                      )}
-                    </div>
-                  )}
+
+                        {!isSecretary && (
+                          <button
+                            type="button"
+                            onClick={() => handleCompleteSlot(slot)}
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
+                            title="Marquer la séance comme terminée & synchroniser avec la caisse"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            <span>{t('doc_btn_finish', 'Terminer')}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {isCompleted && (
                     <button
