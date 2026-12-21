@@ -2342,15 +2342,7 @@ export default function DoctorAgendaTab({
               📅
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black uppercase tracking-wider bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-full">
-                  {isAr ? 'المواعيد القادمة' : 'Statut des rendez-vous'}
-                </span>
-                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                  {isAr ? 'الجدول محيّن' : 'Planning à jour'}
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white mt-1">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
                 {isAr ? 'لا توجد مواعيد مؤكدة قادمة في الوقت الحالي' : "Vous n'avez aucun rendez-vous à venir pour le moment"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

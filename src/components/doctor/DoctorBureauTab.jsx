@@ -677,9 +677,6 @@ export default function DoctorBureauTab({
           <div>
             <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
               <span>{isAr ? 'مكتب الطبيب — قاعة الفحص' : 'Bureau Docteur — Cockpit de Consultation'}</span>
-              <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-[#00A896] border border-teal-200 dark:border-teal-800 text-[10px] font-black">
-                {isAr ? 'خاص بالطبيب' : 'Exclusif Médecin'}
-              </span>
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
               {isAr

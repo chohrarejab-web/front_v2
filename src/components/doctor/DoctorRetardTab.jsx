@@ -277,21 +277,6 @@ export default function DoctorRetardTab({ doctorId = 'doc-1', doctorName = 'Dr. 
                 : "Diffusez un signalement de retard immédiat aux secrétaires et aux patients en salle d'attente virtuelle.")}
             </p>
           </div>
-
-          <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black border transition-all ${
-              isUpdating
-                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-            }`}>
-              <span className={`w-2 h-2 rounded-full ${isUpdating ? 'bg-amber-500 animate-ping' : 'bg-emerald-500 animate-pulse'}`} />
-              <span>
-                {isUpdating
-                  ? (isAr ? 'جارٍ المزامنة...' : 'Synchronisation en cours...')
-                  : (isAr ? 'متزامن مباشرة' : 'Synchronisé en direct')}
-              </span>
-            </span>
-          </div>
         </div>
 
         {/* Real-time SMS & WhatsApp feedback banner */}

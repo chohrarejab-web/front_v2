@@ -393,19 +393,6 @@ export default function DoctorWhatsappTab({
         <div className="absolute -bottom-10 -left-10 w-44 h-44 rounded-full bg-teal-400/10 pointer-events-none blur-xl" />
 
         <div className="relative z-10">
-          {/* Top Pill Badges Row */}
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="inline-block bg-[#009879]/70 text-white text-[11px] font-bold px-3.5 py-1 rounded-full uppercase tracking-wide">
-              {isAr ? 'منظومة التواصل الموحدة مع المرضى' : 'MODULE DE COMMUNICATION PATIENT UNIFIÉ'}
-            </span>
-
-            {/* Real-time Socket Indicator */}
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/40 text-emerald-200 text-[11px] font-bold border border-emerald-400/30">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{isAr ? 'خادم الاتصال الحي نشط (Socket.io)' : 'Passerelle Temps Réel Active (Socket.io)'}</span>
-            </span>
-          </div>
-
           {/* Banner Title */}
           <h1 className="text-xl sm:text-2xl lg:text-[25px] font-black text-white tracking-tight flex items-center gap-2.5">
             <span className="text-2xl">💬</span>

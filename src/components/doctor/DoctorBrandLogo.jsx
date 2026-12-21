@@ -101,18 +101,6 @@ export default function DoctorBrandLogo({
               </>
             )}
           </span>
-
-          {showProBadge && (
-            <span
-              className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md leading-none ${
-                theme === 'light'
-                  ? 'bg-teal-100 text-teal-800 border border-teal-200 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-800'
-                  : 'bg-teal-400/20 text-teal-200 border border-teal-300/35'
-              }`}
-            >
-              {isAr ? 'طبيب' : 'PRO'}
-            </span>
-          )}
         </div>
 
         {showSubtitle && (
