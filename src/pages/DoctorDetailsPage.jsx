@@ -29,7 +29,7 @@ function normalizeText(str) {
 }
 
 function resolveAvatar(avatar) {
-  if (!avatar || typeof avatar !== 'string') return '/images/3ila_doctor.avif';
+  if (!avatar || typeof avatar !== 'string') return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -1621,7 +1621,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                   <img
                     id="doc-hero-avatar"
                     src={resolveAvatar(doctor.avatar)}
-                    onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                    onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                     alt={docName}
                     fetchPriority="high"
                     decoding="async"
@@ -2855,7 +2855,7 @@ export default function DoctorDetailsPage({ onOpenLogin }) {
                     <div className="relative shrink-0">
                       <img
                         src={resolveAvatar(doctor.avatar)}
-                        onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                        onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                         alt={docName}
                         className="w-10 h-10 rounded-xl object-cover border border-slate-100 dark:border-slate-700 shadow-2xs"
                       />

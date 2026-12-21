@@ -131,7 +131,7 @@ function resolveDoctorCoordinates(doc) {
 }
 
 function resolveAvatar(avatar) {
-  if (!avatar) return '/images/3ila_doctor.avif';
+  if (!avatar) return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -1406,7 +1406,7 @@ export default function SearchDoctorsPage({ onOpenLogin }) {
                             >
                               <img
                                 src={resolveAvatar(doc.avatar)}
-                                onError={(e) => { e.currentTarget.src = '/images/3ila_doctor.avif'; }}
+                                onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                                 alt={docDisplayName}
                                 loading="lazy"
                                 decoding="async"

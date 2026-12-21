@@ -491,7 +491,7 @@ export default function LandingPage({ onOpenLogin }) {
                               >
                                 <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden border border-teal-200">
                                   <img
-                                    src={d.avatar || '/images/doctor_selim.avif'}
+                                    src={d.avatar || '/images/default-doctor-avatar.svg'}
                                     alt={docName}
                                     loading="lazy"
                                     decoding="async"
@@ -563,7 +563,7 @@ export default function LandingPage({ onOpenLogin }) {
                                   >
                                     <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
                                       <img
-                                        src={d.avatar || '/images/doctor_selim.avif'}
+                                        src={d.avatar || '/images/default-doctor-avatar.svg'}
                                         alt={docName}
                                         loading="lazy"
                                         decoding="async"
@@ -1234,7 +1234,7 @@ export default function LandingPage({ onOpenLogin }) {
               <div className="absolute inset-0 rounded-full bg-[#00b4b6]/10 blur-2xl"></div>
               <div className="w-64 h-64 sm:w-72 sm:h-72 rounded-[40px] bg-[#00b4b6] p-2 shadow-2xl rotate-3 hover:rotate-0 transition-transform duration-500 overflow-hidden">
                 <img
-                  src="/images/doctor_selim.avif"
+                  src="/images/default-doctor-avatar.svg"
                   alt={isAr ? 'فضاء الممارس Maw3idi' : 'Espace Soignant Maw3idi'}
                   loading="lazy"
                   decoding="async"

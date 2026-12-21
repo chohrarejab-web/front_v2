@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Default Doctor Avatar">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" fill="url(#bg)" />
+  <!-- Facebook-style neutral head silhouette -->
+  <circle cx="100" cy="76" r="36" fill="#94a3b8" />
+  <!-- Facebook-style neutral shoulders silhouette -->
+  <path d="M32 200 C32 152 60 124 100 124 C140 124 168 152 168 200 Z" fill="#94a3b8" />
+</svg>

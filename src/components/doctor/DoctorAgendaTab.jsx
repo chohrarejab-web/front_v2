@@ -596,13 +596,13 @@ export default function DoctorAgendaTab({
   const endedPatientRef = useRef(null);
 
   const resolveAvatar = (avatarUrl) => {
-    if (!avatarUrl) return '/images/doctor_selim.avif';
+    if (!avatarUrl) return '/images/default-doctor-avatar.svg';
     if (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://') || avatarUrl.startsWith('/') || avatarUrl.startsWith('data:')) {
       return avatarUrl;
     }
     return `/${avatarUrl}`;
   };
-  const activeAvatar = resolveAvatar(doctorProfile?.avatar || (doctorId === 'doc-1' ? '/images/doctor_selim.avif' : '/images/3ila_doctor.avif'));
+  const activeAvatar = resolveAvatar(doctorProfile?.avatar || (doctorId === 'doc-1' ? '/images/default-doctor-avatar.svg' : '/images/default-doctor-avatar.svg'));
   const activeDocName = doctorProfile?.name || doctorName;
   const activeDocSpec = doctorProfile?.specialtyFr || doctorProfile?.specialty || doctorSpecialty;
   const activeDocCity = doctorProfile?.address || doctorProfile?.city || 'Cabinet Médical, Tunis';
@@ -3998,7 +3998,7 @@ export default function DoctorAgendaTab({
                     <div className="relative shrink-0">
                       <img
                         src={activeAvatar}
-                        onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                        onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                         alt={activeDocName}
                         className="w-11 h-11 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
                       />
@@ -4371,7 +4371,7 @@ export default function DoctorAgendaTab({
                     <div className="relative shrink-0">
                       <img
                         src={activeAvatar}
-                        onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                        onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                         alt={activeDocName}
                         className="w-11 h-11 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
                       />

@@ -46,7 +46,7 @@ const QUICK_SPECIALTIES = [
 ];
 
 function resolveAvatar(avatar) {
-  if (!avatar || typeof avatar !== 'string') return '/images/doctor_selim.avif';
+  if (!avatar || typeof avatar !== 'string') return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -466,7 +466,7 @@ export default function MobileAppHome({ onOpenLogin }) {
                     <div className="flex items-center gap-2.5">
                       <img
                         src={resolveAvatar(doc.avatar)}
-                        onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                        onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                         alt={name}
                         loading="lazy"
                         decoding="async"

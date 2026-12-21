@@ -59,7 +59,7 @@ export function formatTunisianPhone(input) {
 }
 
 const PRESET_DOCTOR_AVATARS = [
-  { id: 'selim', labelFr: 'Dr. Selim', labelAr: 'د. سليم', url: '/images/doctor_selim.avif' },
+  { id: 'selim', labelFr: 'Dr. Selim', labelAr: 'د. سليم', url: '/images/default-doctor-avatar.svg' },
   { id: 'doc-m1', labelFr: 'Praticien 1', labelAr: 'طبيب 1', url: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=350&h=350&q=80&fm=avif' },
   { id: 'doc-f1', labelFr: 'Praticienne 1', labelAr: 'طبيبة 1', url: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=350&h=350&q=80&fm=avif' },
   { id: 'doc-m2', labelFr: 'Praticien 2', labelAr: 'طبيب 2', url: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=350&h=350&q=80&fm=avif' },
@@ -86,7 +86,7 @@ export const ACCESSIBILITY_OPTIONS = [
 ];
 
 function resolveDoctorAvatar(avatar) {
-  if (!avatar || typeof avatar !== 'string') return '/images/doctor_selim.avif';
+  if (!avatar || typeof avatar !== 'string') return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -1483,7 +1483,7 @@ export default function DoctorProfileModal({
                 <div className="relative group shrink-0">
                   <img
                     src={resolveDoctorAvatar(formData.avatar)}
-                    onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                    onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                     alt={formData.name}
                     className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-4 border-white dark:border-slate-800 shadow-lg ring-4 ring-teal-500/20"
                   />
@@ -1536,7 +1536,7 @@ export default function DoctorProfileModal({
 
                     <button
                       type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, avatar: '/images/doctor_selim.avif' }))}
+                      onClick={() => setFormData(prev => ({ ...prev, avatar: '/images/default-doctor-avatar.svg' }))}
                       className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-all cursor-pointer"
                     >
                       {isAr ? 'الصورة الافتراضية' : 'Photo par défaut'}

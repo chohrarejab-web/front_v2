@@ -8,7 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { resolveDoctorName, resolveDoctorSpecialty } from '../../utils/i18nHelper';
 
 function resolveAvatar(avatar) {
-  if (!avatar || typeof avatar !== 'string') return '/images/doctor_selim.avif';
+  if (!avatar || typeof avatar !== 'string') return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -36,7 +36,7 @@ export default function MobileDoctorProfileSheet({
   const [form, setForm] = useState({
     name: user?.name || 'Dr. Praticien',
     specialty: user?.specialty || 'Médecine Générale',
-    avatar: user?.avatar || '/images/doctor_selim.avif'
+    avatar: user?.avatar || '/images/default-doctor-avatar.svg'
   });
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function MobileDoctorProfileSheet({
         setForm({
           name: d.name || user?.name || '',
           specialty: d.specialtyFr || d.specialty || '',
-          avatar: d.avatar || user?.avatar || '/images/doctor_selim.avif'
+          avatar: d.avatar || user?.avatar || '/images/default-doctor-avatar.svg'
         });
       })
       .catch(() => {})
@@ -141,7 +141,7 @@ export default function MobileDoctorProfileSheet({
             <div className="relative shrink-0">
               <img
                 src={resolveAvatar(form.avatar)}
-                onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                 alt={form.name}
                 className="w-16 h-16 rounded-2xl object-cover border-2 border-teal-400"
               />

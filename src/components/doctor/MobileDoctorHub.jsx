@@ -14,7 +14,7 @@ import { hasActiveDelay, formatDelayDuration } from '../../utils/delayFormat';
 import DoctorBrandLogo from './DoctorBrandLogo';
 
 function resolveDoctorAvatar(avatar) {
-  if (!avatar) return '/images/doctor_selim.avif';
+  if (!avatar) return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -169,7 +169,7 @@ export default function MobileDoctorHub({
             >
               <img
                 src={resolveDoctorAvatar(doctorAvatar)}
-                onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                 alt={doctorName}
                 className="w-full h-full object-cover"
               />

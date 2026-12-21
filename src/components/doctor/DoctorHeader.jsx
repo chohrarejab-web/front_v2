@@ -22,7 +22,7 @@ import {
 import { resolveDoctorSpecialty, resolveDoctorCity, resolveDoctorName } from '../../utils/i18nHelper';
 
 function resolveDoctorAvatar(avatar) {
-  if (!avatar) return '/images/doctor_selim.avif';
+  if (!avatar) return '/images/default-doctor-avatar.svg';
   if (avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('data:')) return avatar;
   const cleaned = avatar.replace(/^(\.\.\/)+/, '').replace(/^\/?images\//, '');
   return `/images/${cleaned}`;
@@ -252,7 +252,7 @@ export default function DoctorHeader({
       if (isMounted && res?.data && Array.isArray(res.data)) {
         const hasDoc1 = res.data.some(d => d.id === 'doc-1');
         const list = hasDoc1 ? res.data : [
-          { id: 'doc-1', name: 'Dr. Selim Ben Ali', specialty: 'Cardiologie & Maladies Vasculaires', specialtyFr: 'Cardiologie & Maladies Vasculaires', city: 'Tunis', avatar: '/images/doctor_selim.avif' },
+          { id: 'doc-1', name: 'Dr. Selim Ben Ali', specialty: 'Cardiologie & Maladies Vasculaires', specialtyFr: 'Cardiologie & Maladies Vasculaires', city: 'Tunis', avatar: '/images/default-doctor-avatar.svg' },
           ...res.data
         ];
         setDoctorList(list);
@@ -277,7 +277,7 @@ export default function DoctorHeader({
   }, [location.search]);
   const [currentDoctorName, setCurrentDoctorName] = useState(doctorName);
   const [currentSpecialty, setCurrentSpecialty] = useState(specialty);
-  const [currentAvatar, setCurrentAvatar] = useState(avatar || user?.avatar || '/images/doctor_selim.avif');
+  const [currentAvatar, setCurrentAvatar] = useState(avatar || user?.avatar || '/images/default-doctor-avatar.svg');
 
   useEffect(() => {
     if (doctorName) setCurrentDoctorName(doctorName);
@@ -368,7 +368,7 @@ export default function DoctorHeader({
             <div className="relative shrink-0">
               <img
                 src={resolveDoctorAvatar(currentAvatar || user?.avatar)}
-                onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
+                onError={(e) => { e.currentTarget.src = '/images/default-doctor-avatar.svg'; }}
                 alt={currentDoctorName}
                 className="w-9 h-9 rounded-full object-cover ring-2 ring-teal-400/80 group-hover:ring-teal-300 shadow-sm transition-all"
               />
