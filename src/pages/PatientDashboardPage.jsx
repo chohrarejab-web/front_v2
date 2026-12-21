@@ -96,10 +96,14 @@ const parseAppointmentToDateTime = (apt) => {
 // Minimum hours required before an appointment for a patient to cancel online
 const CANCELLATION_MIN_HOURS = 4;
 
+const isCompletedStatus = (status) => status === 'COMPLETED' || status === 'TERMINE' || status === 'TERMINÉ' || status === 'DONE';
+const isCancelledStatus = (status) => status === 'CANCELLED' || status === 'ANNULE' || status === 'ANNULÉ' || status === 'ABSENT';
+
 // Check if an appointment is expired (scheduled in the past)
 const isAppointmentExpired = (apt) => {
   if (!apt) return true;
-  if (apt.isExpired || apt.status === 'COMPLETED' || apt.status === 'EXPIRED') return true;
+  if (apt.isExpired || isCompletedStatus(apt.status) || apt.status === 'EXPIRED') return true;
+  if (apt.status === 'EN_ATTENTE' || apt.status === 'EN_BUREAU') return false;
   const dt = parseAppointmentToDateTime(apt);
   if (!dt) return false;
   return dt.getTime() < Date.now();
@@ -550,8 +554,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   // Active non-expired upcoming appointments
   const activeUpcomingAppointments = useMemo(() => {
     return (appointments || []).filter(a =>
-      a.status !== 'CANCELLED' &&
-      a.status !== 'COMPLETED' &&
+      !isCancelledStatus(a.status) &&
+      !isCompletedStatus(a.status) &&
       a.status !== 'EXPIRED' &&
       !isAppointmentExpired(a)
     );
@@ -596,8 +600,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   // Past appointments (completed, cancelled, expired, or date passed)
   const pastAppointments = useMemo(() => {
     return (appointments || []).filter(a =>
-      a.status === 'COMPLETED' ||
-      a.status === 'CANCELLED' ||
+      isCompletedStatus(a.status) ||
+      isCancelledStatus(a.status) ||
       a.status === 'EXPIRED' ||
       isAppointmentExpired(a)
     );
@@ -606,10 +610,10 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   // Filtered past appointments for the Historique view
   const filteredPastAppointments = useMemo(() => {
     if (pastAptFilter === 'completed') {
-      return pastAppointments.filter(a => a.status === 'COMPLETED' || (!a.status && isAppointmentExpired(a)));
+      return pastAppointments.filter(a => isCompletedStatus(a.status) || (!a.status && isAppointmentExpired(a)));
     }
     if (pastAptFilter === 'cancelled') {
-      return pastAppointments.filter(a => a.status === 'CANCELLED');
+      return pastAppointments.filter(a => isCancelledStatus(a.status));
     }
     if (pastAptFilter === 'teleconsult') {
       return pastAppointments.filter(a => a.type === 'TELECONSULT');
@@ -713,8 +717,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
   const filteredAppointments = useMemo(() => {
     if (aptFilter === 'past') {
       return (appointments || []).filter(a =>
-        a.status === 'COMPLETED' ||
-        a.status === 'CANCELLED' ||
+        isCompletedStatus(a.status) ||
+        isCancelledStatus(a.status) ||
         a.status === 'EXPIRED' ||
         isAppointmentExpired(a)
       );
@@ -722,8 +726,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
     if (aptFilter === 'teleconsult') {
       return (appointments || []).filter(a =>
         a.type === 'TELECONSULT' &&
-        a.status !== 'CANCELLED' &&
-        a.status !== 'COMPLETED' &&
+        !isCancelledStatus(a.status) &&
+        !isCompletedStatus(a.status) &&
         a.status !== 'EXPIRED' &&
         !isAppointmentExpired(a)
       );
@@ -1123,8 +1127,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             ? (queue || []).filter((q) => {
                 const qDocId = q.doctorId || q.doctor_id;
                 if (String(qDocId || '') !== String(activeDocId)) return false;
-                const st = String(q.status || 'WAITING').toUpperCase();
-                if (st === 'DONE' || st === 'COMPLETED' || st === 'CANCELLED' || st === 'ABSENT') return false;
+                const st = String(q.status || 'EN_ATTENTE').toUpperCase();
+                if (st === 'DONE' || st === 'COMPLETED' || st === 'TERMINE' || st === 'CANCELLED' || st === 'ANNULE' || st === 'ABSENT') return false;
                 const qDate = String(q.dateIso || q.date || q.createdAt || '').slice(0, 10);
                 if (qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) && qDate !== todayIso) return false;
                 return true;
@@ -1379,8 +1383,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             ) : (
               filteredAppointments.map((apt, idx) => {
                 const isExpired = isAppointmentExpired(apt);
-                const isCancelled = apt.status === 'CANCELLED';
-                const isConfirmed = (apt.status === 'CONFIRMED' || apt.status === 'APPROVED') && !isExpired;
+                const isCancelled = isCancelledStatus(apt.status);
+                const isConfirmed = (apt.status === 'NOT_ON_CABINET' || apt.status === 'EN_ATTENTE' || apt.status === 'EN_BUREAU' || apt.status === 'CONFIRMED' || apt.status === 'APPROVED') && !isExpired;
                 const isTeleconsult = apt.type === 'TELECONSULT';
 
                 return (
@@ -1526,8 +1530,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {[
                 { id: 'all', label: isAr ? 'الكل' : 'Tous', count: pastAppointments.length },
-                { id: 'completed', label: isAr ? 'مكتملة' : 'Terminés', count: pastAppointments.filter(a => a.status === 'COMPLETED' || (!a.status && isAppointmentExpired(a))).length },
-                { id: 'cancelled', label: isAr ? 'ملغاة' : 'Annulés', count: pastAppointments.filter(a => a.status === 'CANCELLED').length },
+                { id: 'completed', label: isAr ? 'مكتملة' : 'Terminés', count: pastAppointments.filter(a => isCompletedStatus(a.status) || (!a.status && isAppointmentExpired(a))).length },
+                { id: 'cancelled', label: isAr ? 'ملغاة' : 'Annulés', count: pastAppointments.filter(a => isCancelledStatus(a.status)).length },
                 ...(ENABLE_TELECONSULTATION ? [{ id: 'teleconsult', label: isAr ? 'عن بعد' : 'Téléconsultations', count: pastAppointments.filter(a => a.type === 'TELECONSULT').length }] : [])
               ].map(f => (
                 <button
@@ -1570,8 +1574,8 @@ export default function PatientDashboardPage({ onOpenLogin, onOpenSignup }) {
               </div>
             ) : (
               filteredPastAppointments.map((apt, idx) => {
-                const isCancelled = apt.status === 'CANCELLED';
-                const isCompleted = apt.status === 'COMPLETED';
+                const isCancelled = isCancelledStatus(apt.status);
+                const isCompleted = isCompletedStatus(apt.status);
                 const isExpired = !isCancelled && !isCompleted && isAppointmentExpired(apt);
                 const isTeleconsult = apt.type === 'TELECONSULT';
 
