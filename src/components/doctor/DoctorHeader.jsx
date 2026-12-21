@@ -329,12 +329,12 @@ export default function DoctorHeader({
     : resolvedCabinetText;
 
   return (
-    <header className="w-full max-w-full bg-[#071a2b] dark:bg-[#03111e] text-white border-b border-teal-900/40 px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 transition-colors sticky top-0 z-50 shadow-md select-none">
-      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap xl:flex-nowrap items-center justify-start gap-x-2 gap-y-2 sm:gap-2">
+    <header className="w-full max-w-full bg-gradient-to-r from-[#061524] via-[#081c30] to-[#061524] dark:from-[#030d18] dark:via-[#051424] dark:to-[#030d18] text-white border-b border-white/10 px-3 sm:px-4 lg:px-5 py-2 transition-colors sticky top-0 z-50 shadow-lg shadow-slate-950/25 select-none backdrop-blur-xl">
+      <div className="w-full max-w-[1780px] mx-auto flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
 
         {/* ════════ 1A. BRAND LOGO (Desktop & Mobile Browser only — Row 1 Left) ════════ */}
         {!mobileMode && (
-          <div className="flex items-center gap-2 shrink-0 order-1">
+          <div className="flex items-center gap-3 shrink-0 order-1">
             <Link
               to="/doctor/dashboard"
               id="doctor-brand-logo-link"
@@ -344,7 +344,7 @@ export default function DoctorHeader({
             >
               <DoctorBrandLogo lang={lang} size="sm" theme="dark" showProBadge={true} />
             </Link>
-            <div className="h-5 sm:h-6 w-px bg-slate-700/80 hidden md:block"></div>
+            <div className="h-6 w-px bg-white/15 hidden md:block"></div>
           </div>
         )}
 
@@ -359,10 +359,10 @@ export default function DoctorHeader({
             type="button"
             id="doctor-profile-pic-btn"
             onClick={() => { if (!isSecretary) setShowProfileModal(true); }}
-            className={`group flex items-center gap-2 p-1 md:-my-1 rounded-2xl min-w-0 max-w-full overflow-hidden transition-all text-left rtl:text-right focus:outline-none ${isSecretary ? 'cursor-default' : 'hover:bg-slate-800/80 active:scale-98 cursor-pointer'}`}
+            className={`group flex items-center gap-2.5 px-1.5 py-1 rounded-2xl min-w-0 max-w-full overflow-hidden transition-all text-left rtl:text-right focus:outline-none ${isSecretary ? 'cursor-default' : 'hover:bg-white/[0.06] active:scale-[0.98] cursor-pointer'}`}
             title={isSecretary
               ? (lang === 'ar' ? `حساب السكرتيرة: ${secretaryName || user?.name || ''}` : `Session Secrétariat : ${secretaryName || user?.name || ''}`)
-              : 'Cliquez sur la photo pour voir et modifier le profil du praticien'}
+              : (lang === 'ar' ? 'انقر لتعديل الملف الشخصي للطبيب' : 'Cliquez pour voir et modifier le profil du praticien')}
           >
             {/* Clickable Profile Picture with Camera Overlay */}
             <div className="relative shrink-0">
@@ -370,109 +370,100 @@ export default function DoctorHeader({
                 src={resolveDoctorAvatar(currentAvatar || user?.avatar)}
                 onError={(e) => { e.currentTarget.src = '/images/doctor_selim.avif'; }}
                 alt={currentDoctorName}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl object-cover border-2 border-teal-400/90 group-hover:border-teal-300 shadow-md transition-all group-hover:scale-105"
+                className="w-9 h-9 rounded-full object-cover ring-2 ring-teal-400/80 group-hover:ring-teal-300 shadow-sm transition-all"
               />
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#071a2b] rounded-full flex items-center justify-center">
-                <span className="w-1 h-1 bg-white rounded-full"></span>
-              </span>
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 ring-2 ring-[#071a2b] rounded-full" />
 
               {/* Camera Icon on Hover (Doctor only) */}
               {!isSecretary && (
-                <div className="absolute inset-0 bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                  <Camera className="w-4 h-4 text-white" />
+                <div className="absolute inset-0 bg-black/55 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                  <Camera className="w-3.5 h-3.5 text-white" />
                 </div>
               )}
             </div>
 
             {/* Doctor Name & Specialty */}
-            <div className="flex flex-col min-w-0 flex-1">
+            <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-xs sm:text-sm font-black text-white whitespace-nowrap truncate max-w-full md:max-w-[150px] 2xl:max-w-[180px] group-hover:text-teal-300 transition-colors">
+                <span className="text-xs sm:text-[13px] font-black text-white whitespace-nowrap truncate max-w-[150px] 2xl:max-w-[190px] group-hover:text-teal-300 transition-colors leading-tight">
                   {resolveDoctorName(currentDoctorName, lang)}
                 </span>
                 {isSecretary ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] sm:text-[10px] font-black whitespace-nowrap shrink-0">
-                    <span>👩‍💼</span>
-                    <span>{lang === 'ar' ? 'السكرتارية' : 'Secrétariat'}</span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-[9px] font-black whitespace-nowrap shrink-0">
+                    {lang === 'ar' ? 'السكرتارية' : 'Secrétariat'}
                   </span>
                 ) : (
-                  <span className="text-[10px] text-teal-400 opacity-70 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 font-bold shrink-0">
-                    <Edit2 className="w-2.5 h-2.5" />
-                    <span className="hidden md:inline">Modifier</span>
-                  </span>
+                  <Edit2 className="w-3 h-3 text-teal-400/70 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                 )}
               </div>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-teal-950/70 border border-teal-700/60 text-teal-300 text-[9px] sm:text-[10px] font-bold max-w-full md:max-w-[180px] 2xl:max-w-[210px] w-fit">
-                <span className="w-1 h-1 rounded-full bg-teal-400 shrink-0"></span>
-                <span className="truncate">
-                  {isSecretary && (secretaryName || user?.name)
-                    ? `${secretaryName || user?.name} · ${resolveDoctorSpecialty(currentSpecialty, lang)}`
-                    : resolveDoctorSpecialty(currentSpecialty, lang)}
-                </span>
+              <span className="text-[10.5px] font-semibold text-teal-300/85 truncate max-w-[175px] 2xl:max-w-[220px] leading-tight mt-0.5">
+                {isSecretary && (secretaryName || user?.name)
+                  ? `${secretaryName || user?.name} · ${resolveDoctorSpecialty(currentSpecialty, lang)}`
+                  : resolveDoctorSpecialty(currentSpecialty, lang)}
               </span>
             </div>
           </button>
         </div>
 
-        {/* ════════ 2. UTILITY CONTROLS: INTERCOM/SOINS, HOME, NOTIFICATIONS, THEME, LANG ════════
-            (Row 1 Right on phone/tablet & mobileMode; Order 4 Right on xl+ desktop) */}
-        <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ms-auto xl:ms-0 ${mobileMode ? 'order-2' : 'order-2 md:order-3 xl:order-4'}`}>
+        {/* ════════ 2. RIGHT CONTROLS: SECRÉTARIAT + UTILITY CAPSULE + LOGOUT ════════ */}
+        <div className={`flex items-center gap-2 shrink-0 ms-auto xl:ms-0 ${mobileMode ? 'order-2' : 'order-2 md:order-3 xl:order-4'}`}>
 
-          {/* Prominent Secretary / Nursing Tasks & Intercom Button (High visibility for new doctors) */}
+          {/* Prominent Secretary / Nursing Tasks & Intercom Pill (Clean inline badge, no overlap) */}
           <button
             type="button"
             id="doctor-header-intercom-btn"
             onClick={() => window.dispatchEvent(new CustomEvent('sahatn:open-intercom', {
-              detail: { mode: intercomBadge.pendingTasks > 0 || isSecretary ? 'TASK' : 'TASK' }
+              detail: { mode: 'TASK' }
             }))}
-            className="h-8 sm:h-auto px-2 sm:px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 border border-amber-300/60 flex items-center justify-center gap-1.5 text-white font-black shadow-md shadow-amber-500/25 transition-all active:scale-95 relative cursor-pointer shrink-0"
+            className="h-9 px-3 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 border border-amber-300/40 flex items-center justify-center gap-1.5 text-white font-black shadow-sm shadow-amber-500/20 transition-all active:scale-95 cursor-pointer shrink-0"
             title={isSecretary
               ? (lang === 'ar' ? 'تعليمات الطبيب ومهام التمريض والرسائل' : 'Consignes du médecin, soins infirmiers & chat direct')
               : (lang === 'ar' ? 'إرسال مهمة تمريض أو رسالة إلى السكرتيرة' : 'Envoyer une consigne de soin ou un message à la secrétaire / infirmière')}
           >
             <Syringe className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden lg:inline text-[11px] sm:text-xs font-black whitespace-nowrap">
+            <span className="hidden lg:inline text-xs font-black whitespace-nowrap">
               {isSecretary
                 ? (lang === 'ar' ? 'مهام الطبيب' : 'Consignes')
                 : (lang === 'ar' ? 'السكرتيرة' : 'Secrétariat')}
             </span>
-            {intercomBadge.totalBadge > 0 ? (
-              <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 bg-rose-600 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-sm ring-2 ring-[#071a2b] animate-pulse">
+            {intercomBadge.totalBadge > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-black flex items-center justify-center shadow-xs">
                 {intercomBadge.totalBadge > 9 ? '9+' : intercomBadge.totalBadge}
               </span>
-            ) : (
-              <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse shrink-0" />
             )}
           </button>
 
-          {/* Button: Return to Public Landing Page (hidden in mobile app since bottom tab bar has Accueil) */}
-          {!mobileMode && (
-            <Link
-              to="/"
-              id="doctor-header-home-btn"
-              className="flex items-center justify-center gap-1 sm:gap-1.5 h-8 sm:h-auto px-2 sm:px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0"
-              title={lang === 'ar' ? "العودة إلى الصفحة الرئيسية للموقع Maw3idi" : "Retour à la page d'accueil principale Maw3idi"}
-            >
-              <Home className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-              <span className="hidden 2xl:inline whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
-            </Link>
-          )}
+          {/* Grouped Utility Capsule: Accueil · Notifications · Theme · FR/AR */}
+          <div className="h-9 px-1 rounded-full bg-white/[0.06] border border-white/10 flex items-center gap-0.5 shrink-0">
 
-          {/* Notifications Bell with Synchronized Live Badge */}
-          <div className="relative" ref={notifRef}>
-            <button
-              type="button"
-              onClick={() => setNotifOpen(!notifOpen)}
-              className="w-8 h-8 sm:w-auto sm:h-auto p-1.5 sm:p-2 rounded-xl bg-white/10 sm:bg-transparent border border-white/15 sm:border-transparent flex items-center justify-center text-slate-200 hover:text-white hover:bg-slate-800/60 transition-colors relative cursor-pointer"
-              title={t('doc_notif_title', 'Notifications Praticien')}
-            >
-              <Bell className="w-4 h-4" />
-              {doctorUnreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 sm:-top-0.5 sm:-right-0.5 min-w-4 h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
-                  {doctorUnreadCount > 9 ? '9+' : doctorUnreadCount}
-                </span>
-              )}
-            </button>
+            {/* Return to Public Landing Page */}
+            {!mobileMode && (
+              <Link
+                to="/"
+                id="doctor-header-home-btn"
+                className="h-7 px-2 rounded-full hover:bg-white/10 text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                title={lang === 'ar' ? "العودة إلى الصفحة الرئيسية للموقع Maw3idi" : "Retour à l'accueil Maw3idi"}
+              >
+                <Home className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                <span className="hidden 2xl:inline whitespace-nowrap">{lang === 'ar' ? 'الرئيسية' : 'Accueil'}</span>
+              </Link>
+            )}
+
+            {/* Notifications Bell with Synchronized Live Badge */}
+            <div className="relative" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(!notifOpen)}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors relative cursor-pointer"
+                title={t('doc_notif_title', 'Notifications Praticien')}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {doctorUnreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs ring-2 ring-[#071a2b]">
+                    {doctorUnreadCount > 9 ? '9+' : doctorUnreadCount}
+                  </span>
+                )}
+              </button>
 
             {/* Mobile backdrop when notifications panel is open */}
             {notifOpen && (
@@ -587,124 +578,97 @@ export default function DoctorHeader({
             )}
           </div>
 
-          {/* Theme Toggle: Compact icon pill on <sm phone browser, animated Day/Night toggle on sm+ */}
+          {/* Theme Toggle: Sleek unified dark-glass Sun/Moon button */}
           {!mobileMode && (
-            <>
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="sm:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0"
-                title={isDark ? 'Passer en Mode Jour' : 'Passer en Mode Nuit'}
-                aria-label={isDark ? 'Passer en Mode Jour' : 'Passer en Mode Nuit'}
-              >
-                {isDark ? (
-                  <Sun className="w-4 h-4 text-amber-300" />
-                ) : (
-                  <Moon className="w-4 h-4 text-sky-200" />
-                )}
-              </button>
-              <div className="hidden sm:flex items-center justify-center w-[70px] h-[30px] shrink-0">
-                <div className="scale-[0.85] origin-center">
-                  <DayNightToggle
-                    isDark={isDark}
-                    onToggle={onToggleTheme}
-                  />
-                </div>
-              </div>
-            </>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              title={isDark ? (lang === 'ar' ? 'الوضع النهاري' : 'Passer en Mode Jour') : (lang === 'ar' ? 'الوضع الليلي' : 'Passer en Mode Nuit')}
+              aria-label={isDark ? 'Passer en Mode Jour' : 'Passer en Mode Nuit'}
+            >
+              {isDark ? (
+                <Sun className="w-3.5 h-3.5 text-amber-300" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-sky-200" />
+              )}
+            </button>
           )}
 
-          {/* Language Switcher — Compact pill in mobile app, Flag Toggle on web/mobile browser */}
-          {mobileMode ? (
-            <button
-              type="button"
-              onClick={handleToggleLang}
-              id="doctor-lang-btn"
-              className="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] font-black transition-all cursor-pointer shrink-0"
-              title={lang === 'fr' ? 'Passer en Arabe (العربية)' : 'Passer en Français'}
-            >
-              {lang === 'fr' ? 'AR' : 'FR'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleToggleLang}
-              id="doctor-lang-btn"
-              className={`sahatn-lang-switch-btn lang-toggle-btn flex-shrink-0 cursor-pointer ${animatingLang ? 'slt-animating' : ''}`}
-              data-lang={lang}
-              title={lang === 'fr' ? 'Passer en Arabe (العربية)' : 'Passer en Français'}
-            >
-              <span className="slt-label slt-label-fr">FR</span>
-              <span className="slt-track">
-                <span className="slt-knob">
-                  <svg className="slt-flag-svg slt-flag-fr" viewBox="0 0 36 36">
-                    <rect x="0" y="0" width="12" height="36" fill="#002654" />
-                    <rect x="12" y="0" width="12" height="36" fill="#FFFFFF" />
-                    <rect x="24" y="0" width="12" height="36" fill="#CE1126" />
-                  </svg>
-                  <svg className="slt-flag-svg slt-flag-ar" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
-                    <rect width="36" height="36" fill="#E70013" />
-                    <circle cx="18" cy="18" r="11" fill="#FFFFFF" />
-                    <path d="M 24.67 13.14 A 8.25 8.25 0 1 0 24.67 22.86 A 6.60 6.60 0 1 1 24.67 13.14 Z" fill="#E70013" />
-                    <polygon points="15.25,18.00 18.67,16.89 18.67,13.29 20.78,16.21 24.20,15.09 22.09,18.00 24.20,20.91 20.78,19.79 18.67,22.71 18.67,19.11" fill="#E70013" />
-                  </svg>
-                </span>
-              </span>
-              <span className="slt-label slt-label-ar">AR</span>
-            </button>
-          )}
+          <div className="h-4 w-px bg-white/15 mx-0.5" />
+
+          {/* Clean Segmented FR / AR Language Pill */}
+          <button
+            type="button"
+            onClick={handleToggleLang}
+            id="doctor-lang-btn"
+            className={`h-7 px-2 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer shrink-0 ${animatingLang ? 'scale-95' : ''}`}
+            data-lang={lang}
+            title={lang === 'fr' ? 'Passer en Arabe (العربية)' : 'Passer en Français'}
+          >
+            <span className={lang === 'fr' ? 'text-teal-300' : 'text-slate-400'}>FR</span>
+            <span className="text-white/25">/</span>
+            <span className={lang === 'ar' ? 'text-teal-300' : 'text-slate-400'}>AR</span>
+          </button>
+          </div>
         </div>
 
-        {/* ════════ 2B. LOGOUT BUTTON (Row 2 Right on phone browser, inline Right on md+ & xl+) ════════ */}
+        {/* ════════ 2B. LOGOUT BUTTON (Subtle refined red pill) ════════ */}
         {!mobileMode && (
           <button
             type="button"
             onClick={handleLogout}
             id="doctor-header-logout-btn"
-            className="bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0 whitespace-nowrap order-5 md:order-4 xl:order-5"
+            className="h-9 px-3 rounded-full bg-rose-500/15 hover:bg-rose-600 active:scale-95 text-rose-300 hover:text-white border border-rose-500/30 hover:border-rose-500 font-extrabold text-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap order-5 md:order-4 xl:order-5"
             title={t('doc_logout', "Déconnexion de l'espace praticien")}
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
-            <span className="inline font-bold tracking-tight">{t('doc_logout', 'Déconnexion')}</span>
+            <span className="hidden md:inline font-bold tracking-tight">{t('doc_logout', 'Déconnexion')}</span>
           </button>
         )}
 
-        {/* ════════ 3. CENTER: CABINET STATUS & CALL NEXT ════════
-            (Row 3 on phone browser, Row 2 on tablet/mobileMode, Center on xl+ desktop) */}
-        <div className={`w-full xl:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-2.5 bg-[#0c2238] dark:bg-[#071727] px-2.5 sm:px-3 py-1.5 rounded-2xl border border-teal-900/50 shadow-inner shrink-0 ${mobileMode ? 'order-3' : 'order-6 md:order-6 xl:order-3 xl:mx-auto'}`}>
-          <div className="flex items-center flex-wrap gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold text-slate-300 min-w-0 flex-1 xl:flex-initial">
+        {/* ════════ 3. CENTER: UNIFIED CABINET STATUS & CALL NEXT PILL ════════ */}
+        <div className={`w-full xl:w-auto flex items-center justify-between sm:justify-center gap-2.5 bg-white/[0.06] backdrop-blur-md px-3 py-1 rounded-full border border-white/10 shadow-inner shrink-0 ${mobileMode ? 'order-3' : 'order-6 md:order-6 xl:order-3 xl:mx-auto'}`}>
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold text-slate-200 min-w-0 flex-1 xl:flex-initial">
             <span className="inline-flex items-center gap-1.5 min-w-0">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span className="sm:hidden truncate max-w-[140px]">{compactCabinetText}</span>
-              <span className="hidden sm:inline">{resolvedCabinetText}</span>
+              <span className="truncate max-w-[160px] text-white font-extrabold">{compactCabinetText}</span>
             </span>
-            <span className="text-slate-500">·</span>
-            <span className="shrink-0">{t('doc_waiting', 'En Attente :')} <strong className="text-rose-400 font-mono font-black">{waitingCount}</strong></span>
-            <span className="text-slate-500">·</span>
+            <span className="h-3.5 w-px bg-white/15" />
+            <span className="shrink-0 flex items-center gap-1.5 text-slate-300">
+              <span>{t('doc_waiting', 'En Attente')}</span>
+              <strong className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 font-mono text-[11px] font-black inline-flex items-center justify-center">
+                {waitingCount}
+              </strong>
+            </span>
+            <span className="h-3.5 w-px bg-white/15" />
             <button
               type="button"
               onClick={() => onSelectTab && onSelectTab('retard')}
               title={lang === 'ar' ? 'تعديل تأخير العيادة' : 'Modifier le retard / décalage du cabinet'}
-              className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer hover:scale-105 active:scale-95 transition-all ${
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black cursor-pointer hover:brightness-110 active:scale-95 transition-all ${
                 hasActiveDelay(currentDoctorDelay)
-                  ? 'bg-amber-500/25 text-amber-300 border border-amber-500/50 hover:bg-amber-500/35'
-                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                  : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35'
               }`}
             >
-              {hasActiveDelay(currentDoctorDelay)
-                ? `⏱️ ${formatDelayDuration(currentDoctorDelay, lang === 'ar', { compact: true })}`
-                : (lang === 'ar' ? '🟢 في الموعد' : "🟢 À l'heure")}
+              <span className={`w-1.5 h-1.5 rounded-full ${hasActiveDelay(currentDoctorDelay) ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+              <span>
+                {hasActiveDelay(currentDoctorDelay)
+                  ? formatDelayDuration(currentDoctorDelay, lang === 'ar', { compact: true })
+                  : (lang === 'ar' ? 'في الموعد' : "À l'heure")}
+              </span>
             </button>
             {activeReplacement && (
               <>
-                <span className="text-slate-500">·</span>
+                <span className="h-3.5 w-px bg-white/15" />
                 <button
                   type="button"
                   onClick={() => onSelectTab && onSelectTab('cabinet')}
                   title={lang === 'ar' ? 'إدارة الطبيب المعوّض' : 'Gérer le médecin remplaçant'}
-                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer bg-indigo-500/25 text-indigo-200 border border-indigo-400/50 hover:bg-indigo-500/35 transition-all"
+                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 hover:bg-indigo-500/30 transition-all"
                 >
-                  <span>🩺 {lang === 'ar' ? `معوّض: ${activeReplacement.replacementName}` : `Remplaçant : ${activeReplacement.replacementName}`}</span>
+                  <span>{lang === 'ar' ? `معوّض: ${activeReplacement.replacementName}` : `Remplaçant : ${activeReplacement.replacementName}`}</span>
                 </button>
               </>
             )}
@@ -713,11 +677,11 @@ export default function DoctorHeader({
           <button
             type="button"
             onClick={onCallNext}
-            className="bg-[#00A896] hover:bg-[#008F80] active:scale-95 text-white font-black text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-sm ms-1 shrink-0 whitespace-nowrap"
+            className="h-7 bg-gradient-to-r from-[#00A896] to-teal-500 hover:from-[#009686] hover:to-teal-400 active:scale-95 text-white font-black text-xs px-3 rounded-full flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-teal-500/25 shrink-0 whitespace-nowrap"
             title={t('doc_call_next', 'Appeler le patient suivant')}
           >
             <Volume2 className="w-3.5 h-3.5 shrink-0" />
-            <span>📢 {t('doc_next', 'Suivant')}</span>
+            <span>{t('doc_next', 'Suivant')}</span>
           </button>
         </div>
 
