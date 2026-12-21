@@ -33,7 +33,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   handleReset = () => {
-    sessionStorage.removeItem('sahatn_dyn_import_reloaded');
+    sessionStorage.removeItem('sahatn_dyn_import_reloaded_at');
     this.setState({ hasError: false, error: null, errorInfo: null });
     window.location.reload();
   };
