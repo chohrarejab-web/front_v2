@@ -272,7 +272,7 @@ export default function CabinetSecretarySection({ doctorId }) {
             </div>
           </div>
           <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-            {secretaries.length} / 3 {isAr ? 'حسابات' : 'comptes'}
+            {secretaries.length} / 5 {isAr ? 'حسابات' : 'comptes'}
           </span>
         </div>
 
@@ -414,7 +414,7 @@ export default function CabinetSecretarySection({ doctorId }) {
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={submitting || secretaries.length >= 3}
+            disabled={submitting || secretaries.length >= 5}
             className="px-5 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008F80] disabled:opacity-50 text-white text-xs font-black shadow-sm flex items-center gap-2 cursor-pointer transition-all"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}

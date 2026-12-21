@@ -1251,6 +1251,103 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
 
       </div>
 
+      {/* ════════ RÉPARTITION DES ENCAISSEMENTS PAR SECRÉTAIRE (Qui a encaissé l'argent) ════════ */}
+      {(() => {
+        const collectorMap = new Map();
+        (encaissements || []).forEach((row) => {
+          const name = getCollectorName(row);
+          if (!collectorMap.has(name)) {
+            collectorMap.set(name, { name, totalAmount: 0, count: 0, unpaidCount: 0 });
+          }
+          const entry = collectorMap.get(name);
+          const isUnpaid = row.statut === 'Impayé' || row.statut === 'En attente' || row.mode === 'Impayé';
+          if (isUnpaid) {
+            entry.unpaidCount += 1;
+          } else {
+            entry.totalAmount += Number(row.total || 0);
+            entry.count += 1;
+          }
+        });
+        const collectorsList = Array.from(collectorMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+        if (collectorsList.length === 0) return null;
+
+        return (
+          <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center text-sm font-black">
+                  👤
+                </span>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                    {isAr ? 'المقابيض حسب السكرتيرة / المستخلص' : 'Encaissements par Secrétaire'}
+                  </h3>
+                  <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {isAr
+                      ? 'اضغط على أي اسم لتصفية جدول الخزينة حسب المبالغ التي استخلصتها'
+                      : 'Cliquez sur une secrétaire pour filtrer les paiements qu’elle a encaissés.'}
+                  </p>
+                </div>
+              </div>
+              {filterCollector !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterCollector('all')}
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  {isAr ? 'عرض الكل' : 'Afficher tous'}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+              {collectorsList.map((col) => {
+                const isSelected = filterCollector === col.name;
+                const fmt = formatReadableAmount(col.totalAmount, isAr);
+                const initials = col.name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0])
+                  .join('')
+                  .toUpperCase();
+                return (
+                  <button
+                    key={col.name}
+                    type="button"
+                    onClick={() => setFilterCollector((prev) => (prev === col.name ? 'all' : col.name))}
+                    className={`text-start p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
+                      isSelected
+                        ? 'bg-teal-50/90 dark:bg-teal-950/50 border-[#00A896] ring-2 ring-[#00A896]/25 shadow-xs'
+                        : 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700'
+                    }`}
+                  >
+                    <div className={`w-10 h-10 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? 'bg-[#00A896] text-white'
+                        : 'bg-gradient-to-br from-[#00A896]/15 to-sky-500/15 text-[#00897B] dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60'
+                    }`}>
+                      {initials || 'S'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-black text-slate-900 dark:text-white truncate" title={col.name}>
+                        {col.name}
+                      </div>
+                      <div className="text-sm font-black text-[#00A896] tabular-nums leading-tight mt-0.5" dir="ltr">
+                        {fmt.value}{fmt.suffix ? ` ${fmt.suffix}` : ''} TND
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-400 mt-0.5">
+                        {col.count} {isAr ? 'وصل مقبوض' : (col.count > 1 ? 'encaissements' : 'encaissement')}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ════════ MAIN TABLE CARD (Screenshot 1) ════════ */}
       <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs overflow-visible">
         
