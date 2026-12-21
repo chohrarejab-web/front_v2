@@ -433,6 +433,11 @@ export const api = {
         secretaryNote !== undefined ? { status, secretaryNote } : { status }
       )
     }),
+  updateCabinetIntercomMessage: (id, message) =>
+    apiRequest(`/api/secretary/intercom/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ message })
+    }),
   deleteCabinetIntercomItem: (id) =>
     apiRequest(`/api/secretary/intercom/${encodeURIComponent(id)}`, { method: 'DELETE' })
 };

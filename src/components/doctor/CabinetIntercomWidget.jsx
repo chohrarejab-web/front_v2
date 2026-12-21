@@ -12,6 +12,9 @@ import {
   ChevronUp,
   Syringe,
   Trash2,
+  Pencil,
+  Check,
+  Ban,
   Loader2,
   Sparkles,
   User
@@ -104,6 +107,12 @@ export default function CabinetIntercomWidget({
   const [chatMessage, setChatMessage] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
 
+  // Inline chat edit & delete state (Option C — own messages only)
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editingText, setEditingText] = useState('');
+  const [savingEditId, setSavingEditId] = useState(null);
+  const [deletingMsgId, setDeletingMsgId] = useState(null);
+
   // Secretary inline vitals / reply notes keyed by task id
   const [vitalNotes, setVitalNotes] = useState({});
   const [busyIds, setBusyIds] = useState({});
@@ -161,15 +170,22 @@ export default function CabinetIntercomWidget({
     return () => window.removeEventListener('sahatn:open-intercom', handleOpen);
   }, [currentPatient, taskPatient]);
 
-  // Escape closes drawer
+  // Escape cancels inline edit first, otherwise closes drawer
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
+      if (e.key === 'Escape') {
+        if (editingMsgId) {
+          setEditingMsgId(null);
+          setEditingText('');
+        } else {
+          setDrawerOpen(false);
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  }, [drawerOpen, editingMsgId]);
 
   // Socket.IO live sync strictly scoped to doctorId
   useEffect(() => {
@@ -357,6 +373,60 @@ export default function CabinetIntercomWidget({
       await api.deleteCabinetIntercomItem(id);
       setItems((prev) => prev.filter((x) => x.id !== id));
     } catch {}
+  };
+
+  const handleStartEditChat = (msg) => {
+    if (!msg || msg.senderRole !== myRole || msg.isDeleted || msg.status === 'DELETED') return;
+    setEditingMsgId(msg.id);
+    setEditingText(msg.message || '');
+  };
+
+  const handleCancelEditChat = () => {
+    setEditingMsgId(null);
+    setEditingText('');
+  };
+
+  const handleSaveEditChat = async (msg) => {
+    const trimmed = String(editingText || '').trim();
+    if (!msg || !trimmed || savingEditId === msg.id) return;
+    if (trimmed === String(msg.message || '').trim()) {
+      handleCancelEditChat();
+      return;
+    }
+    setSavingEditId(msg.id);
+    try {
+      const res = await api.updateCabinetIntercomMessage(msg.id, trimmed);
+      if (res?.success && res.data) {
+        setItems((prev) => prev.map((x) => (x.id === res.data.id ? res.data : x)));
+      }
+      handleCancelEditChat();
+    } catch (err) {
+      showToast(err?.message || (isAr ? 'خطأ أثناء التعديل' : 'Erreur lors de la modification'), 'rose');
+    } finally {
+      setSavingEditId(null);
+    }
+  };
+
+  const handleDeleteChatMessage = async (msg) => {
+    if (!msg || msg.senderRole !== myRole || msg.isDeleted || msg.status === 'DELETED' || deletingMsgId === msg.id) return;
+    setDeletingMsgId(msg.id);
+    try {
+      const res = await api.deleteCabinetIntercomItem(msg.id);
+      if (res?.success && res.data) {
+        setItems((prev) => prev.map((x) => (x.id === res.data.id ? res.data : x)));
+      } else {
+        setItems((prev) =>
+          prev.map((x) =>
+            x.id === msg.id ? { ...x, status: 'DELETED', message: '', isDeleted: true, deletedAt: new Date().toISOString() } : x
+          )
+        );
+      }
+      if (editingMsgId === msg.id) handleCancelEditChat();
+    } catch (err) {
+      showToast(err?.message || (isAr ? 'خطأ أثناء الحذف' : 'Erreur lors de la suppression'), 'rose');
+    } finally {
+      setDeletingMsgId(null);
+    }
   };
 
   const timingLabel = (tVal) => {
@@ -895,21 +965,111 @@ export default function CabinetIntercomWidget({
                   ) : (
                     chats.map((msg) => {
                       const isMine = msg.senderRole === myRole;
+                      const isDeleted = Boolean(msg.isDeleted || msg.status === 'DELETED');
+                      const isEditing = editingMsgId === msg.id;
+                      const isSavingEdit = savingEditId === msg.id;
+                      const isDeleting = deletingMsgId === msg.id;
+
+                      if (isDeleted) {
+                        return (
+                          <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                            <div className="max-w-[85%] px-3 py-1.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 text-slate-400 dark:text-slate-500 text-[11px] italic flex items-center gap-1.5 select-none">
+                              <Ban className="w-3 h-3 shrink-0 opacity-75" />
+                              <span>{isAr ? 'تم حذف هذه الرسالة' : 'Message supprimé'}</span>
+                            </div>
+                          </div>
+                        );
+                      }
+
                       return (
-                        <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                        <div
+                          key={msg.id}
+                          className={`group flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
+                        >
+                          {isMine && !isEditing && (
+                            <div className="flex items-center gap-0.5 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditChat(msg)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/60 transition-colors cursor-pointer"
+                                title={isAr ? 'تعديل الرسالة' : 'Modifier'}
+                                aria-label={isAr ? 'تعديل الرسالة' : 'Modifier'}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => handleDeleteChatMessage(msg)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer disabled:opacity-50"
+                                title={isAr ? 'حذف الرسالة' : 'Supprimer'}
+                                aria-label={isAr ? 'حذف الرسالة' : 'Supprimer'}
+                              >
+                                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                          )}
+
                           <div
-                            className={`max-w-[85%] px-3 py-2 rounded-2xl text-xs font-semibold shadow-xs ${
+                            className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs font-semibold shadow-xs ${
                               isMine
                                 ? 'bg-[#00A896] text-white rounded-be-sm'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bs-sm border border-slate-200 dark:border-slate-700'
                             }`}
                           >
-                            <div className={`text-[9px] font-black mb-0.5 ${isMine ? 'text-teal-100' : 'text-indigo-500 dark:text-indigo-300'}`}>
-                              {msg.senderRole === 'DOCTOR' ? (isAr ? 'الطبيب' : 'Médecin') : (msg.senderName || (isAr ? 'السكرتيرة' : 'Secrétariat'))}
-                              {' · '}
-                              {formatTimeHM(msg.createdAt)}
+                            <div className={`text-[9px] font-black mb-0.5 flex items-center gap-1 ${isMine ? 'text-teal-100' : 'text-indigo-500 dark:text-indigo-300'}`}>
+                              <span>
+                                {msg.senderRole === 'DOCTOR' ? (isAr ? 'الطبيب' : 'Médecin') : (msg.senderName || (isAr ? 'السكرتيرة' : 'Secrétariat'))}
+                                {' · '}
+                                {formatTimeHM(msg.createdAt)}
+                              </span>
+                              {msg.editedAt && (
+                                <span className={`italic font-semibold opacity-85 ${isMine ? 'text-teal-50' : 'text-slate-400 dark:text-slate-400'}`}>
+                                  {isAr ? '(معدّل)' : '(modifié)'}
+                                </span>
+                              )}
                             </div>
-                            <p className="leading-snug whitespace-pre-wrap">{msg.message}</p>
+
+                            {isEditing ? (
+                              <div className="flex items-center gap-1 mt-1">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingText}
+                                  onChange={(e) => setEditingText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault();
+                                      handleSaveEditChat(msg);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      handleCancelEditChat();
+                                    }
+                                  }}
+                                  className="flex-1 min-w-[140px] px-2 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white/70"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isSavingEdit || !editingText.trim()}
+                                  onClick={() => handleSaveEditChat(msg)}
+                                  className="p-1 rounded-lg bg-white/20 hover:bg-white/30 text-white cursor-pointer disabled:opacity-50"
+                                  title={isAr ? 'حفظ' : 'Enregistrer'}
+                                >
+                                  {isSavingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleCancelEditChat}
+                                  className="p-1 rounded-lg bg-white/10 hover:bg-white/25 text-white cursor-pointer"
+                                  title={isAr ? 'إلغاء' : 'Annuler'}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="leading-snug whitespace-pre-wrap break-words">{msg.message}</p>
+                            )}
                           </div>
                         </div>
                       );
