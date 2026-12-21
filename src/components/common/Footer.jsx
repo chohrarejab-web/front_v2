@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Mail } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { ENABLE_TELECONSULTATION } from '../../config/features';
 
@@ -72,6 +72,18 @@ export default function Footer({ onOpenDoctorLogin, onOpenDoctorSignup }) {
                   ? 'مطابق لمعايير الهيئة الوطنية لحماية المعطيات الشخصية وعمادة الأطباء'
                   : 'Conforme INPDP (Loi N° 2004-63) & Ordre des Médecins'}
               </span>
+            </div>
+
+            {/* Direct Contact Email */}
+            <div className="pt-1">
+              <a
+                href="mailto:contact@maw3iditn.com"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-teal-500/20 border border-teal-400/30 text-teal-200 hover:text-white text-xs font-bold transition-all"
+              >
+                <Mail className="w-4 h-4 text-[#00b4b6] shrink-0" />
+                <span>{isAr ? 'تواصل معنا:' : 'Contact :'}</span>
+                <bdi dir="ltr" className="font-mono font-extrabold text-white">contact@maw3iditn.com</bdi>
+              </a>
             </div>
           </div>
 
