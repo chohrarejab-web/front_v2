@@ -10,6 +10,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Search,
   Syringe,
   Trash2,
   Pencil,
@@ -76,8 +77,55 @@ function formatTimeHM(iso) {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+function getChatDayKey(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatWhatsAppDateLabel(iso, isAr = false) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMsg = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((startOfToday - startOfMsg) / 86400000);
+
+  if (diffDays === 0) return isAr ? 'اليوم' : "Aujourd'hui";
+  if (diffDays === 1) return isAr ? 'أمس' : 'Hier';
+  if (diffDays > 1 && diffDays < 7) {
+    return d.toLocaleDateString(isAr ? 'ar-TN' : 'fr-FR', { weekday: 'long' });
+  }
+  return d.toLocaleDateString(isAr ? 'ar-TN' : 'fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function renderHighlightedText(text, query) {
+  const raw = String(text || '');
+  const q = String(query || '').trim();
+  if (!q) return raw;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = raw.split(new RegExp(`(${escaped})`, 'gi'));
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={idx} className="bg-amber-300 text-slate-900 rounded px-0.5 font-extrabold">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+}
+
 export default function CabinetIntercomWidget({
   doctorId,
+  doctorName = '',
   isSecretary = false,
   currentPatient = '',
   appointments = []
@@ -112,6 +160,14 @@ export default function CabinetIntercomWidget({
   const [editingText, setEditingText] = useState('');
   const [savingEditId, setSavingEditId] = useState(null);
   const [deletingMsgId, setDeletingMsgId] = useState(null);
+
+  // WhatsApp-style conversation search (Option A — jump-to-match)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [secretaryNames, setSecretaryNames] = useState([]);
+  const messageRefs = useRef({});
+  const searchInputRef = useRef(null);
 
   // Secretary inline vitals / reply notes keyed by task id
   const [vitalNotes, setVitalNotes] = useState({});
@@ -149,6 +205,21 @@ export default function CabinetIntercomWidget({
     fetchIntercom();
   }, [fetchIntercom]);
 
+  // Fetch cabinet secretaries' real names (for Doctor header display)
+  useEffect(() => {
+    if (!doctorId || isSecretary) return;
+    let mounted = true;
+    api.getSecretaries(doctorId)
+      .then((res) => {
+        if (!mounted) return;
+        const list = Array.isArray(res?.secretaries) ? res.secretaries : (Array.isArray(res?.data) ? res.data : []);
+        const names = list.map((s) => String(s?.name || '').trim()).filter(Boolean);
+        if (names.length > 0) setSecretaryNames(names);
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [doctorId, isSecretary]);
+
   // Listen to custom open event from DoctorHeader or DoctorAgendaTab
   useEffect(() => {
     const handleOpen = (e) => {
@@ -170,7 +241,7 @@ export default function CabinetIntercomWidget({
     return () => window.removeEventListener('sahatn:open-intercom', handleOpen);
   }, [currentPatient, taskPatient]);
 
-  // Escape cancels inline edit first, otherwise closes drawer
+  // Escape cancels inline edit first, then search bar, otherwise closes drawer
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e) => {
@@ -178,6 +249,9 @@ export default function CabinetIntercomWidget({
         if (editingMsgId) {
           setEditingMsgId(null);
           setEditingText('');
+        } else if (searchOpen) {
+          setSearchOpen(false);
+          setSearchQuery('');
         } else {
           setDrawerOpen(false);
         }
@@ -185,7 +259,7 @@ export default function CabinetIntercomWidget({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen, editingMsgId]);
+  }, [drawerOpen, editingMsgId, searchOpen]);
 
   // Socket.IO live sync strictly scoped to doctorId
   useEffect(() => {
@@ -252,6 +326,52 @@ export default function CabinetIntercomWidget({
     () => [...items.filter((x) => x.kind === 'CHAT')].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
     [items]
   );
+
+  // Real secretary name fallback from chat history if getSecretaries returned empty
+  const displaySecretaryLabel = useMemo(() => {
+    if (secretaryNames.length > 0) return secretaryNames.join(', ');
+    const lastSecMsg = [...chats].reverse().find((m) => m.senderRole === 'SECRETAIRE' && m.senderName);
+    if (lastSecMsg?.senderName) return lastSecMsg.senderName;
+    return isAr ? 'السكرتيرة / الممرضة' : 'Secrétaire / Infirmier';
+  }, [secretaryNames, chats, isAr]);
+
+  // Search matches (newest-to-oldest or chronological, jump with ▲ / ▼)
+  const searchMatchIds = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return chats
+      .filter((m) => {
+        if (m.isDeleted || m.status === 'DELETED') return false;
+        const msgText = String(m.message || '').toLowerCase();
+        const sender = String(m.senderName || '').toLowerCase();
+        return msgText.includes(q) || sender.includes(q);
+      })
+      .map((m) => m.id);
+  }, [chats, searchQuery]);
+
+  // Reset active match to latest match whenever query changes
+  useEffect(() => {
+    if (searchMatchIds.length > 0) {
+      setActiveMatchIdx(searchMatchIds.length - 1);
+    } else {
+      setActiveMatchIdx(0);
+    }
+  }, [searchQuery, searchMatchIds.length]);
+
+  const activeMatchId = searchMatchIds.length > 0 ? searchMatchIds[activeMatchIdx] : null;
+
+  useEffect(() => {
+    if (!searchOpen || !activeMatchId) return;
+    const el = messageRefs.current[activeMatchId];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [searchOpen, activeMatchId]);
+
+  const handleJumpMatch = (delta) => {
+    if (searchMatchIds.length === 0) return;
+    setActiveMatchIdx((prev) => (prev + delta + searchMatchIds.length) % searchMatchIds.length);
+  };
 
   // Sync badge counts to DoctorHeader
   useEffect(() => {
@@ -654,22 +774,60 @@ export default function CabinetIntercomWidget({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-black truncate">
-                    {isAr ? 'الإنتركوم ومهام الممرضة' : 'Intercom & Soins Cabinet'}
+                    {activeTab === 'CHAT'
+                      ? (isSecretary
+                          ? (doctorName || (isAr ? 'الطبيب' : 'Médecin'))
+                          : displaySecretaryLabel)
+                      : (isAr ? 'الإنتركوم ومهام الممرضة' : 'Intercom & Soins Cabinet')}
                   </h3>
-                  <p className="text-[10px] text-teal-200/85 font-semibold flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>{isAr ? 'متزامن لحظياً مع المكتب والاستقبال' : 'Sync direct Médecin ↔ Secrétaire / Infirmier'}</span>
+                  <p className="text-[10px] text-teal-200/85 font-semibold flex items-center gap-1.5 truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span className="truncate">
+                      {activeTab === 'CHAT'
+                        ? (isSecretary
+                            ? (isAr ? 'محادثة مباشرة مع الطبيب' : 'Chat direct avec le médecin')
+                            : (isAr ? 'السكرتارية / التمريض · مباشر' : 'Secrétariat / Infirmier · En direct'))
+                        : (isAr ? 'متزامن لحظياً مع المكتب والاستقبال' : 'Sync direct Médecin ↔ Secrétaire / Infirmier')}
+                    </span>
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                aria-label="Fermer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeTab !== 'CHAT') {
+                      setActiveTab('CHAT');
+                      setUnreadChat(0);
+                      setSearchOpen(true);
+                    } else {
+                      setSearchOpen((prev) => {
+                        const next = !prev;
+                        if (!next) setSearchQuery('');
+                        return next;
+                      });
+                    }
+                    setTimeout(() => searchInputRef.current?.focus(), 60);
+                  }}
+                  className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+                    searchOpen && activeTab === 'CHAT'
+                      ? 'bg-teal-400/30 text-teal-200 ring-1 ring-teal-300/60'
+                      : 'bg-white/10 hover:bg-white/20 text-white'
+                  }`}
+                  title={isAr ? 'بحث في المحادثة' : 'Rechercher dans la conversation'}
+                  aria-label={isAr ? 'بحث في المحادثة' : 'Rechercher dans la conversation'}
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label="Fermer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Tabs Switch */}
@@ -952,6 +1110,67 @@ export default function CabinetIntercomWidget({
             {/* TAB 2: TWO-WAY CABINET INTERCOM CHAT (Option 3) */}
             {activeTab === 'CHAT' && (
               <div className="flex-1 flex flex-col min-h-0">
+                {/* WhatsApp-style Jump-to-Match Search Bar */}
+                {searchOpen && (
+                  <div className="px-3 py-2 bg-slate-100/95 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 shrink-0">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      autoFocus
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleJumpMatch(e.shiftKey ? 1 : -1);
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                        }
+                      }}
+                      placeholder={isAr ? 'ابحث في المحادثة...' : 'Rechercher dans la conversation...'}
+                      className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500/35"
+                    />
+                    {searchQuery.trim() && (
+                      <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0 px-1">
+                        {searchMatchIds.length > 0 ? `${activeMatchIdx + 1}/${searchMatchIds.length}` : '0/0'}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={searchMatchIds.length === 0}
+                      onClick={() => handleJumpMatch(-1)}
+                      className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-35 cursor-pointer"
+                      title={isAr ? 'النتيجة السابقة' : 'Résultat précédent'}
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={searchMatchIds.length === 0}
+                      onClick={() => handleJumpMatch(1)}
+                      className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-35 cursor-pointer"
+                      title={isAr ? 'النتيجة التالية' : 'Résultat suivant'}
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setSearchQuery('');
+                      }}
+                      className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                      title={isAr ? 'إغلاق البحث' : 'Fermer la recherche'}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
                   {chats.length === 0 ? (
                     <div className="text-center py-10 px-4 text-xs font-semibold text-slate-400 space-y-1.5">
@@ -963,115 +1182,139 @@ export default function CabinetIntercomWidget({
                       </p>
                     </div>
                   ) : (
-                    chats.map((msg) => {
+                    chats.map((msg, idx) => {
                       const isMine = msg.senderRole === myRole;
                       const isDeleted = Boolean(msg.isDeleted || msg.status === 'DELETED');
                       const isEditing = editingMsgId === msg.id;
                       const isSavingEdit = savingEditId === msg.id;
                       const isDeleting = deletingMsgId === msg.id;
+                      const isActiveMatch = searchOpen && activeMatchId === msg.id;
 
-                      if (isDeleted) {
-                        return (
-                          <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                            <div className="max-w-[85%] px-3 py-1.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 text-slate-400 dark:text-slate-500 text-[11px] italic flex items-center gap-1.5 select-none">
-                              <Ban className="w-3 h-3 shrink-0 opacity-75" />
-                              <span>{isAr ? 'تم حذف هذه الرسالة' : 'Message supprimé'}</span>
-                            </div>
-                          </div>
-                        );
-                      }
+                      const currDayKey = getChatDayKey(msg.createdAt);
+                      const prevDayKey = idx > 0 ? getChatDayKey(chats[idx - 1].createdAt) : '';
+                      const showDatePill = Boolean(currDayKey && currDayKey !== prevDayKey);
+
+                      const senderDisplayName =
+                        (msg.senderName && msg.senderName.trim()) ||
+                        (msg.senderRole === 'DOCTOR'
+                          ? (doctorName || (isAr ? 'الطبيب' : 'Médecin'))
+                          : (secretaryNames[0] || (isAr ? 'السكرتيرة' : 'Secrétariat')));
 
                       return (
-                        <div
-                          key={msg.id}
-                          className={`group flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
-                        >
-                          {isMine && !isEditing && (
-                            <div className="flex items-center gap-0.5 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditChat(msg)}
-                                className="p-1.5 rounded-full text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/60 transition-colors cursor-pointer"
-                                title={isAr ? 'تعديل الرسالة' : 'Modifier'}
-                                aria-label={isAr ? 'تعديل الرسالة' : 'Modifier'}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                onClick={() => handleDeleteChatMessage(msg)}
-                                className="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer disabled:opacity-50"
-                                title={isAr ? 'حذف الرسالة' : 'Supprimer'}
-                                aria-label={isAr ? 'حذف الرسالة' : 'Supprimer'}
-                              >
-                                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                              </button>
+                        <React.Fragment key={msg.id}>
+                          {showDatePill && (
+                            <div className="flex justify-center my-2">
+                              <span className="px-3 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 text-[10px] font-bold shadow-2xs capitalize">
+                                {formatWhatsAppDateLabel(msg.createdAt, isAr)}
+                              </span>
                             </div>
                           )}
 
-                          <div
-                            className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs font-semibold shadow-xs ${
-                              isMine
-                                ? 'bg-[#00A896] text-white rounded-be-sm'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bs-sm border border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            <div className={`text-[9px] font-black mb-0.5 flex items-center gap-1 ${isMine ? 'text-teal-100' : 'text-indigo-500 dark:text-indigo-300'}`}>
-                              <span>
-                                {msg.senderRole === 'DOCTOR' ? (isAr ? 'الطبيب' : 'Médecin') : (msg.senderName || (isAr ? 'السكرتيرة' : 'Secrétariat'))}
-                                {' · '}
-                                {formatTimeHM(msg.createdAt)}
-                              </span>
-                              {msg.editedAt && (
-                                <span className={`italic font-semibold opacity-85 ${isMine ? 'text-teal-50' : 'text-slate-400 dark:text-slate-400'}`}>
-                                  {isAr ? '(معدّل)' : '(modifié)'}
-                                </span>
-                              )}
-                            </div>
-
-                            {isEditing ? (
-                              <div className="flex items-center gap-1 mt-1">
-                                <input
-                                  type="text"
-                                  autoFocus
-                                  value={editingText}
-                                  onChange={(e) => setEditingText(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                      e.preventDefault();
-                                      handleSaveEditChat(msg);
-                                    } else if (e.key === 'Escape') {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      handleCancelEditChat();
-                                    }
-                                  }}
-                                  className="flex-1 min-w-[140px] px-2 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white/70"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={isSavingEdit || !editingText.trim()}
-                                  onClick={() => handleSaveEditChat(msg)}
-                                  className="p-1 rounded-lg bg-white/20 hover:bg-white/30 text-white cursor-pointer disabled:opacity-50"
-                                  title={isAr ? 'حفظ' : 'Enregistrer'}
-                                >
-                                  {isSavingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={handleCancelEditChat}
-                                  className="p-1 rounded-lg bg-white/10 hover:bg-white/25 text-white cursor-pointer"
-                                  title={isAr ? 'إلغاء' : 'Annuler'}
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
+                          {isDeleted ? (
+                            <div className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                              <div className="max-w-[85%] px-3 py-1.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 text-slate-400 dark:text-slate-500 text-[11px] italic flex items-center gap-1.5 select-none">
+                                <Ban className="w-3 h-3 shrink-0 opacity-75" />
+                                <span>{isAr ? 'تم حذف هذه الرسالة' : 'Message supprimé'}</span>
+                                <span className="text-[9px] not-italic opacity-75 ms-1">{formatTimeHM(msg.createdAt)}</span>
                               </div>
-                            ) : (
-                              <p className="leading-snug whitespace-pre-wrap break-words">{msg.message}</p>
-                            )}
-                          </div>
-                        </div>
+                            </div>
+                          ) : (
+                            <div
+                              ref={(el) => {
+                                if (el) messageRefs.current[msg.id] = el;
+                              }}
+                              className={`group flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
+                            >
+                              {isMine && !isEditing && (
+                                <div className="flex items-center gap-0.5 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditChat(msg)}
+                                    className="p-1.5 rounded-full text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/60 transition-colors cursor-pointer"
+                                    title={isAr ? 'تعديل الرسالة' : 'Modifier'}
+                                    aria-label={isAr ? 'تعديل الرسالة' : 'Modifier'}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => handleDeleteChatMessage(msg)}
+                                    className="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer disabled:opacity-50"
+                                    title={isAr ? 'حذف الرسالة' : 'Supprimer'}
+                                    aria-label={isAr ? 'حذف الرسالة' : 'Supprimer'}
+                                  >
+                                    {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                  </button>
+                                </div>
+                              )}
+
+                              <div
+                                className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs font-semibold shadow-xs transition-all ${
+                                  isMine
+                                    ? 'bg-[#00A896] text-white rounded-be-sm'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bs-sm border border-slate-200 dark:border-slate-700'
+                                } ${isActiveMatch ? 'ring-2 ring-amber-400 ring-offset-2 dark:ring-offset-[#081326]' : ''}`}
+                              >
+                                <div className={`text-[9px] font-black mb-0.5 flex items-center gap-1 flex-wrap ${isMine ? 'text-teal-100' : 'text-indigo-500 dark:text-indigo-300'}`}>
+                                  <span>{senderDisplayName}</span>
+                                  <span>·</span>
+                                  <span>{formatTimeHM(msg.createdAt)}</span>
+                                  {msg.editedAt && (
+                                    <span className={`italic font-semibold opacity-90 ${isMine ? 'text-teal-50' : 'text-slate-400 dark:text-slate-400'}`}>
+                                      · {isAr ? `معدّل ${formatTimeHM(msg.editedAt)}` : `Modifié à ${formatTimeHM(msg.editedAt)}`}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {isEditing ? (
+                                  <div className="flex items-center gap-1 mt-1">
+                                    <input
+                                      type="text"
+                                      autoFocus
+                                      value={editingText}
+                                      onChange={(e) => setEditingText(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          handleSaveEditChat(msg);
+                                        } else if (e.key === 'Escape') {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          handleCancelEditChat();
+                                        }
+                                      }}
+                                      className="flex-1 min-w-[140px] px-2 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white/70"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={isSavingEdit || !editingText.trim()}
+                                      onClick={() => handleSaveEditChat(msg)}
+                                      className="p-1 rounded-lg bg-white/20 hover:bg-white/30 text-white cursor-pointer disabled:opacity-50"
+                                      title={isAr ? 'حفظ' : 'Enregistrer'}
+                                    >
+                                      {isSavingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={handleCancelEditChat}
+                                      className="p-1 rounded-lg bg-white/10 hover:bg-white/25 text-white cursor-pointer"
+                                      title={isAr ? 'إلغاء' : 'Annuler'}
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <p className="leading-snug whitespace-pre-wrap break-words">
+                                    {searchOpen && searchQuery.trim()
+                                      ? renderHighlightedText(msg.message, searchQuery)
+                                      : msg.message}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </React.Fragment>
                       );
                     })
                   )}

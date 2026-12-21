@@ -771,6 +771,7 @@ export default function DoctorDashboardPage() {
         {/* ════════ CABINET INTERCOM & NURSING TASKS (Médecin <-> Secrétaire / Infirmier) ════════ */}
         <CabinetIntercomWidget
           doctorId={doctorId}
+          doctorName={doctorName}
           isSecretary={isSecretary}
           currentPatient={currentPatient}
           appointments={appointments}
