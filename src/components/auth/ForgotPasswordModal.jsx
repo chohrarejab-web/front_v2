@@ -169,7 +169,24 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
     setLoading(true);
     try {
       const res = await api.forgotPassword(email.trim());
-      setResetToken(res.resetToken || '');
+      if (res && res.userExists === false) {
+        setError(
+          isAr
+            ? 'لا يوجد حساب مسجل بهذا البريد الإلكتروني. يرجى التحقق من العنوان.'
+            : 'Aucun compte n’est associé à cette adresse email. Vérifiez l’orthographe.'
+        );
+        return;
+      }
+      if (!res?.resetToken) {
+        setError(
+          res?.message ||
+            (isAr
+              ? 'تعذر إرسال رمز التحقق إلى بريدك الإلكتروني حالياً.'
+              : "Impossible d'envoyer le code de vérification pour le moment.")
+        );
+        return;
+      }
+      setResetToken(res.resetToken);
       setOtpDigits(Array(OTP_LENGTH).fill(''));
       setSecondsLeft(OTP_TIMEOUT_SECONDS);
       setStep(2);

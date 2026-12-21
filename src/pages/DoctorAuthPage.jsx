@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { LOCATIONS, SPECIALTIES, GOVERNORATES_AR } from '../data/tunisiaData';
 import LoginModal from '../components/auth/LoginModal';
+import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
 import DayNightToggle from '../components/common/DayNightToggle';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
@@ -28,6 +29,8 @@ export default function DoctorAuthPage() {
   // --- FORM SWITCH (SIGNUP vs SIGNIN) ---
   // If locked or logged out, automatically select signin tab so doctor can reconnect
   const [formMode, setFormMode] = useState(() => (isLocked || isLoggedOut) ? 'signin' : 'signup');
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotInitialEmail, setForgotInitialEmail] = useState('');
   const [isSignupSuccess, setIsSignupSuccess] = useState(false);
   const [successRecord, setSuccessRecord] = useState(null);
 
@@ -1974,11 +1977,10 @@ trailer
                         </label>
                         <button
                           type="button"
-                          onClick={() => alert(
-                            lang === 'ar'
-                              ? 'لاسترجاع كلمة المرور، يرجى استخدام الاسترجاع عبر البريد الإلكتروني أو التواصل مع دعم موعدي.'
-                              : 'Pour réinitialiser votre mot de passe, veuillez utiliser la récupération par email ou contacter le support Maw3idi.'
-                          )}
+                          onClick={() => {
+                            setForgotInitialEmail(signinEmail || '');
+                            setShowForgotModal(true);
+                          }}
                           className="text-xs text-[#0086cd] dark:text-cyan-400 hover:underline font-semibold cursor-pointer"
                         >
                           {lang === 'ar' ? 'نسيت كلمة المرور ؟' : 'Mot de passe oublié ?'}
@@ -2538,8 +2540,16 @@ trailer
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenForgotPassword={(email) => {
-          alert(`Un lien de réinitialisation sera envoyé à ${email || 'votre adresse email'}.`);
+          setShowLoginModal(false);
+          setForgotInitialEmail(email || signinEmail || '');
+          setShowForgotModal(true);
         }}
+      />
+
+      <ForgotPasswordModal
+        isOpen={showForgotModal}
+        initialEmail={forgotInitialEmail}
+        onClose={() => setShowForgotModal(false)}
       />
 
     </div>
