@@ -45,8 +45,8 @@ export default function DoctorDashboardPage() {
   const navigate = useNavigate();
 
   const mobileMode = isMobileApp();
-  // Active Tab state: Hub grid (null) on mobile app, 'agenda' on desktop web
-  const [activeTab, setActiveTab] = useState(() => (isMobileApp() ? null : 'agenda'));
+  // Active Tab state: Hub grid (null) on mobile app, 'bureau' (Bureau Docteur) on desktop web (secretaries auto-redirect to 'agenda')
+  const [activeTab, setActiveTab] = useState(() => (isMobileApp() ? null : 'bureau'));
   const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
   const [mobileAdvancedProfileOpen, setMobileAdvancedProfileOpen] = useState(false);
   const [hubDelayMinutes, setHubDelayMinutes] = useState(0);
@@ -706,7 +706,7 @@ export default function DoctorDashboardPage() {
       ) : (
         <DoctorHeader
           doctorId={doctorId}
-          onResetTab={() => setActiveTab('agenda')}
+          onResetTab={() => setActiveTab(isSecretary ? 'agenda' : 'bureau')}
           onSelectTab={setActiveTab}
           doctorName={doctorName}
           specialty={doctorSpecialty}
