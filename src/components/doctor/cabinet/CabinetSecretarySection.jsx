@@ -107,9 +107,11 @@ export default function CabinetSecretarySection({ doctorId }) {
     loadSecretaries();
   }, [loadSecretaries]);
 
+  const feedbackTimerRef = React.useRef(null);
   const showFeedback = (type, text) => {
-    setFeedback({ type, text });
-    setTimeout(() => setFeedback(null), 4500);
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    setFeedback({ type, text, ts: Date.now() });
+    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 4500);
   };
 
   const generateStrongPassword = () => {
@@ -596,6 +598,62 @@ export default function CabinetSecretarySection({ doctorId }) {
           </div>
         )}
       </div>
+
+      {/* Fixed Floating Success / Error Alert Toast (always visible regardless of scroll) */}
+      {feedback && typeof document !== 'undefined' && createPortal(
+        <div
+          key={feedback.ts || feedback.text}
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="fixed top-5 right-5 rtl:right-auto rtl:left-5 z-[1200] max-w-sm w-[calc(100vw-2.5rem)] animate-in fade-in slide-in-from-top-3 duration-200"
+        >
+          <div
+            className={`p-4 rounded-2xl shadow-[0_20px_50px_-12px_rgba(0,0,0,0.28)] border-2 backdrop-blur-xl flex items-start gap-3 ${
+              feedback.type === 'success'
+                ? 'bg-white/95 dark:bg-[#081326]/95 border-emerald-500/80 text-slate-900 dark:text-white'
+                : 'bg-white/95 dark:bg-[#081326]/95 border-rose-500/80 text-slate-900 dark:text-white'
+            }`}
+          >
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                feedback.type === 'success'
+                  ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                  : 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
+              }`}
+            >
+              {feedback.type === 'success' ? (
+                <CheckCircle className="w-5 h-5" />
+              ) : (
+                <AlertCircle className="w-5 h-5" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <div
+                className={`text-xs font-black uppercase tracking-wider ${
+                  feedback.type === 'success'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {feedback.type === 'success'
+                  ? (isAr ? 'تم بنجاح' : 'Succès')
+                  : (isAr ? 'تنبيه' : 'Erreur')}
+              </div>
+              <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 leading-snug mt-0.5">
+                {feedback.text}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0 transition-colors"
+              aria-label="Fermer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Modern Maw3idi Delete Confirmation Modal */}
       {confirmDeleteSec && typeof document !== 'undefined' && createPortal(
