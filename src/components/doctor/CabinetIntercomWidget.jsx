@@ -173,6 +173,10 @@ export default function CabinetIntercomWidget({
   const [vitalNotes, setVitalNotes] = useState({});
   const [busyIds, setBusyIds] = useState({});
 
+  // Urgent task center-modal snooze state (re-opens every 5s until marked DONE)
+  const [urgentSnoozed, setUrgentSnoozed] = useState(false);
+  const urgentSnoozeTimerRef = useRef(null);
+
   const chatEndRef = useRef(null);
   const drawerOpenRef = useRef(drawerOpen);
   const activeTabRef = useRef(activeTab);
@@ -298,12 +302,16 @@ export default function CabinetIntercomWidget({
       if (item.senderRole !== myRole) {
         playIntercomChime(item.priority === 'URGENT');
         if (item.kind === 'TASK') {
-          if (isSecretary) setBannerCollapsed(false);
-          const summary = [...(item.presets || []), item.message].filter(Boolean).join(' · ');
-          showToast(
-            `${item.priority === 'URGENT' ? '🔴 ' : '💉 '}${item.patientName ? `${item.patientName} : ` : ''}${summary}`,
-            item.priority === 'URGENT' ? 'rose' : 'teal'
-          );
+          if (isSecretary) {
+            setBannerCollapsed(false);
+            if (item.priority === 'URGENT') {
+              if (urgentSnoozeTimerRef.current) {
+                clearTimeout(urgentSnoozeTimerRef.current);
+                urgentSnoozeTimerRef.current = null;
+              }
+              setUrgentSnoozed(false);
+            }
+          }
         } else {
           if (!drawerOpenRef.current || activeTabRef.current !== 'CHAT') {
             setUnreadChat((c) => c + 1);
@@ -346,6 +354,50 @@ export default function CabinetIntercomWidget({
 
   const tasks = useMemo(() => items.filter((x) => x.kind === 'TASK'), [items]);
   const pendingTasks = useMemo(() => tasks.filter((x) => x.status !== 'DONE'), [tasks]);
+  const urgentPendingTasks = useMemo(
+    () => pendingTasks.filter((x) => x.priority === 'URGENT'),
+    [pendingTasks]
+  );
+  const activeUrgentTask = isSecretary && urgentPendingTasks.length > 0 ? urgentPendingTasks[0] : null;
+  const showUrgentModal = Boolean(activeUrgentTask && !urgentSnoozed);
+
+  // Re-open urgent modal every 5 seconds if snoozed while still not DONE
+  useEffect(() => {
+    if (!activeUrgentTask) {
+      setUrgentSnoozed(false);
+      if (urgentSnoozeTimerRef.current) {
+        clearTimeout(urgentSnoozeTimerRef.current);
+        urgentSnoozeTimerRef.current = null;
+      }
+      return;
+    }
+    if (urgentSnoozed) {
+      urgentSnoozeTimerRef.current = setTimeout(() => {
+        setUrgentSnoozed(false);
+        playIntercomChime(true);
+      }, 5000);
+      return () => {
+        if (urgentSnoozeTimerRef.current) {
+          clearTimeout(urgentSnoozeTimerRef.current);
+          urgentSnoozeTimerRef.current = null;
+        }
+      };
+    }
+  }, [activeUrgentTask, urgentSnoozed]);
+
+  // Lock background scroll while urgent center modal is open
+  useEffect(() => {
+    if (!showUrgentModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showUrgentModal]);
+
+  const handleSnoozeUrgent = () => {
+    setUrgentSnoozed(true);
+  };
   const chats = useMemo(
     () => [...items.filter((x) => x.kind === 'CHAT')].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
     [items]
@@ -598,8 +650,8 @@ export default function CabinetIntercomWidget({
             isAr ? 'right-4 sm:right-6 items-end' : 'left-4 sm:left-6 items-start'
           }`}
         >
-          {/* Instant Toast Notification */}
-          {toast && (
+          {/* Instant Toast Notification (Non-urgent feedback only — red urgent toast removed) */}
+          {toast && toast.tone !== 'rose' && (
             <div
               onClick={() => setDrawerOpen(true)}
               className={`pointer-events-auto cursor-pointer px-3.5 py-2.5 rounded-2xl text-white text-xs font-extrabold border shadow-xl flex items-center gap-2 max-w-xs sm:max-w-sm animate-in fade-in slide-in-from-bottom-2 ${
@@ -1429,6 +1481,118 @@ export default function CabinetIntercomWidget({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* 3. Centered Full-Screen Blurred Urgent Alert Modal (Re-appears every 5s until marked DONE) */}
+      {showUrgentModal && activeUrgentTask && (
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="fixed inset-0 z-[1100] bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div className="w-full max-w-lg rounded-[28px] overflow-hidden bg-white dark:bg-[#081326] border-2 border-rose-500 shadow-[0_32px_90px_-12px_rgba(225,29,72,0.55)] animate-in zoom-in-95 duration-200">
+            {/* Urgent Crimson Header */}
+            <div className="px-6 py-4 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
+                  <span className="absolute inset-0 rounded-2xl bg-white/30 animate-ping" />
+                  <AlertTriangle className="w-6 h-6 text-white relative z-10" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-white text-rose-700 text-[10px] font-black uppercase tracking-wider">
+                      {isAr ? 'عاجل جداً' : 'URGENT'}
+                    </span>
+                    {urgentPendingTasks.length > 1 && (
+                      <span className="px-2 py-0.5 rounded-full bg-black/25 text-white text-[10px] font-black">
+                        +{urgentPendingTasks.length - 1} {isAr ? 'أخرى' : 'autre(s)'}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black truncate mt-0.5">
+                    {isAr ? 'تعليمة عاجلة من الطبيب' : 'Consigne Urgente du Médecin'}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSnoozeUrgent}
+                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer shrink-0 transition-colors"
+                title={isAr ? 'تذكير بعد 5 ثوانٍ' : 'Rappeler dans 5 secondes'}
+                aria-label="Rappeler dans 5 secondes"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <User className="w-4 h-4 text-rose-500 shrink-0" />
+                  <span>{activeUrgentTask.patientName || (isAr ? 'تعليمة عامة' : 'Consigne générale')}</span>
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[11px] font-black tabular-nums shrink-0">
+                  {timingLabel(activeUrgentTask.timing)} · {formatTimeHM(activeUrgentTask.createdAt)}
+                </span>
+              </div>
+
+              {Array.isArray(activeUrgentTask.presets) && activeUrgentTask.presets.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeUrgentTask.presets.map((p) => (
+                    <span
+                      key={p}
+                      className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-400/40 text-xs font-black"
+                    >
+                      💉 {p}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {activeUrgentTask.message && (
+                <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug whitespace-pre-wrap break-words">
+                  {activeUrgentTask.message}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  {isAr ? 'ملاحظة / النتيجة (اختياري)' : 'Résultat / Constantes (optionnel)'}
+                </label>
+                <input
+                  type="text"
+                  value={vitalNotes[activeUrgentTask.id] ?? ''}
+                  onChange={(e) => setVitalNotes((v) => ({ ...v, [activeUrgentTask.id]: e.target.value }))}
+                  placeholder={isAr ? 'مثال: TA 13/8، تم التنفيذ...' : 'Ex: TA 13/8, injection faite...'}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/35"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={Boolean(busyIds[activeUrgentTask.id])}
+                  onClick={() => handleUpdateTaskStatus(activeUrgentTask, 'DONE')}
+                  className="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-[#00A896] hover:from-emerald-700 hover:to-[#008F80] active:scale-[0.99] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 cursor-pointer disabled:opacity-60 transition-all"
+                >
+                  {busyIds[activeUrgentTask.id] ? (
+                    <Loader2 className="w-4.5 h-4.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5" />
+                  )}
+                  <span>{isAr ? 'تم التنفيذ (تأكيد)' : 'Fait — Valider la consigne'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSnoozeUrgent}
+                  className="py-3.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                >
+                  <Clock className="w-4 h-4 text-rose-500" />
+                  <span>{isAr ? 'تذكير بعد 5 ثوانٍ' : 'Rappeler (5s)'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
