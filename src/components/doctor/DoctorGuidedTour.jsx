@@ -387,6 +387,7 @@ export default function DoctorGuidedTour({
   const steps = TOUR_DEFINITIONS[activeTab] || TOUR_DEFINITIONS.agenda;
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState(null);
+  const [isStepTransitioning, setIsStepTransitioning] = useState(false);
   const cardRef = useRef(null);
 
   // Always reset to step 0 when tab changes or when tour is newly opened
@@ -406,6 +407,40 @@ export default function DoctorGuidedTour({
     });
   };
 
+  // Measure target element with smart top-framing for tall/large zones (like Screenshot 3)
+  const measureTarget = useCallback((targetEl) => {
+    if (!targetEl) return null;
+    const rect = targetEl.getBoundingClientRect();
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const isLargeZone = rect.height > vh * 0.55;
+
+    if (isLargeZone) {
+      // Frame the first/top part cleanly within the viewport (matching Screenshot 3)
+      const clampedTop = Math.max(16, rect.top);
+      const maxVisibleHeight = Math.max(180, vh - clampedTop - 20);
+      const framedHeight = Math.min(rect.height, maxVisibleHeight);
+      return {
+        top: clampedTop,
+        left: rect.left,
+        width: rect.width,
+        height: framedHeight,
+        bottom: clampedTop + framedHeight,
+        right: rect.right,
+        isLargeZone: true
+      };
+    }
+
+    return {
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+      bottom: rect.bottom,
+      right: rect.right,
+      isLargeZone: false
+    };
+  }, []);
+
   // Find and focus the active target element with precision
   const updateTargetPosition = useCallback(() => {
     if (!isOpen) {
@@ -421,32 +456,36 @@ export default function DoctorGuidedTour({
 
     const targetEl = document.querySelector(`[data-tour="${currentStep.target}"]`);
     if (targetEl) {
-      // Smooth scroll target into center view
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const rawRect = targetEl.getBoundingClientRect();
+      const isLargeZone = rawRect.height > vh * 0.55;
 
-      // Apply zoom & pop-out highlight (DO NOT BLUR, elevate and scale)
+      // Smoothly transition frame between steps
+      setIsStepTransitioning(true);
+
+      if (isLargeZone) {
+        // Large zone: scroll cleanly to its TOP (first part), leaving space for top bar & "Zone Ciblée" badge
+        const docTop = rawRect.top + window.scrollY;
+        const targetScrollY = Math.max(0, docTop - 24);
+        window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
+      } else {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+
       targetEl.classList.add('sahatn-tour-zoom-highlight');
-
-      // Measure exact viewport coordinates (without scroll offsets for fixed positioning)
-      const rect = targetEl.getBoundingClientRect();
-      setTargetRect({
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        height: rect.height,
-        bottom: rect.bottom,
-        right: rect.right
-      });
+      setTargetRect(measureTarget(targetEl));
     } else {
       setTargetRect(null);
     }
-  }, [isOpen, currentStepIndex, steps]);
+  }, [isOpen, currentStepIndex, steps, measureTarget]);
 
-  // Continuously track position on scroll and resize using requestAnimationFrame for zero-lag precision
+  // Continuously track position on scroll and resize using requestAnimationFrame for pixel-perfect alignment
   useEffect(() => {
     if (!isOpen) return;
 
     let rafId = null;
+    let followRafId = null;
+
     const handleUpdate = () => {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
@@ -454,45 +493,52 @@ export default function DoctorGuidedTour({
         if (!currentStep) return;
         const targetEl = document.querySelector(`[data-tour="${currentStep.target}"]`);
         if (targetEl) {
-          const rect = targetEl.getBoundingClientRect();
-          setTargetRect({
-            top: rect.top,
-            left: rect.left,
-            width: rect.width,
-            height: rect.height,
-            bottom: rect.bottom,
-            right: rect.right
-          });
+          setTargetRect(measureTarget(targetEl));
         }
       });
     };
 
-    // Initial updates to let DOM render and stabilize
-    const initialTimer = setTimeout(updateTargetPosition, 160);
-    const secondaryTimer = setTimeout(handleUpdate, 320);
+    // Start focus immediately, then smoothly follow scroll for 1.1s so the frame locks pixel-perfectly
+    const initialTimer = setTimeout(() => {
+      updateTargetPosition();
+      const startTime = performance.now();
+      const follow = (now) => {
+        const currentStep = steps[currentStepIndex];
+        if (currentStep) {
+          const el = document.querySelector(`[data-tour="${currentStep.target}"]`);
+          if (el) setTargetRect(measureTarget(el));
+        }
+        if (now - startTime < 1100) {
+          followRafId = requestAnimationFrame(follow);
+        } else {
+          setIsStepTransitioning(false);
+        }
+      };
+      followRafId = requestAnimationFrame(follow);
+    }, 60);
 
-    // Continuous tracking during smooth scroll animation
-    let count = 0;
-    const scrollFollowInterval = setInterval(() => {
+    const transitionEndTimer = setTimeout(() => {
+      setIsStepTransitioning(false);
+    }, 420);
+
+    const onScrollOrResize = () => {
+      setIsStepTransitioning(false);
       handleUpdate();
-      count++;
-      if (count > 25) clearInterval(scrollFollowInterval);
-    }, 30);
+    };
 
-    // Capture scrolling on window AND any scrollable sub-container
-    window.addEventListener('scroll', handleUpdate, { capture: true, passive: true });
-    window.addEventListener('resize', handleUpdate, { passive: true });
+    window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
 
     return () => {
       clearTimeout(initialTimer);
-      clearTimeout(secondaryTimer);
-      clearInterval(scrollFollowInterval);
-      window.removeEventListener('scroll', handleUpdate, { capture: true });
-      window.removeEventListener('resize', handleUpdate);
+      clearTimeout(transitionEndTimer);
+      if (followRafId) cancelAnimationFrame(followRafId);
       if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true });
+      window.removeEventListener('resize', onScrollOrResize);
       removeHighlightClass();
     };
-  }, [isOpen, currentStepIndex, steps, updateTargetPosition]);
+  }, [isOpen, currentStepIndex, steps, updateTargetPosition, measureTarget]);
 
   if (!isOpen) return null;
 
@@ -537,24 +583,38 @@ export default function DoctorGuidedTour({
   // Padding around target element for clear framing
   const pad = 10;
 
-  // Smart placement for tooltip card: avoid obscuring the target element
-  const isTargetInUpperHalf = targetRect ? targetRect.top < (typeof window !== 'undefined' ? window.innerHeight / 2 : 400) : false;
+  // Smart placement for tooltip card: always bottom when framing a large zone or upper-half target
+  const isTargetInUpperHalf = targetRect
+    ? (targetRect.isLargeZone || targetRect.top < (typeof window !== 'undefined' ? window.innerHeight / 2 : 400))
+    : false;
+
+  const frameTransition = isStepTransitioning
+    ? 'top 340ms cubic-bezier(0.22, 1, 0.36, 1), left 340ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms cubic-bezier(0.22, 1, 0.36, 1)'
+    : 'none';
 
   const modalContent = (
     <div className="fixed inset-0 z-[99998] pointer-events-none select-none">
       {/* 
-        ════════ INLINE CSS FOR ZOOM & CRISP HIGHLIGHT ════════ 
-        Elevates and slightly zooms the target element without ANY blur!
+        ════════ INLINE CSS FOR CRISP HIGHLIGHT & BREATHING GLOW ════════ 
+        Elevates the target cleanly without coordinate-shifting scale jumps!
       */}
       <style>{`
         .sahatn-tour-zoom-highlight {
           position: relative !important;
           z-index: 99997 !important;
-          transform: scale(1.018) !important;
-          transform-origin: center center !important;
-          transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease !important;
           filter: none !important;
           backdrop-filter: none !important;
+        }
+        @keyframes sahatn-tour-glow {
+          0%, 100% {
+            box-shadow: 0 0 22px 3px rgba(0, 168, 150, 0.62), inset 0 0 12px rgba(0, 168, 150, 0.12);
+          }
+          50% {
+            box-shadow: 0 0 34px 6px rgba(20, 184, 166, 0.88), inset 0 0 18px rgba(20, 184, 166, 0.22);
+          }
+        }
+        .sahatn-tour-frame-glow {
+          animation: sahatn-tour-glow 2.2s ease-in-out infinite;
         }
       `}</style>
 
@@ -604,18 +664,18 @@ export default function DoctorGuidedTour({
         <div
           style={{
             position: 'fixed',
-            top: targetRect.top - pad,
-            left: targetRect.left - pad,
+            top: Math.max(6, targetRect.top - pad),
+            left: Math.max(6, targetRect.left - pad),
             width: targetRect.width + pad * 2,
             height: targetRect.height + pad * 2,
             borderRadius: '1.25rem',
             border: '3px solid #00A896',
-            boxShadow: '0 0 28px 4px rgba(0, 168, 150, 0.75), inset 0 0 16px rgba(0, 168, 150, 0.15)',
             pointerEvents: 'none',
             zIndex: 99999,
-            transition: 'top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease'
+            transition: frameTransition,
+            willChange: 'top, left, width, height'
           }}
-          className="animate-pulse"
+          className="sahatn-tour-frame-glow"
         >
           {/* Precision Corner Brackets */}
           <div className="absolute -top-1.5 -left-1.5 w-4 h-4 border-t-3 border-l-3 border-teal-300 rounded-tl-lg" />
