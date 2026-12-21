@@ -115,7 +115,7 @@ export default function DoctorWhatsappTab({
 
   // Patients directory state
   const [patientList, setPatientList] = useState([]);
-  const [selectedPatientKey, setSelectedPatientKey] = useState(() => (isDemo ? 'fatma' : 'custom'));
+  const [selectedPatientKey, setSelectedPatientKey] = useState('custom');
   const [customName, setCustomName] = useState('');
   const [customPhone, setCustomPhone] = useState('+216 ');
 
