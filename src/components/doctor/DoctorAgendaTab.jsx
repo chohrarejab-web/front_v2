@@ -2007,7 +2007,7 @@ export default function DoctorAgendaTab({
   // Valid upcoming appointments across all dates for this doctor (strictly future or ongoing, non-expired, open days only)
   const validUpcomingAppointments = useMemo(() => {
     return (allDoctorAppointments || []).filter(a => {
-      if (a.status === 'CANCELLED' || a.status === 'COMPLETED' || a.status === 'ARCHIVED' || a.status === 'BLOCKED') {
+      if (a.status === 'CANCELLED' || a.status === 'ANNULE' || a.status === 'COMPLETED' || a.status === 'TERMINE' || a.status === 'ARCHIVED' || a.status === 'BLOCKED') {
         return false;
       }
       const targetDate = parseAppointmentToDate(a);
@@ -2034,7 +2034,7 @@ export default function DoctorAgendaTab({
   const daysWithAppointments = useMemo(() => {
     const map = {};
     combinedAllAppointments.forEach(apt => {
-      if (apt.status !== 'CANCELLED' && apt.status !== 'BLOCKED' && !isAppointmentExpired(apt)) {
+      if (apt.status !== 'CANCELLED' && apt.status !== 'ANNULE' && apt.status !== 'BLOCKED' && !isAppointmentExpired(apt)) {
         const targetDate = parseAppointmentToDate(apt);
         const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
         if (iso && !isDateClosedInSchedule(targetDate, iso)) {
@@ -2058,7 +2058,7 @@ export default function DoctorAgendaTab({
     const map = {};
     const todayIso = getISODate(new Date());
     combinedAllAppointments.forEach(apt => {
-      if (apt.status !== 'CANCELLED' && apt.status !== 'BLOCKED') {
+      if (apt.status !== 'CANCELLED' && apt.status !== 'ANNULE' && apt.status !== 'BLOCKED') {
         const targetDate = parseAppointmentToDate(apt);
         const iso = apt.dateIso || (targetDate ? getISODate(targetDate) : null);
         if (iso && iso < todayIso && !isDateClosedInSchedule(targetDate, iso)) {

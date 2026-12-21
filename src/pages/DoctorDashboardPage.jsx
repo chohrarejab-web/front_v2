@@ -629,7 +629,7 @@ export default function DoctorDashboardPage() {
 
   const confirmedCount = useMemo(() => {
     return (appointments || []).filter(
-      (a) => a && a.status !== 'CANCELLED' && a.status !== 'BLOCKED'
+      (a) => a && a.status !== 'CANCELLED' && a.status !== 'ANNULE' && a.status !== 'BLOCKED'
     ).length;
   }, [appointments]);
 
