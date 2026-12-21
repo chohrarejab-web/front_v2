@@ -599,59 +599,84 @@ export default function CabinetSecretarySection({ doctorId }) {
         )}
       </div>
 
-      {/* Fixed Floating Success / Error Alert Toast (always visible regardless of scroll) */}
+      {/* Fixed Floating Success / Error Alert Toast — Smooth Slide Right-to-Left */}
       {feedback && typeof document !== 'undefined' && createPortal(
-        <div
-          key={feedback.ts || feedback.text}
-          dir={isAr ? 'rtl' : 'ltr'}
-          className="fixed top-5 right-5 rtl:right-auto rtl:left-5 z-[1200] max-w-sm w-[calc(100vw-2.5rem)] animate-in fade-in slide-in-from-top-3 duration-200"
-        >
+        <>
+          <style>{`
+            @keyframes sahatn-toast-slide-rtl {
+              0% { opacity: 0; transform: translateX(115%); }
+              100% { opacity: 1; transform: translateX(0); }
+            }
+            @keyframes sahatn-toast-progress {
+              0% { transform: scaleX(1); }
+              100% { transform: scaleX(0); }
+            }
+            .sahatn-toast-slide-in {
+              animation: sahatn-toast-slide-rtl 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+              will-change: transform, opacity;
+            }
+            .sahatn-toast-bar {
+              transform-origin: left center;
+              animation: sahatn-toast-progress 4500ms linear forwards;
+            }
+          `}</style>
           <div
-            className={`p-4 rounded-2xl shadow-[0_20px_50px_-12px_rgba(0,0,0,0.28)] border-2 backdrop-blur-xl flex items-start gap-3 ${
-              feedback.type === 'success'
-                ? 'bg-white/95 dark:bg-[#081326]/95 border-emerald-500/80 text-slate-900 dark:text-white'
-                : 'bg-white/95 dark:bg-[#081326]/95 border-rose-500/80 text-slate-900 dark:text-white'
-            }`}
+            key={feedback.ts || feedback.text}
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="fixed top-5 right-5 z-[1200] max-w-sm w-[calc(100vw-2.5rem)] sahatn-toast-slide-in"
           >
             <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              className={`relative overflow-hidden p-4 rounded-2xl shadow-[0_20px_50px_-12px_rgba(0,0,0,0.28)] border-2 backdrop-blur-xl flex items-start gap-3 ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
-                  : 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
+                  ? 'bg-white/95 dark:bg-[#081326]/95 border-emerald-500/80 text-slate-900 dark:text-white'
+                  : 'bg-white/95 dark:bg-[#081326]/95 border-rose-500/80 text-slate-900 dark:text-white'
               }`}
             >
-              {feedback.type === 'success' ? (
-                <CheckCircle className="w-5 h-5" />
-              ) : (
-                <AlertCircle className="w-5 h-5" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1 pt-0.5">
               <div
-                className={`text-xs font-black uppercase tracking-wider ${
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                   feedback.type === 'success'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                    : 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
                 }`}
               >
-                {feedback.type === 'success'
-                  ? (isAr ? 'تم بنجاح' : 'Succès')
-                  : (isAr ? 'تنبيه' : 'Erreur')}
+                {feedback.type === 'success' ? (
+                  <CheckCircle className="w-5 h-5" />
+                ) : (
+                  <AlertCircle className="w-5 h-5" />
+                )}
               </div>
-              <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 leading-snug mt-0.5">
-                {feedback.text}
-              </p>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <div
+                  className={`text-xs font-black uppercase tracking-wider ${
+                    feedback.type === 'success'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {feedback.type === 'success'
+                    ? (isAr ? 'تم بنجاح' : 'Succès')
+                    : (isAr ? 'تنبيه' : 'Erreur')}
+                </div>
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 leading-snug mt-0.5">
+                  {feedback.text}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0 transition-colors"
+                aria-label="Fermer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div
+                className={`absolute bottom-0 left-0 right-0 h-1 sahatn-toast-bar ${
+                  feedback.type === 'success' ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}
+              />
             </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0 transition-colors"
-              aria-label="Fermer"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
-        </div>,
+        </>,
         document.body
       )}
 
