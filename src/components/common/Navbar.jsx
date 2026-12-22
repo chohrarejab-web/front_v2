@@ -104,7 +104,10 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
         {/* Brand Logo */}
         <Link to="/" className="flex items-center gap-2 group shrink-0">
           <img
-            src="/images/logo.png"
+            src="/images/logo.avif"
+            width="40"
+            height="40"
+            decoding="async"
             alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'}
             className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105 duration-300 bg-white/95 p-0.5"
           />
@@ -504,7 +507,7 @@ export default function Navbar({ onOpenLogin, onOpenSignup }) {
               className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-teal-500/10 dark:bg-slate-800/50"
             >
               <Link to="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
-                <img src="/images/logo.png" alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'} className="w-8 h-8 rounded-xl object-contain bg-white p-0.5 shadow-xs" />
+                <img src="/images/logo.avif" width="32" height="32" loading="lazy" decoding="async" alt={lang === 'ar' ? 'موعدي' : 'Maw3idi'} className="w-8 h-8 rounded-xl object-contain bg-white p-0.5 shadow-xs" />
                 <span className="text-xl font-black text-teal-600 dark:text-teal-400">
                   {lang === 'ar' ? 'موعدي' : 'Maw3idi'}
                 </span>

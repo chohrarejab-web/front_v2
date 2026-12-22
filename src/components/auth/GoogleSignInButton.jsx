@@ -79,9 +79,34 @@ export default function GoogleSignInButton({
     return () => { isMounted = false; };
   }, []);
 
+  const [gsiReady, setGsiReady] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.google?.accounts?.id)
+  );
+
+  // Lazy-load Google Identity Services script only when GoogleSignInButton is actually mounted
+  useEffect(() => {
+    if (typeof window === 'undefined' || isFlutterNativeGoogle || isRawIp) return;
+    if (window.google?.accounts?.id) {
+      setGsiReady(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      const onLoad = () => setGsiReady(true);
+      existing.addEventListener('load', onLoad, { once: true });
+      return () => existing.removeEventListener('load', onLoad);
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => setGsiReady(true);
+    document.head.appendChild(script);
+  }, [isFlutterNativeGoogle, isRawIp]);
+
   // Initialize GIS ID service if client ID is ready and NOT on raw IP
   useEffect(() => {
-    if (isConfigured && !isRawIp && window.google?.accounts?.id) {
+    if (isConfigured && !isRawIp && gsiReady && window.google?.accounts?.id) {
       try {
         window.google.accounts.id.initialize({
           client_id: effectiveClientId,
@@ -110,7 +135,7 @@ export default function GoogleSignInButton({
         console.warn('[Google GIS ID] Init warning:', e);
       }
     }
-  }, [isConfigured, effectiveClientId, targetRole, isRawIp]);
+  }, [isConfigured, effectiveClientId, targetRole, isRawIp, gsiReady]);
 
   // Trigger REAL Google OAuth 2.0 popup
   const launchRealGooglePopup = (clientIdToUse) => {

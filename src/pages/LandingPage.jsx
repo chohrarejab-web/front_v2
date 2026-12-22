@@ -398,6 +398,8 @@ export default function LandingPage({ onOpenLogin }) {
                 <div className="absolute w-[68%] h-[68%] rounded-full bg-[#00b4b6] overflow-hidden flex items-center justify-center shadow-2xl border-4 border-white">
                   <img
                     src="/images/landing_hero_doctor.avif"
+                    width="272"
+                    height="272"
                     alt={isAr ? 'طبيب ممارس Maw3idi' : 'Médecin Praticien Maw3idi'}
                     fetchPriority="high"
                     decoding="async"
@@ -419,7 +421,7 @@ export default function LandingPage({ onOpenLogin }) {
               {/* 1. Choisir un médecin */}
               <div id="landing-col-doctor" className="lg:col-span-2 flex items-center gap-3 px-2 border-b sm:border-b-0 sm:border-e border-slate-100 dark:border-slate-800 pb-3 sm:pb-0 relative text-start">
                 <div className="w-10 h-10 rounded-full bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-[#00b4b6] shrink-0">
-                  <img src="/images/doctor.png" alt="" className="w-10 h-10 object-contain" />
+                  <img src="/images/doctor.avif" width="40" height="40" decoding="async" alt="" className="w-10 h-10 object-contain" />
                 </div>
                 <div className="w-full relative">
                   <label
@@ -593,7 +595,7 @@ export default function LandingPage({ onOpenLogin }) {
               {/* 2. Choisir une spécialité */}
               <div id="landing-col-specialty" className="lg:col-span-2 flex items-center gap-3 px-2 border-b md:border-b-0 md:border-e border-slate-100 dark:border-slate-800 pb-3 md:pb-0 relative text-start">
                 <div className="w-10 h-10 rounded-full bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-[#00b4b6] shrink-0">
-                  <img src="/images/first-aid-kit.png" alt="" className="w-10 h-10 object-contain" />
+                  <img src="/images/first-aid-kit.avif" width="40" height="40" decoding="async" alt="" className="w-10 h-10 object-contain" />
                 </div>
                 <div className="w-full relative">
                   <label
@@ -675,7 +677,7 @@ export default function LandingPage({ onOpenLogin }) {
               {/* 3. Choisir un gouvernorat */}
               <div id="landing-col-governorate" className="lg:col-span-2 flex items-center gap-3 px-2 border-b md:border-b-0 md:border-e border-slate-100 dark:border-slate-800 pb-3 md:pb-0 relative text-start">
                 <div className="w-10 h-10 rounded-full bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-[#00b4b6] shrink-0">
-                  <img src="/images/gps.png" alt="" className="w-10 h-10 object-contain" />
+                  <img src="/images/gps.avif" width="40" height="40" decoding="async" alt="" className="w-10 h-10 object-contain" />
                 </div>
                 <div className="w-full relative">
                   <label
@@ -744,7 +746,11 @@ export default function LandingPage({ onOpenLogin }) {
                             >
                               <div className="w-6 h-6 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
                                 <img
-                                  src="/images/gps.png"
+                                  src="/images/gps.avif"
+                                  width="16"
+                                  height="16"
+                                  loading="lazy"
+                                  decoding="async"
                                   alt="Gouvernorat"
                                   className="w-4 h-4 object-contain"
                                 />
@@ -762,7 +768,7 @@ export default function LandingPage({ onOpenLogin }) {
               {/* 4. Choisir une localité */}
               <div id="landing-col-locality" className="lg:col-span-2 flex items-center gap-3 px-2 pb-3 md:pb-0 relative text-start">
                 <div className="w-10 h-10 rounded-full bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-[#00b4b6] shrink-0">
-                  <img src="/images/flag.png" alt="" className="w-10 h-10 object-contain" />
+                  <img src="/images/flag.avif" width="40" height="40" decoding="async" alt="" className="w-10 h-10 object-contain" />
                 </div>
                 <div className="w-full relative">
                   <label
@@ -831,7 +837,11 @@ export default function LandingPage({ onOpenLogin }) {
                           >
                             <div className="w-6 h-6 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
                               <img
-                                src="/images/flag.png"
+                                src="/images/flag.avif"
+                                width="16"
+                                height="16"
+                                loading="lazy"
+                                decoding="async"
                                 alt="Localité"
                                 className="w-4 h-4 object-contain"
                               />
@@ -981,6 +991,8 @@ export default function LandingPage({ onOpenLogin }) {
             <div className="lg:col-span-5 reveal-scroll-left flex justify-center">
               <img
                 src="/images/how_it_works_user.avif"
+                width="420"
+                height="420"
                 alt={isAr ? 'كيف يعمل Maw3idi' : 'Comment fonctionne Maw3idi'}
                 loading="lazy"
                 decoding="async"
@@ -1095,7 +1107,9 @@ export default function LandingPage({ onOpenLogin }) {
               {/* Stat 1 */}
               <div className="p-2 sm:p-3 flex items-center justify-center gap-3 group hover:scale-[1.02] transition-transform">
                 <img
-                  src="/images/medical-team.png"
+                  src="/images/medical-team.avif"
+                  width="48"
+                  height="48"
                   loading="lazy"
                   decoding="async"
                   className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 group-hover:scale-110 transition-transform duration-300"
@@ -1115,7 +1129,9 @@ export default function LandingPage({ onOpenLogin }) {
               {/* Stat 2 */}
               <div className="p-2 sm:p-3 flex items-center justify-center gap-3 group hover:scale-[1.02] transition-transform pt-4 md:pt-2">
                 <img
-                  src="/images/rdv.png"
+                  src="/images/rdv.avif"
+                  width="48"
+                  height="48"
                   loading="lazy"
                   decoding="async"
                   className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 group-hover:scale-110 transition-transform duration-300"
@@ -1135,7 +1151,9 @@ export default function LandingPage({ onOpenLogin }) {
               {/* Stat 3 */}
               <div className="p-2 sm:p-3 flex items-center justify-center gap-3 group hover:scale-[1.02] transition-transform">
                 <img
-                  src="/images/clock.png"
+                  src="/images/clock.avif"
+                  width="48"
+                  height="48"
                   loading="lazy"
                   decoding="async"
                   className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 group-hover:scale-110 transition-transform duration-300"
@@ -1155,7 +1173,9 @@ export default function LandingPage({ onOpenLogin }) {
               {/* Stat 4 */}
               <div className="p-2 sm:p-3 flex items-center justify-center gap-3 group hover:scale-[1.02] transition-transform pt-4 md:pt-2">
                 <img
-                  src="/images/rating.png"
+                  src="/images/rating.avif"
+                  width="48"
+                  height="48"
                   loading="lazy"
                   decoding="async"
                   className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 group-hover:scale-110 transition-transform duration-300"
@@ -1235,6 +1255,8 @@ export default function LandingPage({ onOpenLogin }) {
               <div className="w-64 h-64 sm:w-72 sm:h-72 rounded-[40px] bg-[#00b4b6] p-2 shadow-2xl rotate-3 hover:rotate-0 transition-transform duration-500 overflow-hidden">
                 <img
                   src="/images/default-doctor-avatar.svg"
+                  width="320"
+                  height="320"
                   alt={isAr ? 'فضاء الممارس Maw3idi' : 'Espace Soignant Maw3idi'}
                   loading="lazy"
                   decoding="async"
