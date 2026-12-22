@@ -305,6 +305,106 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [expandedActRows, setExpandedActRows] = useState({});
 
+  // Partial payment / Solde settlement modal state
+  const [settleModalRow, setSettleModalRow] = useState(null);
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleMode, setSettleMode] = useState('Espèces');
+  const [settleNote, setSettleNote] = useState('');
+  const [settleSubmitting, setSettleSubmitting] = useState(false);
+
+  const openSettleModal = (row) => {
+    const tot = Number(row?.total) || 0;
+    const paid = row?.amountPaid !== undefined && row?.amountPaid !== null
+      ? Number(row.amountPaid)
+      : (String(row?.statut || '').toLowerCase().includes('impay') || row?.mode === 'Impayé' ? 0 : tot);
+    const rem = row?.remainingAmount !== undefined && row?.remainingAmount !== null
+      ? Number(row.remainingAmount)
+      : Math.max(0, Math.round((tot - paid) * 100) / 100);
+    setSettleModalRow(row);
+    setSettleAmount(String(rem > 0 ? rem : tot));
+    setSettleMode('Espèces');
+    setSettleNote('');
+  };
+
+  const handleConfirmSettle = async (e) => {
+    e.preventDefault();
+    if (!settleModalRow || settleSubmitting) return;
+    const tot = Number(settleModalRow.total) || 0;
+    const prevPaid = settleModalRow.amountPaid !== undefined && settleModalRow.amountPaid !== null
+      ? Number(settleModalRow.amountPaid)
+      : (String(settleModalRow.statut || '').toLowerCase().includes('impay') || settleModalRow.mode === 'Impayé' ? 0 : tot);
+    const prevRem = Math.max(0, Math.round((tot - prevPaid) * 100) / 100);
+    const rawVal = Number(settleAmount);
+    if (!Number.isFinite(rawVal) || rawVal <= 0) return;
+    const cleanAdd = prevRem > 0 ? Math.min(prevRem, Math.round(rawVal * 100) / 100) : Math.round(rawVal * 100) / 100;
+
+    setSettleSubmitting(true);
+    try {
+      const targetAptId = settleModalRow.appointmentId || settleModalRow.id;
+      let serverHistory = null;
+      let serverNewPaid = Math.round((prevPaid + cleanAdd) * 100) / 100;
+      let serverNewRem = Math.max(0, Math.round((tot - serverNewPaid) * 100) / 100);
+      let serverStatus = serverNewRem <= 0 ? 'PAID' : 'PARTIAL';
+      const collectorLabel = user?.name || doctorName || 'Secrétariat';
+
+      if (targetAptId && !String(targetAptId).startsWith('REC-')) {
+        try {
+          const res = await api.addAppointmentPayment(targetAptId, {
+            amount: cleanAdd,
+            paymentMode: settleMode,
+            note: settleNote
+          });
+          if (res?.data?.appointment) {
+            serverNewPaid = Number(res.data.appointment.amountPaid ?? serverNewPaid);
+            serverNewRem = Number(res.data.appointment.remainingAmount ?? serverNewRem);
+            serverStatus = res.data.appointment.paymentStatus || serverStatus;
+            if (Array.isArray(res.data.appointment.paymentHistory)) {
+              serverHistory = res.data.appointment.paymentHistory;
+            }
+          }
+        } catch (err) {
+          console.warn('Settle payment API note:', err?.message || err);
+        }
+      }
+
+      const fallbackInstallment = {
+        id: `pay-${Date.now()}`,
+        amount: cleanAdd,
+        paymentMode: settleMode,
+        receivedByName: collectorLabel,
+        note: settleNote || (serverNewRem <= 0 ? 'Solde final réglé' : `Versement partiel`),
+        createdAt: new Date().toISOString()
+      };
+      const prevHist = Array.isArray(settleModalRow.paymentHistory) ? settleModalRow.paymentHistory : [];
+      const nextHist = serverHistory || [...prevHist, fallbackInstallment];
+      const nextStatut = serverStatus === 'PAID' ? 'Réglé' : 'Partiel';
+
+      const updatedEnc = encaissements.map((r) => {
+        if (String(r.id) !== String(settleModalRow.id)) return r;
+        return {
+          ...r,
+          amountPaid: serverNewPaid,
+          remainingAmount: serverNewRem,
+          paymentStatus: serverStatus,
+          paymentHistory: nextHist,
+          mode: settleMode,
+          statut: nextStatut,
+          collectedBy: collectorLabel,
+          validatedBy: collectorLabel
+        };
+      });
+      setEncaissements(updatedEnc);
+      try {
+        localStorage.setItem(`sahatn_encaissements_${doctorId || 'doc-1'}`, JSON.stringify(updatedEnc));
+      } catch {}
+
+      setSettleModalRow(null);
+      syncCompletedSessions();
+    } finally {
+      setSettleSubmitting(false);
+    }
+  };
+
   const toggleExpandActs = (rowId) => {
     setExpandedActRows((prev) => ({ ...prev, [rowId]: !prev[rowId] }));
   };
@@ -473,7 +573,15 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           ? Number(chk.baseFee)
           : Math.max(0, chkTotal - chkExtraSum);
         const chkMode = chk.paymentMode || 'Espèces';
-        const chkUnpaid = chkMode === 'Impayé';
+        const chkPaid = chk.amountPaid !== undefined && chk.amountPaid !== null
+          ? Number(chk.amountPaid)
+          : (chkMode === 'Impayé' ? 0 : chkTotal);
+        const chkRem = chk.remainingAmount !== undefined && chk.remainingAmount !== null
+          ? Number(chk.remainingAmount)
+          : Math.max(0, Math.round((chkTotal - chkPaid) * 100) / 100);
+        const chkPayStatus = chk.paymentStatus || (chkMode === 'Impayé' || (chkTotal > 0 && chkPaid <= 0) ? 'UNPAID' : (chkRem > 0 ? 'PARTIAL' : 'PAID'));
+        const chkUnpaid = chkPayStatus === 'UNPAID';
+        const chkPartial = chkPayStatus === 'PARTIAL';
         const chkDateStr = new Date(chk.collectedAt || chk.createdAt || Date.now()).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
         const chkPatNorm = String(chk.patientName || '').trim().toLowerCase();
         const matchIdx = baseList.findIndex((s) =>
@@ -493,10 +601,13 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             total: chkTotal,
             partPatient: chkTotal,
             partCnam: Number(chk.partCnam ?? prev.partCnam ?? 0),
+            amountPaid: chkPaid,
+            remainingAmount: chkRem,
+            paymentDueDate: chk.paymentDueDate || prev.paymentDueDate || null,
             mode: chkMode,
-            paid: !chkUnpaid,
-            paymentStatus: chkUnpaid ? 'UNPAID' : 'PAID',
-            statut: chkUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
+            paid: chkPayStatus === 'PAID',
+            paymentStatus: chkPayStatus,
+            statut: chkUnpaid ? 'Terminée (Impayé)' : (chkPartial ? `Paiement Partiel (${chkPaid}/${chkTotal} TND)` : 'Terminée & Réglée'),
             collectedBy: resolvedCollector,
             validatedBy: resolvedCollector,
             completedAt: chk.collectedAt || prev.completedAt
@@ -529,11 +640,14 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             partPatient: chkTotal,
             partCnam: Number(chk.partCnam ?? 0),
             total: chkTotal,
+            amountPaid: chkPaid,
+            remainingAmount: chkRem,
+            paymentDueDate: chk.paymentDueDate || null,
             cnam: Number(chk.partCnam ?? 0) > 0,
             cnamFiliere: Number(chk.partCnam ?? 0) > 0 ? 'Filière Privée' : 'Secteur Libre',
-            paymentStatus: chkUnpaid ? 'UNPAID' : 'PAID',
-            paid: !chkUnpaid,
-            statut: chkUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
+            paymentStatus: chkPayStatus,
+            paid: chkPayStatus === 'PAID',
+            statut: chkUnpaid ? 'Terminée (Impayé)' : (chkPartial ? `Paiement Partiel (${chkPaid}/${chkTotal} TND)` : 'Terminée & Réglée'),
             source: 'checkout'
           });
         }
@@ -572,7 +686,18 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           // En Tunisie, le patient règle 100% des honoraires au cabinet (remboursé ensuite par la CNAM)
           const resolvedPartPatient = resolvedTotal;
           const resolvedMode = apt.mode || bd.mode || 'Espèces';
-          const isUnpaid = apt.paymentStatus === 'UNPAID' || bd.paymentStatus === 'UNPAID' || resolvedMode === 'Impayé';
+          const resolvedPayStatus = apt.paymentStatus || bd.paymentStatus || (resolvedMode === 'Impayé' ? 'UNPAID' : 'PAID');
+          const isUnpaid = resolvedPayStatus === 'UNPAID' || resolvedMode === 'Impayé';
+          const isPartial = resolvedPayStatus === 'PARTIAL';
+          const resolvedAmountPaid = apt.amountPaid !== undefined && apt.amountPaid !== null
+            ? Number(apt.amountPaid)
+            : (bd.amountPaid !== undefined && bd.amountPaid !== null ? Number(bd.amountPaid) : (isUnpaid ? 0 : resolvedTotal));
+          const resolvedRemaining = apt.remainingAmount !== undefined && apt.remainingAmount !== null
+            ? Number(apt.remainingAmount)
+            : (bd.remainingAmount !== undefined && bd.remainingAmount !== null ? Number(bd.remainingAmount) : Math.max(0, Math.round((resolvedTotal - resolvedAmountPaid) * 100) / 100));
+          const resolvedHistory = Array.isArray(apt.paymentHistory)
+            ? apt.paymentHistory
+            : (Array.isArray(bd.paymentHistory) ? bd.paymentHistory : []);
 
           const resolvedExtraActs = Array.isArray(apt.extraActs)
             ? apt.extraActs
@@ -608,10 +733,14 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             partPatient: resolvedPartPatient,
             partCnam: resolvedPartCnam,
             total: resolvedTotal,
+            amountPaid: resolvedAmountPaid,
+            remainingAmount: resolvedRemaining,
+            paymentDueDate: apt.paymentDueDate || bd.paymentDueDate || null,
+            paymentHistory: resolvedHistory,
             cnam: resolvedCnam,
             cnamFiliere: resolvedCnam ? (apt.cnamFiliere || 'Filière Privée') : 'Secteur Libre',
-            paymentStatus: isUnpaid ? 'UNPAID' : 'PAID',
-            statut: apt.statut || bd.statut || (isUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée'),
+            paymentStatus: resolvedPayStatus,
+            statut: apt.statut || bd.statut || (isUnpaid ? 'Terminée (Impayé)' : (isPartial ? `Paiement Partiel (${resolvedAmountPaid}/${resolvedTotal} TND)` : 'Terminée & Réglée')),
             source: 'appointment'
           });
         }
@@ -758,13 +887,19 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             partPatient: Number(sess.total ?? sess.partPatient ?? 0),
             partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : 0,
             total: sessTotal,
+            amountPaid: sess.amountPaid !== undefined && sess.amountPaid !== null ? Number(sess.amountPaid) : (isUnpaid ? 0 : sessTotal),
+            remainingAmount: sess.remainingAmount !== undefined && sess.remainingAmount !== null ? Number(sess.remainingAmount) : (isUnpaid ? sessTotal : 0),
+            paymentStatus: sess.paymentStatus || (isUnpaid ? 'UNPAID' : 'PAID'),
+            paymentDueDate: sess.paymentDueDate || null,
+            paymentHistory: Array.isArray(sess.paymentHistory) ? sess.paymentHistory : [],
+            appointmentId: sess.appointmentId || null,
             collectedBy: sess.collectedBy || sess.secretaryName || sess.validatedBy || '',
             validatedBy: sess.validatedBy || '',
-            statut: isUnpaid ? 'Impayé' : 'Réglé'
+            statut: isUnpaid ? 'Impayé' : (sess.paymentStatus === 'PARTIAL' ? 'Partiel' : 'Réglé')
           });
         } else {
           const prev = curEnc[existingIdx];
-          const prevIsPending = prev.mode === 'En attente Secrétariat' || prev.statut === 'Impayé';
+          const prevIsPending = prev.mode === 'En attente Secrétariat' || prev.statut === 'Impayé' || prev.statut === 'Partiel' || prev.paymentStatus === 'PARTIAL';
           const sessIsSettled = !isUnpaid && sess.mode && sess.mode !== 'En attente Secrétariat';
           const prevActsLen = Array.isArray(prev.extraActs) ? prev.extraActs.length : 0;
           const prevCol = String(prev.collectedBy || prev.validatedBy || '').trim();
@@ -775,17 +910,23 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             n === 'Praticien' ||
             (doctorName && n.toLowerCase() === String(doctorName).trim().toLowerCase());
           const hasBetterCollector = Boolean(sessCol && sessCol !== prevCol && (isGenericOrDoc(prevCol) || !prev.collectedBy));
+          const sessPaid = sess.amountPaid !== undefined && sess.amountPaid !== null ? Number(sess.amountPaid) : (isUnpaid ? 0 : sessTotal);
+          const sessRem = sess.remainingAmount !== undefined && sess.remainingAmount !== null ? Number(sess.remainingAmount) : Math.max(0, Math.round((sessTotal - sessPaid) * 100) / 100);
+          const hasPaymentUpgrade = sess.amountPaid !== undefined && Number(sess.amountPaid) !== Number(prev.amountPaid ?? -1);
           const shouldUpgrade =
             (prevIsPending && sessIsSettled) ||
             (sessExtraActs.length > prevActsLen) ||
             (prev.baseFee === undefined && sessBaseFee !== undefined) ||
-            hasBetterCollector;
+            hasBetterCollector ||
+            hasPaymentUpgrade;
           if (shouldUpgrade) {
             const nextCollector = hasBetterCollector
               ? sessCol
               : (sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.collectedBy) : (prev.collectedBy || sess.collectedBy || ''));
+            const nextPayStatus = sess.paymentStatus || (isUnpaid ? 'UNPAID' : (sessRem > 0 ? 'PARTIAL' : 'PAID'));
             curEnc[existingIdx] = {
               ...prev,
+              appointmentId: sess.appointmentId || prev.appointmentId || null,
               acte: sessIsSettled || sessExtraActs.length > prevActsLen ? (sess.acte || prev.acte) : prev.acte,
               baseFee: sessBaseFee,
               extraActs: sessExtraActs.length >= prevActsLen ? sessExtraActs : prev.extraActs,
@@ -794,9 +935,14 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
               total: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.total,
               partPatient: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.partPatient,
               partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : (prev.partCnam || 0),
+              amountPaid: sessPaid,
+              remainingAmount: sessRem,
+              paymentStatus: nextPayStatus,
+              paymentDueDate: sess.paymentDueDate || prev.paymentDueDate || null,
+              paymentHistory: Array.isArray(sess.paymentHistory) && sess.paymentHistory.length > 0 ? sess.paymentHistory : (prev.paymentHistory || []),
               collectedBy: nextCollector,
               validatedBy: nextCollector || prev.validatedBy || '',
-              statut: sessIsSettled ? 'Réglé' : prev.statut
+              statut: nextPayStatus === 'UNPAID' ? 'Impayé' : (nextPayStatus === 'PARTIAL' ? 'Partiel' : 'Réglé')
             };
           }
         }
@@ -893,18 +1039,34 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const [formTotal, setFormTotal] = useState(70);
   const [formHasCnam, setFormHasCnam] = useState(true);
 
-  // Computed metrics (uniquement les encaissements réellement réglés et valides — jamais les "En attente Secrétariat" ou montants corrompus)
-  const isPaidValidRow = (e) => {
+  // Computed metrics: counts actual collected cash (amountPaid for PARTIAL rows, total for PAID rows, 0 for UNPAID)
+  const getRowPaidAmount = (e) => {
     const val = Number(e?.total);
-    if (!Number.isFinite(val) || val < 0 || val > 1000000) return false;
+    if (!Number.isFinite(val) || val < 0 || val > 1000000) return 0;
     const st = String(e?.statut || '').toLowerCase();
     const md = String(e?.mode || '').toLowerCase();
-    if (st.includes('impay') || md === 'impayé' || md.includes('en attente')) return false;
-    return true;
+    if (md.includes('en attente')) return 0;
+    if (e?.paymentStatus === 'UNPAID' || st.includes('impay') || md === 'impayé') return 0;
+    if (e?.paymentStatus === 'PARTIAL' || st.includes('partiel')) {
+      const paid = Number(e?.amountPaid);
+      return Number.isFinite(paid) && paid >= 0 ? paid : 0;
+    }
+    return val;
   };
-  const totalRecettes = encaissements
-    .filter(isPaidValidRow)
-    .reduce((sum, e) => sum + (Number(e.total) || 0), 0);
+  const getRowRemainingAmount = (e) => {
+    const val = Number(e?.total);
+    if (!Number.isFinite(val) || val < 0 || val > 1000000) return 0;
+    const md = String(e?.mode || '').toLowerCase();
+    if (md.includes('en attente')) return 0;
+    if (e?.remainingAmount !== undefined && e?.remainingAmount !== null) {
+      const rem = Number(e.remainingAmount);
+      if (Number.isFinite(rem) && rem >= 0) return rem;
+    }
+    return Math.max(0, Math.round((val - getRowPaidAmount(e)) * 100) / 100);
+  };
+  const isPaidValidRow = (e) => getRowPaidAmount(e) > 0;
+  const totalRecettes = encaissements.reduce((sum, e) => sum + getRowPaidAmount(e), 0);
+  const totalRemainingDue = encaissements.reduce((sum, e) => sum + getRowRemainingAmount(e), 0);
   const totalDirects = totalRecettes;
   const totalCnam = encaissements
     .filter(isPaidValidRow)
@@ -1067,8 +1229,10 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         return false;
       }
       if (filterStatut !== 'all') {
-        const isUnpaid = String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
-        if (filterStatut === 'paid' && isUnpaid) return false;
+        const isUnpaid = row.paymentStatus === 'UNPAID' || String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
+        const isPartial = !isUnpaid && (row.paymentStatus === 'PARTIAL' || String(row.statut || '').toLowerCase().includes('partiel') || getRowRemainingAmount(row) > 0);
+        if (filterStatut === 'paid' && (isUnpaid || isPartial)) return false;
+        if (filterStatut === 'partial' && !isPartial) return false;
         if (filterStatut === 'unpaid' && !isUnpaid) return false;
       }
       if (filterCollector !== 'all' && collector.toLowerCase() !== filterCollector.toLowerCase()) {
@@ -1514,8 +1678,9 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                 onChange={setFilterStatut}
                 options={[
                   { value: 'all', label: isAr ? 'الكل' : 'Tous les statuts' },
-                  { value: 'paid', label: isAr ? 'مدفوع' : 'Réglé', dot: 'bg-emerald-500' },
-                  { value: 'unpaid', label: isAr ? 'غير مدفوع' : 'Impayé', dot: 'bg-amber-500' }
+                  { value: 'paid', label: isAr ? 'مدفوع بالكامل' : 'Réglé', dot: 'bg-emerald-500' },
+                  { value: 'partial', label: isAr ? 'دفع جزئي (باقي)' : 'Partiel (Reste dû)', dot: 'bg-amber-500' },
+                  { value: 'unpaid', label: isAr ? 'غير مدفوع' : 'Impayé', dot: 'bg-rose-500' }
                 ]}
               />
 
@@ -1607,7 +1772,11 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   const isExpanded = Boolean(expandedActRows[row.id]);
                   const visibleChips = isExpanded ? actChips : actChips.slice(0, 2);
                   const hiddenCount = Math.max(0, actChips.length - 2);
-                  const isUnpaidRow = String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
+                  const isUnpaidRow = row.paymentStatus === 'UNPAID' || String(row.statut || '').toLowerCase().includes('impay') || row.mode === 'Impayé';
+                  const rowRem = getRowRemainingAmount(row);
+                  const rowPaid = getRowPaidAmount(row);
+                  const isPartialRow = !isUnpaidRow && (row.paymentStatus === 'PARTIAL' || String(row.statut || '').toLowerCase().includes('partiel') || rowRem > 0);
+                  const hasBalanceDue = isUnpaidRow || isPartialRow || rowRem > 0;
 
                   return (
                 <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors align-top">
@@ -1676,11 +1845,23 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                     {row.mode}
                   </td>
 
-                  {/* 6. Single TOTAL column with compact number formatting + hover exact tooltip + optional CNAM info sub-label */}
+                  {/* 6. Single TOTAL column with compact number formatting + Partial/Remaining breakdown */}
                   <td className="py-3.5 px-3.5 whitespace-nowrap" title={`${row.total} TND`}>
                     <div className="font-black text-slate-900 dark:text-white text-xs tabular-nums">
-                      {formatCompactTnd(row.total)}
+                      {isPartialRow ? (
+                        <>
+                          <span className="text-amber-600 dark:text-amber-400">{formatCompactTnd(rowPaid)}</span>
+                          <span className="text-slate-400 font-bold"> / {formatCompactTnd(row.total)}</span>
+                        </>
+                      ) : (
+                        formatCompactTnd(row.total)
+                      )}
                     </div>
+                    {hasBalanceDue && rowRem > 0 && (
+                      <div className="text-[10px] font-black text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
+                        {isAr ? 'الباقي:' : 'Reste :'} {formatCompactTnd(rowRem)}
+                      </div>
+                    )}
                     {Number(row.partCnam) > 0 && (
                       <div className="text-[10px] font-bold text-[#00A896] tabular-nums mt-0.5">
                         CNAM: {formatCompactTnd(row.partCnam)}
@@ -1692,24 +1873,45 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   <td className="py-3.5 px-3.5 whitespace-nowrap">
                     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap ${
                       isUnpaidRow
-                        ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/80'
-                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/80'
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200/80'
+                        : isPartialRow
+                          ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/80'
+                          : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/80'
                     }`}>
-                      <span>{isUnpaidRow ? '!' : '✓'}</span> <span>{row.statut}</span>
+                      <span>{isUnpaidRow ? '!' : isPartialRow ? '◐' : '✓'}</span>
+                      <span>{isPartialRow ? (isAr ? 'دفع جزئي' : 'Partiel') : row.statut}</span>
                     </span>
+                    {row.paymentDueDate && hasBalanceDue && (
+                      <div className="text-[9.5px] font-bold text-slate-400 mt-0.5">
+                        {isAr ? 'أجل:' : 'Éch.'} {row.paymentDueDate}
+                      </div>
+                    )}
                   </td>
 
                   {/* 8. Actions */}
                   <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => setModalReceipt(row)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950 hover:text-[#00A896] text-slate-700 dark:text-slate-200 font-black text-[11px] transition-all cursor-pointer inline-flex items-center gap-1"
-                      title="Imprimer ou consulter le reçu thermique"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Reçu</span>
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      {hasBalanceDue && rowRem > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => openSettleModal(row)}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-[11px] transition-all cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                          title={isAr ? 'استخلاص الباقي' : 'Encaisser le reste à payer'}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'الباقي' : 'Solde'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setModalReceipt(row)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950 hover:text-[#00A896] text-slate-700 dark:text-slate-200 font-black text-[11px] transition-all cursor-pointer inline-flex items-center gap-1"
+                        title="Imprimer ou consulter le reçu thermique"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Reçu</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
                   );
@@ -1818,6 +2020,136 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         </div>
       )}
 
+      {/* ════════ MODAL: ENCAISSER LE SOLDE / VERSEMENT PARTIEL ════════ */}
+      {settleModalRow && (
+        <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <form
+            onSubmit={handleConfirmSettle}
+            className="bg-white dark:bg-[#0c162d] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  {isAr ? 'استخلاص المبلغ المتبقي' : 'Encaisser le reste à payer'}
+                </h3>
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                  {settleModalRow.patient} · {settleModalRow.acte}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettleModalRow(null)}
+                className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                <div className="text-[10px] font-black uppercase text-slate-400">{isAr ? 'الإجمالي' : 'Total'}</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white tabular-nums mt-0.5">{settleModalRow.total} TND</div>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/60">
+                <div className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">{isAr ? 'مدفوع' : 'Déjà payé'}</div>
+                <div className="text-sm font-black text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">{getRowPaidAmount(settleModalRow)} TND</div>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60">
+                <div className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400">{isAr ? 'المتبقي' : 'Reste dû'}</div>
+                <div className="text-sm font-black text-amber-700 dark:text-amber-300 tabular-nums mt-0.5">{getRowRemainingAmount(settleModalRow)} TND</div>
+              </div>
+            </div>
+
+            {Array.isArray(settleModalRow.paymentHistory) && settleModalRow.paymentHistory.length > 0 && (
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 space-y-1.5 max-h-32 overflow-y-auto">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  {isAr ? 'سجل الدفعات السابقة' : 'Historique des versements'}
+                </div>
+                {settleModalRow.paymentHistory.map((h, i) => (
+                  <div key={h.id || i} className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <span className="truncate">
+                      {h.createdAt ? new Date(h.createdAt).toLocaleDateString('fr-FR') : ''} · {h.paymentMode || 'Espèces'} · {h.receivedByName || 'Secrétariat'}
+                    </span>
+                    <span className="font-black text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">+{h.amount} TND</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                  {isAr ? 'المبلغ المستخلص الآن (د.ت)' : 'Montant encaissé maintenant (TND)'}
+                </label>
+                <input
+                  type="number"
+                  min="0.5"
+                  max={getRowRemainingAmount(settleModalRow) || settleModalRow.total}
+                  step="0.5"
+                  required
+                  value={settleAmount}
+                  onChange={(e) => setSettleAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00A896] tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                  {isAr ? 'طريقة الدفع' : 'Mode de règlement'}
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {['Espèces', 'Carte Bancaire', 'Chèque'].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setSettleMode(m)}
+                      className={`py-2 px-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+                        settleMode === m
+                          ? 'bg-[#00A896] text-white border-[#00A896]'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                  {isAr ? 'ملاحظة (اختياري)' : 'Note (optionnel)'}
+                </label>
+                <input
+                  type="text"
+                  value={settleNote}
+                  onChange={(e) => setSettleNote(e.target.value)}
+                  placeholder={isAr ? 'مثال: تسوية الرصيد النهائي' : 'Ex: Solde final réglé'}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A896]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setSettleModalRow(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {isAr ? 'إلغاء' : 'Annuler'}
+              </button>
+              <button
+                type="submit"
+                disabled={settleSubmitting}
+                className="px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle className="w-4 h-4" />
+                <span>{settleSubmitting ? '...' : (isAr ? `تأكيد (${settleAmount || 0} د.ت)` : `Encaisser (${settleAmount || 0} TND)`)}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* ════════ MODAL: REÇU THERMIQUE ════════ */}
       {modalReceipt && (
         <div
@@ -1922,10 +2254,26 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                       <span>Remb. CNAM (Info patient) :</span>
                       <span className="tabular-nums">{modalReceipt.partCnam || 0} TND</span>
                     </div>
-                    <div className="shrink-0 border-t-2 border-b-2 border-dashed border-[#00A896]/50 py-2.5 flex justify-between font-black text-base sm:text-lg text-[#00A896]">
-                      <span>{modalReceipt.mode === 'Impayé' || modalReceipt.statut === 'Impayé' ? 'RESTE À PAYER :' : 'ENCAISSÉ COMPTOIR :'}</span>
-                      <span className="tabular-nums">{displayTotal} TND</span>
-                    </div>
+                    {(() => {
+                      const recPaid = getRowPaidAmount(modalReceipt);
+                      const recRem = Math.max(0, Math.round((displayTotal - recPaid) * 100) / 100);
+                      const recIsPartial = recPaid > 0 && recRem > 0;
+                      const recIsUnpaid = recPaid <= 0 && displayTotal > 0;
+                      return (
+                        <div className="shrink-0 border-t-2 border-b-2 border-dashed border-[#00A896]/50 py-2.5 space-y-1">
+                          <div className="flex justify-between font-black text-base sm:text-lg text-[#00A896]">
+                            <span>{recIsUnpaid ? 'RESTE À PAYER :' : recIsPartial ? 'ENCAISSÉ (ACOMPTE) :' : 'ENCAISSÉ COMPTOIR :'}</span>
+                            <span className="tabular-nums">{recIsUnpaid ? displayTotal : recPaid} TND</span>
+                          </div>
+                          {recIsPartial && (
+                            <div className="flex justify-between font-black text-sm text-amber-600">
+                              <span>RESTE À PAYER :</span>
+                              <span className="tabular-nums">{recRem} TND</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </>
                 );
               })()}

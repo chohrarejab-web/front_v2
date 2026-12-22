@@ -408,13 +408,30 @@ export const api = {
   },
   createSecretaryCheckout: (payload) =>
     apiRequest('/api/secretary/checkouts', { method: 'POST', body: JSON.stringify(payload) }),
-  collectSecretaryCheckout: (id, paymentMode = 'Espèces', secretaryActs = []) =>
+  collectSecretaryCheckout: (id, paymentMode = 'Espèces', secretaryActs = [], paymentMeta = {}) =>
     apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}/collect`, {
       method: 'PATCH',
-      body: JSON.stringify({ paymentMode, secretaryActs })
+      body: JSON.stringify({
+        paymentMode,
+        secretaryActs,
+        ...(paymentMeta && typeof paymentMeta === 'object' ? paymentMeta : {})
+      })
     }),
   deleteSecretaryCheckout: (id) =>
     apiRequest(`/api/secretary/checkouts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Partial Payments / Installments (Acompte & Solde)
+  addAppointmentPayment: (appointmentId, payload) =>
+    apiRequest(`/api/appointments/${encodeURIComponent(appointmentId)}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  getAppointmentPayments: (appointmentId) =>
+    apiRequest(`/api/appointments/${encodeURIComponent(appointmentId)}/payments`),
+  getCabinetPaymentLedger: (doctorId) => {
+    const qs = doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : '';
+    return apiRequest(`/api/appointments/payments/ledger${qs}`);
+  },
 
   // Cabinet Intercom & Nursing Tasks (Doctor <-> Secretary / Nurse real-time)
   getCabinetIntercom: (doctorId) => {

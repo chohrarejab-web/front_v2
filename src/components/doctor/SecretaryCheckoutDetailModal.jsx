@@ -93,6 +93,9 @@ export default function SecretaryCheckoutDetailModal({
   const doctorId = item?.doctorId || '';
 
   const [paymentMode, setPaymentMode] = useState(initialMode || 'Espèces');
+  const [paySplitMode, setPaySplitMode] = useState('full'); // 'full' | 'half' | 'custom'
+  const [customPaidInput, setCustomPaidInput] = useState('');
+  const [paymentDueDate, setPaymentDueDate] = useState('');
   const [secretaryActs, setSecretaryActs] = useState([]);
   const [actSearch, setActSearch] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -111,6 +114,9 @@ export default function SecretaryCheckoutDetailModal({
   useEffect(() => {
     if (isOpen) {
       setPaymentMode(initialMode || 'Espèces');
+      setPaySplitMode('full');
+      setCustomPaidInput('');
+      setPaymentDueDate('');
       setSecretaryActs([]);
       setActSearch('');
       setShowAddForm(false);
@@ -326,6 +332,18 @@ export default function SecretaryCheckoutDetailModal({
     }
   };
 
+  const effectiveAmountPaid = useMemo(() => {
+    if (paymentMode === 'Impayé') return 0;
+    if (paySplitMode === 'full') return grandTotal;
+    if (paySplitMode === 'half') return Math.round((grandTotal / 2) * 100) / 100;
+    const n = Number(customPaidInput);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(grandTotal, Math.round(n * 100) / 100));
+  }, [paymentMode, paySplitMode, customPaidInput, grandTotal]);
+
+  const effectiveRemaining = Math.max(0, Math.round((grandTotal - effectiveAmountPaid) * 100) / 100);
+  const isPartialCheckout = paymentMode !== 'Impayé' && effectiveAmountPaid > 0 && effectiveRemaining > 0;
+
   const handleConfirmClick = async (e) => {
     if (e) e.preventDefault();
     if (submitting) return;
@@ -334,7 +352,11 @@ export default function SecretaryCheckoutDetailModal({
       await onConfirm(
         item,
         paymentMode,
-        secretaryActs.map((a) => ({ label: a.label, price: Math.max(0, Number(a.price) || 0) }))
+        secretaryActs.map((a) => ({ label: a.label, price: Math.max(0, Number(a.price) || 0) })),
+        {
+          amountPaid: effectiveAmountPaid,
+          paymentDueDate: effectiveRemaining > 0 && paymentDueDate ? paymentDueDate : null
+        }
       );
       onClose();
     } finally {
@@ -728,13 +750,102 @@ export default function SecretaryCheckoutDetailModal({
                 </div>
               </div>
 
+              {/* Montant encaissé (Tout / Moitié / Autre montant) */}
+              {paymentMode !== 'Impayé' && grandTotal > 0 && (
+                <div className="p-3 rounded-2xl bg-white dark:bg-[#0B172A] border border-slate-200/90 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {isAr ? 'المبلغ المستخلص الآن' : 'Montant encaissé'}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {[
+                        { id: 'full', label: isAr ? 'الكل' : '100%' },
+                        { id: 'half', label: isAr ? 'النصف' : '50%' },
+                        { id: 'custom', label: isAr ? 'مبلغ آخر' : 'Autre' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setPaySplitMode(opt.id);
+                            if (opt.id === 'custom' && !customPaidInput) {
+                              setCustomPaidInput(String(Math.round((grandTotal / 2) * 100) / 100));
+                            }
+                          }}
+                          className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black transition-all cursor-pointer ${
+                            paySplitMode === opt.id
+                              ? (opt.id === 'full'
+                                ? 'bg-[#00A896] text-white'
+                                : 'bg-amber-500 text-white')
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {paySplitMode === 'custom' && (
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max={grandTotal}
+                        step="0.5"
+                        value={customPaidInput}
+                        onChange={(e) => setCustomPaidInput(e.target.value)}
+                        placeholder={String(Math.round((grandTotal / 2) * 100) / 100)}
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                      />
+                      <span className={`absolute top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400 ${isAr ? 'left-3' : 'right-3'}`}>
+                        {currency}
+                      </span>
+                    </div>
+                  )}
+
+                  {effectiveRemaining > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-bold">
+                        <span className="text-amber-800 dark:text-amber-200">
+                          {isAr ? `الباقي لاحقاً :` : `Reste à payer :`}
+                        </span>
+                        <span className="font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                          {effectiveRemaining} {currency}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <span className="font-bold text-slate-400 shrink-0">
+                          {isAr ? 'تاريخ السداد (اختياري):' : 'Échéance (optionnel) :'}
+                        </span>
+                        <input
+                          type="date"
+                          value={paymentDueDate}
+                          onChange={(e) => setPaymentDueDate(e.target.value)}
+                          className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Fixed TOTAL */}
               <div className="px-4 py-3 rounded-2xl bg-white dark:bg-[#0B172A] border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-baseline justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {isAr ? 'الإجمالي' : 'Total'}
+                  {isPartialCheckout ? (isAr ? 'مستخلص الآن / الإجمالي' : 'Reçu / Total') : (isAr ? 'الإجمالي' : 'Total')}
                 </span>
                 <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {grandTotal} <span className="text-sm font-extrabold text-slate-400">{currency}</span>
+                  {isPartialCheckout ? (
+                    <>
+                      <span className="text-amber-600 dark:text-amber-400">{effectiveAmountPaid}</span>
+                      <span className="text-sm font-extrabold text-slate-400"> / {grandTotal} {currency}</span>
+                    </>
+                  ) : (
+                    <>
+                      {grandTotal} <span className="text-sm font-extrabold text-slate-400">{currency}</span>
+                    </>
+                  )}
                 </span>
               </div>
 
@@ -744,7 +855,7 @@ export default function SecretaryCheckoutDetailModal({
                   type="submit"
                   disabled={submitting}
                   className={`w-full py-3 px-4 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-[0.99] transition-all disabled:opacity-60 ${
-                    paymentMode === 'Impayé'
+                    paymentMode === 'Impayé' || isPartialCheckout
                       ? 'bg-amber-500 hover:bg-amber-600'
                       : 'bg-[#059669] hover:bg-[#047857]'
                   }`}
@@ -755,7 +866,9 @@ export default function SecretaryCheckoutDetailModal({
                       ? (isAr ? 'جاري التأكيد...' : 'Confirmation...')
                       : paymentMode === 'Impayé'
                         ? (isAr ? `تأكيد كغير مدفوع (${grandTotal} ${currency})` : `Confirmer impayé (${grandTotal} ${currency})`)
-                        : (isAr ? `تأكيد (${grandTotal} ${currency})` : `Confirmer (${grandTotal} ${currency})`)}
+                        : isPartialCheckout
+                          ? (isAr ? `تأكيد تسبيق (${effectiveAmountPaid} ${currency} • الباقي ${effectiveRemaining})` : `Encaisser acompte (${effectiveAmountPaid} ${currency} • Reste ${effectiveRemaining})`)
+                          : (isAr ? `تأكيد (${grandTotal} ${currency})` : `Confirmer (${grandTotal} ${currency})`)}
                   </span>
                 </button>
                 <button

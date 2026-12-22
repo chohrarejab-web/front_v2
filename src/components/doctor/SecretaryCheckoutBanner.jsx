@@ -50,7 +50,16 @@ function playDeskChime() {
 function syncCollectedToLocalCaisse(item, mode) {
   if (!item || !item.doctorId) return;
   const docKey = item.doctorId;
-  const isUnpaid = mode === 'Impayé';
+  const totalVal = Number(item.total ?? 0);
+  const amountPaidVal = item.amountPaid !== undefined && item.amountPaid !== null
+    ? Number(item.amountPaid)
+    : (mode === 'Impayé' ? 0 : totalVal);
+  const remainingVal = item.remainingAmount !== undefined && item.remainingAmount !== null
+    ? Number(item.remainingAmount)
+    : Math.max(0, Math.round((totalVal - amountPaidVal) * 100) / 100);
+  const payStatus = item.paymentStatus || (mode === 'Impayé' || (totalVal > 0 && amountPaidVal <= 0) ? 'UNPAID' : (remainingVal > 0 ? 'PARTIAL' : 'PAID'));
+  const isUnpaid = payStatus === 'UNPAID';
+  const isPartial = payStatus === 'PARTIAL';
   const todayDMY = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const todayIso = new Date().toISOString().split('T')[0];
   const nowHM = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -61,6 +70,7 @@ function syncCollectedToLocalCaisse(item, mode) {
     const recId = item.appointmentId || item.id;
     const newEnc = {
       id: recId,
+      appointmentId: item.appointmentId || null,
       doctorId: docKey,
       date: todayDMY,
       dateIso: todayIso,
@@ -76,8 +86,13 @@ function syncCollectedToLocalCaisse(item, mode) {
       mode,
       partPatient: Number(item.partPatient ?? item.total ?? 0),
       partCnam: Number(item.partCnam ?? 0),
-      total: Number(item.total ?? 0),
-      statut: isUnpaid ? 'Impayé' : 'Réglé'
+      total: totalVal,
+      amountPaid: amountPaidVal,
+      remainingAmount: remainingVal,
+      paymentStatus: payStatus,
+      paymentDueDate: item.paymentDueDate || null,
+      paymentHistory: Array.isArray(item.paymentHistory) ? item.paymentHistory : [],
+      statut: isUnpaid ? 'Impayé' : (isPartial ? 'Partiel' : 'Réglé')
     };
     const patNorm = String(item.patientName || '').trim().toLowerCase();
     const nextEnc = [
@@ -108,9 +123,13 @@ function syncCollectedToLocalCaisse(item, mode) {
         partPatient: Number(item.partPatient ?? item.total ?? s.total ?? 0),
         partCnam: Number(item.partCnam ?? s.partCnam ?? 0),
         mode,
-        paid: !isUnpaid,
-        paymentStatus: isUnpaid ? 'UNPAID' : 'PAID',
-        statut: isUnpaid ? 'Terminée (Impayé)' : 'Terminée & Réglée',
+        paid: payStatus === 'PAID',
+        paymentStatus: payStatus,
+        amountPaid: amountPaidVal,
+        remainingAmount: remainingVal,
+        paymentDueDate: item.paymentDueDate || null,
+        paymentHistory: Array.isArray(item.paymentHistory) ? item.paymentHistory : [],
+        statut: isUnpaid ? 'Terminée (Impayé)' : (isPartial ? `Paiement Partiel (${amountPaidVal}/${totalVal} TND)` : 'Terminée & Réglée'),
         collectedBy: item.collectedBy || item.validatedBy || 'Secrétariat',
         validatedBy: item.collectedBy || item.validatedBy || 'Secrétariat'
       };
@@ -207,12 +226,12 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
     };
   }, [socket, doctorId, isSecretary, fetchPending]);
 
-  const handleCollect = async (item, overrideMode = null, secretaryActs = []) => {
+  const handleCollect = async (item, overrideMode = null, secretaryActs = [], paymentMeta = {}) => {
     if (!item || busyId) return;
     const mode = overrideMode || selectedModes[item.id] || 'Espèces';
     setBusyId(item.id);
     try {
-      const res = await api.collectSecretaryCheckout(item.id, mode, secretaryActs);
+      const res = await api.collectSecretaryCheckout(item.id, mode, secretaryActs, paymentMeta);
       const cleanSecActs = Array.isArray(secretaryActs)
         ? secretaryActs
             .filter((a) => a && String(a.label || '').trim())
@@ -236,6 +255,14 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
         && serverData.extraActs.some((a) => a?.addedBy === 'SECRETARY');
 
       const resolvedCollector = serverData?.collectedBy || item.collectedBy || user?.name || 'Secrétariat';
+      const resolvedPaid = serverData?.amountPaid !== undefined
+        ? Number(serverData.amountPaid)
+        : (paymentMeta?.amountPaid !== undefined ? Number(paymentMeta.amountPaid) : (mode === 'Impayé' ? 0 : expectedTotal));
+      const resolvedRem = serverData?.remainingAmount !== undefined
+        ? Number(serverData.remainingAmount)
+        : Math.max(0, Math.round((expectedTotal - resolvedPaid) * 100) / 100);
+      const resolvedPayStatus = serverData?.paymentStatus || (mode === 'Impayé' || (expectedTotal > 0 && resolvedPaid <= 0) ? 'UNPAID' : (resolvedRem > 0 ? 'PARTIAL' : 'PAID'));
+
       const collected = serverData
         ? {
             ...serverData,
@@ -246,6 +273,10 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
             acte: (cleanSecActs.length > 0 && !serverAlreadyMerged) ? expectedActe : (serverData.acte || expectedActe),
             total: (cleanSecActs.length > 0 && !serverAlreadyMerged) ? expectedTotal : Number(serverData.total ?? expectedTotal),
             partPatient: (cleanSecActs.length > 0 && !serverAlreadyMerged) ? expectedTotal : Number(serverData.partPatient ?? serverData.total ?? expectedTotal),
+            amountPaid: resolvedPaid,
+            remainingAmount: resolvedRem,
+            paymentStatus: resolvedPayStatus,
+            paymentDueDate: serverData.paymentDueDate || paymentMeta?.paymentDueDate || null,
             paymentMode: mode
           }
         : {
@@ -256,6 +287,10 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
             acte: expectedActe,
             total: expectedTotal,
             partPatient: expectedTotal,
+            amountPaid: resolvedPaid,
+            remainingAmount: resolvedRem,
+            paymentStatus: resolvedPayStatus,
+            paymentDueDate: paymentMeta?.paymentDueDate || null,
             status: 'PAID',
             paymentMode: mode
           };
@@ -264,9 +299,13 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
       syncCollectedToLocalCaisse(collected, mode);
       const collectedAmount = Number(collected.total ?? expectedTotal);
       setToastMsg(
-        isAr
-          ? `تم التأكيد والاستخلاص: ${item.patientName} • ${collectedAmount} ${currency} (${mode})`
-          : `Confirmé : ${item.patientName} • ${collectedAmount} ${currency} (${mode})`
+        resolvedPayStatus === 'PARTIAL'
+          ? (isAr
+            ? `تم استخلاص تسبيق: ${item.patientName} • ${resolvedPaid} / ${collectedAmount} ${currency} (الباقي ${resolvedRem})`
+            : `Acompte encaissé : ${item.patientName} • ${resolvedPaid} / ${collectedAmount} ${currency} (Reste ${resolvedRem})`)
+          : (isAr
+            ? `تم التأكيد والاستخلاص: ${item.patientName} • ${collectedAmount} ${currency} (${mode})`
+            : `Confirmé : ${item.patientName} • ${collectedAmount} ${currency} (${mode})`)
       );
       setTimeout(() => setToastMsg(''), 3800);
     } catch (err) {
@@ -539,7 +578,7 @@ export default function SecretaryCheckoutBanner({ doctorId, isSecretary = false 
         item={detailItem}
         initialMode={detailItem ? (selectedModes[detailItem.id] || 'Espèces') : 'Espèces'}
         onClose={() => setDetailItem(null)}
-        onConfirm={(it, mode, secActs) => handleCollect(it, mode, secActs)}
+        onConfirm={(it, mode, secActs, paymentMeta) => handleCollect(it, mode, secActs, paymentMeta)}
       />
     </>
   );
