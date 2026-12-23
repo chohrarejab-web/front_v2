@@ -332,14 +332,14 @@ export default function SecretaryCheckoutDetailModal({
     }
   };
 
-  const effectiveAmountPaid = useMemo(() => {
+  const effectiveAmountPaid = (() => {
     if (paymentMode === 'Impayé') return 0;
     if (paySplitMode === 'full') return grandTotal;
     if (paySplitMode === 'half') return Math.round((grandTotal / 2) * 100) / 100;
     const n = Number(customPaidInput);
     if (!Number.isFinite(n)) return 0;
     return Math.max(0, Math.min(grandTotal, Math.round(n * 100) / 100));
-  }, [paymentMode, paySplitMode, customPaidInput, grandTotal]);
+  })();
 
   const effectiveRemaining = Math.max(0, Math.round((grandTotal - effectiveAmountPaid) * 100) / 100);
   const isPartialCheckout = paymentMode !== 'Impayé' && effectiveAmountPaid > 0 && effectiveRemaining > 0;
