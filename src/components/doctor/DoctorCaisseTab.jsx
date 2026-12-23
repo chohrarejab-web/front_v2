@@ -311,6 +311,12 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
   const [settleMode, setSettleMode] = useState('Espèces');
   const [settleNote, setSettleNote] = useState('');
   const [settleSubmitting, setSettleSubmitting] = useState(false);
+  const [exportToast, setExportToast] = useState('');
+
+  const showExportToast = (msg) => {
+    setExportToast(msg);
+    setTimeout(() => setExportToast(''), 3200);
+  };
 
   const openSettleModal = (row) => {
     const tot = Number(row?.total) || 0;
@@ -1201,50 +1207,70 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
     setModalNewOpen(false);
   };
 
-  const handleExportSessionsCsv = () => {
-    const headers = [
-      'N° SEANCE', 'DATE', 'HEURE', 'DUREE', 'PATIENT', 
-      'TELEPHONE', 'ACTE', 'DIAGNOSTIC', 'HONORAIRES TOTAL (TND)', 
-      'PART PATIENT (TND)', 'PART CNAM (TND)', 'MODE', 'STATUT'
-    ];
-    const rows = filteredSessions.map(s => [
-      s.id,
-      `"${s.dateFormatted || s.date}"`,
-      s.heure,
-      `"${s.duree}"`,
-      `"${s.patient}"`,
-      `"${s.telephone || ''}"`,
-      `"${s.acte}"`,
-      `"${(s.diagnostic || '').replace(/"/g, '""')}"`,
-      s.total,
-      s.partPatient,
-      s.partCnam,
-      s.mode,
-      `"${s.statut}"`
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `historique_seances_sahatn_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const escapeCsvCell = (val) => {
+    const str = val === null || val === undefined ? '' : String(val).replace(/\r?\n/g, ' ').trim();
+    if (/[;"\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
   };
 
-  const handleExportCsv = () => {
-    const headers = ['N° RECU', 'DATE', 'HEURE', 'PATIENT', 'ACTE', 'MODE', 'PART PATIENT (TND)', 'PART CNAM (TND)', 'TOTAL (TND)', 'STATUT'];
-    const rows = encaissements.map(e => [
-      e.id, getExactPaymentDate(e), e.heure, `"${e.patient}"`, `"${e.acte}"`, e.mode, e.partPatient, e.partCnam, e.total, e.statut
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+  const formatCsvAmount = (val) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return '0,00';
+    return (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  };
+
+  const downloadExcelCsv = (filename, headers, rows) => {
+    const lines = [
+      headers.map(escapeCsvCell).join(';'),
+      ...rows.map((row) => row.map(escapeCsvCell).join(';'))
+    ];
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `caisse_sahatn_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleExportSessionsCsv = () => {
+    if (!filteredSessions || filteredSessions.length === 0) {
+      showExportToast(isAr ? 'لا توجد حصص للتصدير' : 'Aucune séance à exporter.');
+      return;
+    }
+    const headers = [
+      'N° SEANCE', 'DATE', 'HEURE', 'DUREE', 'PATIENT',
+      'TELEPHONE', 'ACTE', 'DIAGNOSTIC', 'TOTAL (TND)',
+      'ENCAISSE (TND)', 'RESTE A PAYER (TND)', 'PART CNAM (TND)', 'MODE', 'STATUT'
+    ];
+    const rows = filteredSessions.map((s) => {
+      const paidVal = getRowPaidAmount(s);
+      const remVal = getRowRemainingAmount(s);
+      return [
+        s.id || '',
+        s.dateFormatted || getExactPaymentDate(s),
+        s.heure || '',
+        s.duree || '',
+        s.patient || '',
+        s.telephone || '',
+        s.acte || '',
+        s.diagnostic || '',
+        formatCsvAmount(s.total),
+        formatCsvAmount(paidVal),
+        formatCsvAmount(remVal),
+        formatCsvAmount(s.partCnam),
+        s.mode || '',
+        s.statut || ''
+      ];
+    });
+    const filename = `historique_seances_maw3idi_${new Date().toISOString().slice(0, 10)}.csv`;
+    downloadExcelCsv(filename, headers, rows);
+    showExportToast(isAr ? `تم تصدير ${rows.length} حصة (${filename})` : `✓ ${rows.length} séances exportées (${filename})`);
   };
 
   // Unique collectors (secretaries / doctors) for filter dropdown
@@ -1369,8 +1395,100 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
       : <ArrowDown className="w-3 h-3 text-[#00A896] shrink-0" />;
   };
 
+  const handleExportCsv = () => {
+    const listToExport = displayedEncaissements;
+    if (!listToExport || listToExport.length === 0) {
+      showExportToast(isAr ? 'لا توجد عمليات مطابقة للتصدير' : 'Aucun encaissement à exporter pour ce filtre.');
+      return;
+    }
+
+    const headers = [
+      'N° RECU',
+      'ENCAISSE PAR',
+      'DATE',
+      'HEURE',
+      'PATIENT',
+      'ACTE',
+      'MODE',
+      'TOTAL (TND)',
+      'ENCAISSE (TND)',
+      'RESTE A PAYER (TND)',
+      'PART CNAM (TND)',
+      'STATUT',
+      'ECHEANCE'
+    ];
+
+    let sumTotal = 0;
+    let sumPaid = 0;
+    let sumRem = 0;
+    let sumCnam = 0;
+
+    const rows = listToExport.map((e) => {
+      const totVal = Number(e.total) || 0;
+      const paidVal = getRowPaidAmount(e);
+      const remVal = getRowRemainingAmount(e);
+      const cnamVal = Number(e.partCnam) || 0;
+      sumTotal += totVal;
+      sumPaid += paidVal;
+      sumRem += remVal;
+      sumCnam += cnamVal;
+
+      return [
+        e.id || '',
+        getCollectorName(e),
+        getExactPaymentDate(e),
+        e.heure || '',
+        e.patient || '',
+        e.acte || '',
+        e.mode || '',
+        formatCsvAmount(totVal),
+        formatCsvAmount(paidVal),
+        formatCsvAmount(remVal),
+        formatCsvAmount(cnamVal),
+        e.statut || (remVal > 0 ? (paidVal > 0 ? 'Partiel' : 'Impayé') : 'Réglé'),
+        e.paymentDueDate || ''
+      ];
+    });
+
+    // Summary TOTAL row at the bottom
+    rows.push([
+      'TOTAL',
+      `${listToExport.length} opération(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      formatCsvAmount(sumTotal),
+      formatCsvAmount(sumPaid),
+      formatCsvAmount(sumRem),
+      formatCsvAmount(sumCnam),
+      '',
+      ''
+    ]);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const hasFilter = activeFiltersCount > 0 || Boolean(tableSearch.trim());
+    const filename = hasFilter
+      ? `caisse_maw3idi_filtre_${todayStr}.csv`
+      : `caisse_maw3idi_${todayStr}.csv`;
+
+    downloadExcelCsv(filename, headers, rows);
+    showExportToast(
+      isAr
+        ? `✓ تم تصدير ${listToExport.length} عملية (${filename})`
+        : `✓ ${listToExport.length} encaissement(s) exporté(s) (${filename})`
+    );
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {exportToast && (
+        <div className="fixed bottom-5 right-5 z-[9999] px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-teal-950 text-white border border-teal-500/40 shadow-xl text-xs font-extrabold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <Download className="w-4 h-4 text-[#00A896] shrink-0" />
+          <span>{exportToast}</span>
+        </div>
+      )}
       
       {/* ════════ TOP 3 KPI METRIC CARDS (Hero total + 2-col split on mobile, 3-col on desktop) ════════ */}
       <div data-tour="caisse-metrics" className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-5">
