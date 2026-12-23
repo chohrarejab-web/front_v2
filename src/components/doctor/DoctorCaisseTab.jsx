@@ -1246,7 +1246,7 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
     const headers = [
       'N° SEANCE', 'DATE', 'HEURE', 'DUREE', 'PATIENT',
       'TELEPHONE', 'ACTE', 'DIAGNOSTIC', 'TOTAL (TND)',
-      'ENCAISSE (TND)', 'RESTE A PAYER (TND)', 'PART CNAM (TND)', 'MODE', 'STATUT'
+      'ENCAISSE (TND)', 'RESTE A PAYER (TND)', 'MODE', 'STATUT'
     ];
     const rows = filteredSessions.map((s) => {
       const paidVal = getRowPaidAmount(s);
@@ -1263,7 +1263,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         formatCsvAmount(s.total),
         formatCsvAmount(paidVal),
         formatCsvAmount(remVal),
-        formatCsvAmount(s.partCnam),
         s.mode || '',
         s.statut || ''
       ];
@@ -1413,7 +1412,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
       'TOTAL (TND)',
       'ENCAISSE (TND)',
       'RESTE A PAYER (TND)',
-      'PART CNAM (TND)',
       'STATUT',
       'ECHEANCE'
     ];
@@ -1421,17 +1419,14 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
     let sumTotal = 0;
     let sumPaid = 0;
     let sumRem = 0;
-    let sumCnam = 0;
 
     const rows = listToExport.map((e) => {
       const totVal = Number(e.total) || 0;
       const paidVal = getRowPaidAmount(e);
       const remVal = getRowRemainingAmount(e);
-      const cnamVal = Number(e.partCnam) || 0;
       sumTotal += totVal;
       sumPaid += paidVal;
       sumRem += remVal;
-      sumCnam += cnamVal;
 
       return [
         e.id || '',
@@ -1444,7 +1439,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         formatCsvAmount(totVal),
         formatCsvAmount(paidVal),
         formatCsvAmount(remVal),
-        formatCsvAmount(cnamVal),
         e.statut || (remVal > 0 ? (paidVal > 0 ? 'Partiel' : 'Impayé') : 'Réglé'),
         e.paymentDueDate || ''
       ];
@@ -1462,7 +1456,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
       formatCsvAmount(sumTotal),
       formatCsvAmount(sumPaid),
       formatCsvAmount(sumRem),
-      formatCsvAmount(sumCnam),
       '',
       ''
     ]);
@@ -1557,24 +1550,24 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
           </p>
         </div>
 
-        {/* Card 3: REMBOURSEMENT CNAM PATIENTS (INFO) */}
+        {/* Card 3: RESTE À PAYER (CRÉANCES / IMPAYÉS & PARTIELS) */}
         <div className="bg-white dark:bg-[#0c162d] rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-wider truncate">
-              {isAr ? 'استرجاع الكنام للمرضى' : 'REMB. CNAM PATIENTS'}
+              {isAr ? 'الباقي للدفع' : 'RESTE À PAYER'}
             </span>
             <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900 text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2.5 py-0.5 rounded-full shrink-0">
-              {isAr ? 'تقديري' : 'Info Bulletin'}
+              {isAr ? 'مستحقات' : 'Créances'}
             </span>
           </div>
           <div className="my-2 sm:my-3">
             {(() => {
-              const fmt = formatReadableAmount(totalCnam, isAr);
+              const fmt = formatReadableAmount(totalRemainingDue, isAr);
               return (
                 <div
-                  className="text-2xl sm:text-4xl font-black text-[#00A896] tabular-nums"
+                  className="text-2xl sm:text-4xl font-black text-amber-600 dark:text-amber-400 tabular-nums"
                   dir="ltr"
-                  title={`${Math.round(totalCnam).toLocaleString('fr-FR')} TND`}
+                  title={`${Math.round(totalRemainingDue).toLocaleString('fr-FR')} TND`}
                 >
                   {fmt.value}{' '}
                   {fmt.suffix && <span className="text-base sm:text-2xl font-extrabold">{fmt.suffix} </span>}
@@ -1584,7 +1577,7 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             })()}
           </div>
           <p className="text-[10px] sm:text-xs text-slate-500 font-medium truncate">
-            {isAr ? 'يسترجعه المريض من الكنام بعد الدفع بالعيادة' : 'Remboursé au patient par la CNAM (100% payé au cabinet)'}
+            {isAr ? 'مجموع الدفعات الجزئية وغير المدفوعة' : 'Soldes partiels & impayés en attente'}
           </p>
         </div>
 
@@ -2037,11 +2030,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                         {isAr ? 'الباقي:' : 'Reste :'} {formatCompactTnd(rowRem)}
                       </div>
                     )}
-                    {Number(row.partCnam) > 0 && (
-                      <div className="text-[10px] font-bold text-[#00A896] tabular-nums mt-0.5">
-                        CNAM: {formatCompactTnd(row.partCnam)}
-                      </div>
-                    )}
                   </td>
 
                   {/* 7. Statut */}
@@ -2161,19 +2149,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   />
                 </div>
               </div>
-
-              <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formHasCnam}
-                  onChange={(e) => setFormHasCnam(e.target.checked)}
-                  className="rounded text-[#00A896] w-4 h-4 cursor-pointer"
-                />
-                <div>
-                  <span className="font-extrabold text-teal-900 dark:text-teal-200 block">Conventionné CNAM (Tiers Payant 70%)</span>
-                  <span className="text-[10px] text-teal-700 dark:text-teal-300">Calcule automatiquement la part CNAM (49 TND) et part patient (21 TND)</span>
-                </div>
-              </label>
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
@@ -2425,10 +2400,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                       )}
                     </div>
 
-                    <div className="shrink-0 flex justify-between text-slate-500 text-xs sm:text-sm">
-                      <span>Remb. CNAM (Info patient) :</span>
-                      <span className="tabular-nums">{modalReceipt.partCnam || 0} TND</span>
-                    </div>
                     {(() => {
                       const recPaid = getRowPaidAmount(modalReceipt);
                       const recRem = Math.max(0, Math.round((displayTotal - recPaid) * 100) / 100);
@@ -2596,11 +2567,11 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   })()}
                 </div>
                 <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5">
-                  <span className="text-[10px] text-teal-200 uppercase font-black block">Tiers Payant CNAM</span>
+                  <span className="text-[10px] text-teal-200 uppercase font-black block">{isAr ? 'الباقي للدفع' : 'Reste à Payer'}</span>
                   {(() => {
-                    const sum = sessionsFaites.reduce((acc, s) => acc + (Number(s.partCnam) || 0), 0);
+                    const sum = sessionsFaites.reduce((acc, s) => acc + getRowRemainingAmount(s), 0);
                     return (
-                      <span className="text-base font-black text-cyan-200 tabular-nums" title={`${Math.round(sum).toLocaleString('fr-FR')} TND`}>
+                      <span className="text-base font-black text-amber-200 tabular-nums" title={`${Math.round(sum).toLocaleString('fr-FR')} TND`}>
                         {formatCompactTnd(sum, isAr)}
                       </span>
                     );
@@ -2661,18 +2632,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                   >
                     {isAr ? 'اليوم' : "Aujourd'hui"} ({sessionsFaites.filter(isSessionToday).length})
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSessionFilter('cnam')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      sessionFilter === 'cnam'
-                        ? 'bg-[#00A896] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                    }`}
-                  >
-                    {isAr ? 'الكنام' : 'CNAM'} ({sessionsFaites.filter(s => s.cnam).length})
-                  </button>
                 </div>
 
               </div>
@@ -2716,11 +2675,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                             <td className="py-3.5 px-4">
                               <div className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
                                 <span>{session.patient}</span>
-                                {session.cnam && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.2 bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 rounded border border-teal-200">
-                                    CNAM
-                                  </span>
-                                )}
                               </div>
                               <span className="text-[10px] text-slate-400 font-mono">
                                 <bdi dir="ltr">{session.telephone || '+216 -- --- ---'}</bdi> {session.age ? `· ${session.age}` : ''}
@@ -2746,13 +2700,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                               <span className="font-black text-slate-900 dark:text-white block">
                                 {session.total} TND
                               </span>
-                              {session.cnam ? (
-                                <span className="text-[10px] text-slate-400">
-                                  Patient: {session.partPatient} / CNAM: {session.partCnam}
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-slate-400">Plein tarif</span>
-                              )}
                             </td>
 
                             <td className="py-3.5 px-4">
@@ -2942,14 +2889,6 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
                     <div className="pt-2 border-t border-teal-200/80 dark:border-teal-800 flex items-center justify-between">
                       <span className="font-bold text-slate-700 dark:text-slate-300">Total Brut de la Séance :</span>
                       <strong className="font-black text-slate-900 dark:text-white text-sm">{sessionDetailModal.total} TND</strong>
-                    </div>
-
-                    {/* CNAM vs Patient split */}
-                    <div className="space-y-1 text-[11px]">
-                      <div className="flex items-center justify-between text-teal-700 dark:text-teal-300">
-                        <span>Part Prise en charge CNAM :</span>
-                        <strong>{sessionDetailModal.cnam ? `${sessionDetailModal.partCnam} TND` : '0 TND (Secteur libre)'}</strong>
-                      </div>
                     </div>
 
                     {/* Highlighted Cash-Drawer Expected Amount */}
