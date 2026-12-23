@@ -9,6 +9,11 @@ import { api } from '../../services/api';
 import VoiceMicButton from '../common/VoiceMicButton';
 import RichMedicalEditor from '../common/RichMedicalEditor';
 import { sanitizeClinicalHtml, clinicalHtmlToPlainText, isHtmlContent } from '../../utils/clinicalHtml';
+import {
+  downloadMedicalReportPdf,
+  decodeTextDataUrl,
+  isPlainTextAttachment
+} from '../../utils/medicalReportPdf';
 
 const DEMO_PATIENTS = [
   {
@@ -442,13 +447,15 @@ export default function DoctorEhrTab({
     showToast(isAr ? `✓ تم استيراد الوثيقة وإضافتها لملف ${currentPatient.name}.` : `✓ Document importé et indexé au dossier de ${currentPatient.name}.`);
   };
 
-  // Real download handler
-  const handleDownloadDocument = (doc) => {
+  // Real PDF download handler (converts generated clinical reports & .txt attachments into styled A4 PDFs)
+  const handleDownloadDocument = async (doc) => {
     if (!doc) return;
-    if (doc.fileUrl) {
+
+    // Non-text uploaded files (PDFs, images, etc.) download directly as-is
+    if (doc.fileUrl && !isPlainTextAttachment(doc)) {
       const link = document.createElement('a');
       link.href = doc.fileUrl;
-      link.download = doc.fileName || `${doc.title.replace(/\s+/g, '_')}.pdf`;
+      link.download = doc.fileName || `${(doc.title || 'document').replace(/\s+/g, '_')}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -456,46 +463,30 @@ export default function DoctorEhrTab({
       return;
     }
 
-    // For demo or generated documents without uploaded base64 files
-    const content = `=====================================================
-RÉPUBLIQUE TUNISIENNE - MINISTÈRE DE LA SANTÉ PUBLIQUE
-PLATEFORME NATIONALE SAHATN / MAW2IDI EHR
-=====================================================
+    try {
+      const clinicalNotes = clinicalHtmlToPlainText(doc.result || '');
+      let attachedTxt = '';
+      if (doc.fileUrl && isPlainTextAttachment(doc)) {
+        attachedTxt = decodeTextDataUrl(doc.fileUrl);
+      }
 
-COMPTE-RENDU MÉDICAL OFFICIEL & BILAN CLINIQUE
-Identifiant Document : ${doc.id}
-Date d'Examen       : ${doc.date}
-Établissement / Lab : ${doc.lab}
-Praticien Référent  : ${doctorName}
+      const plainTextBody = attachedTxt && clinicalNotes && attachedTxt.trim() !== clinicalNotes.trim()
+        ? `${clinicalNotes}\n\n--- Contenu du fichier joint (${doc.fileName || 'document.txt'}) ---\n${attachedTxt}`
+        : (attachedTxt || clinicalNotes);
 
-PATIENT :
-Nom & Prénom        : ${currentPatient?.name || 'Patient'}
-Âge / Sexe          : ${currentPatient?.ageGender || '—'}
-Groupe Sanguin      : ${currentPatient?.bloodGroup || '—'}
-Identifiant CNAM    : ${currentPatient?.cnamNumber || '—'}
-Allergies Connues   : ${currentPatient?.allergies || 'Aucune'}
+      await downloadMedicalReportPdf({
+        doc,
+        patient: currentPatient,
+        doctorName,
+        plainTextBody,
+        isAr
+      });
 
-TITRE DE L'EXAMEN :
-${doc.title}
-
-CONCLUSIONS & RÉSULTATS CLINIQUES :
-${clinicalHtmlToPlainText(doc.result)}
-
-=====================================================
-Document certifié conforme à la norme INPDP Tunisie.
-Signature & Sceau numérique apposés.
-=====================================================`;
-
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `CR_${(doc.title || 'Examen').replace(/\s+/g, '_')}_${(doc.date || 'date').replace(/\//g, '-')}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast(isAr ? '✓ تم تصدير التقرير الطبي بنجاح.' : '✓ Compte-rendu médical exporté avec succès.');
+      showToast(isAr ? '✓ تم تحميل التقرير الطبي بصيغة PDF بنجاح.' : '✓ Compte-rendu médical téléchargé en PDF avec succès.');
+    } catch (err) {
+      console.error('[EHR] PDF export error:', err);
+      showToast(isAr ? 'حدث خطأ أثناء إنشاء ملف PDF.' : 'Erreur lors de la génération du PDF.');
+    }
   };
 
   return (
@@ -1302,7 +1293,7 @@ Signature & Sceau numérique apposés.
                 className="px-5 py-2 rounded-xl text-xs font-black bg-[#00A896] hover:bg-[#008F80] text-white shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تحميل الوثيقة الرسمية' : 'Télécharger Document Signé'}</span>
+                <span>{isAr ? 'تحميل الوثيقة بصيغة PDF' : 'Télécharger en PDF'}</span>
               </button>
             </div>
           </div>
