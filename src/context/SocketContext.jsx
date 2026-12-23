@@ -28,8 +28,8 @@ export const SocketProvider = ({ children }) => {
   // Determine query parameters based on role/auth
   const getFilterParams = useCallback(() => {
     const cur = userRef.current;
-    if (cur.role === 'ADMIN') {
-      return { space: 'all' };
+    if (cur.role === 'ADMIN' || cur.role === 'SUPER_ADMIN') {
+      return { space: 'admin', category: 'praticien_new' };
     }
     const savedActiveDocId = typeof localStorage !== 'undefined' ? localStorage.getItem('sahatn_active_doctor_id') : null;
     const docId = cur.user?.doctorId || cur.user?.doctor_id || savedActiveDocId || (cur.role === 'DOCTOR' ? (cur.user?.id || cur.user?.uuid) : null);
@@ -54,7 +54,12 @@ export const SocketProvider = ({ children }) => {
   const doesNotificationMatchUser = useCallback((notif) => {
     if (!notif) return false;
     const cur = userRef.current;
-    if (cur.role === 'ADMIN') return true;
+    if (cur.role === 'ADMIN' || cur.role === 'SUPER_ADMIN') {
+      return notif.space === 'admin' && (
+        notif.category === 'praticien_new' ||
+        /nouvelle demande praticien/i.test(String(notif.title || ''))
+      );
+    }
 
     const savedActiveDocId = typeof localStorage !== 'undefined' ? localStorage.getItem('sahatn_active_doctor_id') : null;
     const isDoc = cur.role === 'DOCTOR' || cur.user?.doctorId || cur.user?.doctor_id || Boolean(savedActiveDocId);

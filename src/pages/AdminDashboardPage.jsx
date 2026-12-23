@@ -29,6 +29,12 @@ export default function AdminDashboardPage() {
     if (!socket) return;
     const handleLiveNotif = (notif) => {
       if (!notif) return;
+      // Admin bell strictly receives only new praticien (doctor) requests
+      const isNewDoctorNotif = notif.space === 'admin' && (
+        notif.category === 'praticien_new' ||
+        /nouvelle demande praticien/i.test(String(notif.title || ''))
+      );
+      if (!isNewDoctorNotif) return;
       setNotifications(prev => [notif, ...prev.filter(n => n.id !== notif.id)]);
     };
     const handleNotifUpdate = (data) => {
@@ -136,8 +142,8 @@ export default function AdminDashboardPage() {
         setAnalytics(analyticsRes.data || analyticsRes.analytics || null);
       }
 
-      // 4. Notifications (Synchronized with DB)
-      const notifRes = await api.getNotifications().catch(() => null);
+      // 4. Notifications (Strictly new doctor / praticien requests for Admin)
+      const notifRes = await api.getNotifications({ space: 'admin', category: 'praticien_new' }).catch(() => null);
       const notifList = notifRes?.notifications || notifRes?.data;
       if (Array.isArray(notifList)) {
         setNotifications(notifList);
@@ -196,7 +202,7 @@ export default function AdminDashboardPage() {
 
   const handleNotificationRead = async () => {
     try {
-      await api.markAllNotificationsRead();
+      await api.markAllNotificationsRead({ space: 'admin' });
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
     } catch (e) {
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
@@ -205,7 +211,7 @@ export default function AdminDashboardPage() {
 
   const handleNotificationUnread = async () => {
     try {
-      await api.markAllNotificationsUnread();
+      await api.markAllNotificationsUnread({ space: 'admin' });
       setNotifications(prev => prev.map(n => ({ ...n, read: false })));
     } catch (e) {
       setNotifications(prev => prev.map(n => ({ ...n, read: false })));
@@ -214,10 +220,20 @@ export default function AdminDashboardPage() {
 
   const handleClearNotifications = async () => {
     try {
-      await api.clearNotifications();
+      await api.clearNotifications('admin');
       setNotifications([]);
     } catch (e) {
       setNotifications([]);
+    }
+  };
+
+  const handleNotificationClick = async (notif) => {
+    setActiveTab('praticiens');
+    if (notif?.id && !notif.read) {
+      setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
+      try {
+        await api.markNotificationRead(notif.id, true);
+      } catch {}
     }
   };
 
@@ -240,6 +256,7 @@ export default function AdminDashboardPage() {
         onNotificationRead={handleNotificationRead}
         onNotificationUnread={handleNotificationUnread}
         onClearNotifications={handleClearNotifications}
+        onNotificationClick={handleNotificationClick}
         activeTable={activeTable}
         isDark={isDark}
         onToggleTheme={toggleTheme}

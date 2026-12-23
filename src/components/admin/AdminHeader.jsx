@@ -27,6 +27,7 @@ export default function AdminHeader({
   onNotificationRead,
   onNotificationUnread,
   onClearNotifications,
+  onNotificationClick,
   activeTable = 'users',
   isDark,
   onToggleTheme
@@ -171,7 +172,7 @@ CREATE TABLE IF NOT EXISTS users (
               <div className="absolute right-0 rtl:right-auto rtl:left-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#0c162d] text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-3 z-[60] animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>🔔</span> {t('admin_notif_system', 'Notifications Système')} ({notifications.length})
+                    <span>👨‍⚕️</span> {lang === 'ar' ? 'طلبات الأطباء الجدد' : 'Nouveaux Praticiens'} ({notifications.length})
                   </span>
                   {unreadNotifs > 0 ? (
                     <button
@@ -193,14 +194,22 @@ CREATE TABLE IF NOT EXISTS users (
                 <div className="max-h-72 overflow-y-auto space-y-2 py-2">
                   {notifications.length === 0 ? (
                     <p className="text-center text-xs text-slate-400 py-4 font-bold">
-                      {t('admin_notif_empty', 'Aucune notification pour le moment.')}
+                      {lang === 'ar' ? 'لا توجد طلبات أطباء جدد حالياً.' : 'Aucune nouvelle demande praticien pour le moment.'}
                     </p>
                   ) : (
                     notifications.map((n, i) => (
-                      <div key={n.id || i} className={`p-2.5 rounded-xl border text-xs transition-all ${n.read
+                      <div
+                        key={n.id || i}
+                        onClick={() => {
+                          setShowNotifMenu(false);
+                          if (onNotificationClick) onNotificationClick(n);
+                          else if (setActiveTab) setActiveTab('praticiens');
+                        }}
+                        className={`p-2.5 rounded-xl border text-xs transition-all cursor-pointer hover:border-[#00A896]/60 ${n.read
                           ? 'bg-slate-50 dark:bg-slate-900 border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                           : 'bg-teal-50/70 dark:bg-teal-950/40 border-teal-200/80 text-teal-950 dark:text-teal-100 font-semibold'
-                        }`}>
+                        }`}
+                      >
                         <div className="flex items-center justify-between">
                           <span className="font-black text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
                             {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-[#00A896]" />}
