@@ -398,8 +398,31 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
         localStorage.setItem(`sahatn_encaissements_${doctorId || 'doc-1'}`, JSON.stringify(updatedEnc));
       } catch {}
 
+      const updatedSessions = sessionsFaites.map((s) => {
+        const match = (settleModalRow.appointmentId && (String(s.appointmentId) === String(settleModalRow.appointmentId) || String(s.recuId) === String(settleModalRow.appointmentId)))
+          || String(s.recuId) === String(settleModalRow.id)
+          || String(s.id) === String(settleModalRow.id);
+        if (!match) return s;
+        return {
+          ...s,
+          amountPaid: serverNewPaid,
+          remainingAmount: serverNewRem,
+          paymentStatus: serverStatus,
+          paymentHistory: nextHist,
+          mode: settleMode,
+          paid: serverStatus === 'PAID',
+          statut: serverStatus === 'PAID' ? 'Terminée & Réglée' : `Paiement Partiel (${serverNewPaid}/${tot} TND)`,
+          collectedBy: collectorLabel,
+          validatedBy: collectorLabel
+        };
+      });
+      setSessionsFaites(updatedSessions);
+      try {
+        localStorage.setItem(`sahatn_completed_sessions_${doctorId || 'doc-1'}`, JSON.stringify(updatedSessions));
+      } catch {}
+
       setSettleModalRow(null);
-      syncCompletedSessions();
+      setTimeout(() => syncCompletedSessions(), 250);
     } finally {
       setSettleSubmitting(false);
     }
@@ -673,31 +696,60 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
       };
 
       completedApts.forEach(apt => {
+        const bd = apt.billingDetails && typeof apt.billingDetails === 'object' ? apt.billingDetails : {};
+        const parsedFee = Number(String(apt.fee ?? '70').replace(/[^\d.]/g, ''));
+        const resolvedTotal = apt.total !== undefined && apt.total !== null
+          ? Number(apt.total)
+          : (bd.total !== undefined && bd.total !== null ? Number(bd.total) : (Number.isFinite(parsedFee) ? parsedFee : 70));
+        const resolvedMode = apt.mode || bd.mode || 'Espèces';
+        const resolvedPayStatus = apt.paymentStatus || bd.paymentStatus || (resolvedMode === 'Impayé' ? 'UNPAID' : 'PAID');
+        const isUnpaid = resolvedPayStatus === 'UNPAID' || resolvedMode === 'Impayé';
+        const isPartial = resolvedPayStatus === 'PARTIAL';
+        const resolvedAmountPaid = apt.amountPaid !== undefined && apt.amountPaid !== null
+          ? Number(apt.amountPaid)
+          : (bd.amountPaid !== undefined && bd.amountPaid !== null ? Number(bd.amountPaid) : (isUnpaid ? 0 : resolvedTotal));
+        const resolvedRemaining = apt.remainingAmount !== undefined && apt.remainingAmount !== null
+          ? Number(apt.remainingAmount)
+          : (bd.remainingAmount !== undefined && bd.remainingAmount !== null ? Number(bd.remainingAmount) : Math.max(0, Math.round((resolvedTotal - resolvedAmountPaid) * 100) / 100));
+        const resolvedHistory = Array.isArray(apt.paymentHistory)
+          ? apt.paymentHistory
+          : (Array.isArray(bd.paymentHistory) ? bd.paymentHistory : []);
+
+        const existingBaseIdx = baseList.findIndex(s =>
+          (apt.id && (String(s.id) === String(apt.id) || String(s.recuId) === String(apt.id) || String(s.appointmentId) === String(apt.id))) ||
+          (apt.patientName && s.patient && s.patient.trim().toLowerCase() === apt.patientName.trim().toLowerCase() && (!apt.time || s.heure === apt.time))
+        );
+
+        if (existingBaseIdx >= 0) {
+          const prev = baseList[existingBaseIdx];
+          const prevPaidNum = Number(prev.amountPaid ?? 0);
+          const prevHistLen = Array.isArray(prev.paymentHistory) ? prev.paymentHistory.length : 0;
+          if (resolvedAmountPaid > prevPaidNum || resolvedHistory.length > prevHistLen) {
+            baseList[existingBaseIdx] = {
+              ...prev,
+              appointmentId: apt.id || prev.appointmentId,
+              amountPaid: Math.max(prevPaidNum, resolvedAmountPaid),
+              remainingAmount: Math.max(0, Math.round((Number(prev.total || resolvedTotal) - Math.max(prevPaidNum, resolvedAmountPaid)) * 100) / 100),
+              paymentStatus: resolvedRemaining <= 0 ? 'PAID' : resolvedPayStatus,
+              paymentDueDate: apt.paymentDueDate || bd.paymentDueDate || prev.paymentDueDate || null,
+              paymentHistory: resolvedHistory.length >= prevHistLen ? resolvedHistory : prev.paymentHistory,
+              paid: resolvedRemaining <= 0,
+              mode: resolvedMode || prev.mode,
+              statut: resolvedRemaining <= 0 ? 'Terminée & Réglée' : (isPartial ? `Paiement Partiel (${resolvedAmountPaid}/${resolvedTotal} TND)` : prev.statut),
+              collectedBy: apt.collectedBy || bd.collectedBy || prev.collectedBy,
+              validatedBy: apt.validatedBy || bd.validatedBy || prev.validatedBy
+            };
+          }
+          return;
+        }
+
         if (!existsInList(baseList, apt.id, apt.patientName, apt.time)) {
-          const bd = apt.billingDetails && typeof apt.billingDetails === 'object' ? apt.billingDetails : {};
-          const parsedFee = Number(String(apt.fee ?? '70').replace(/[^\d.]/g, ''));
-          const resolvedTotal = apt.total !== undefined && apt.total !== null
-            ? Number(apt.total)
-            : (bd.total !== undefined && bd.total !== null ? Number(bd.total) : (Number.isFinite(parsedFee) ? parsedFee : 70));
           const resolvedCnam = apt.cnam !== undefined ? Boolean(apt.cnam) : (bd.cnam !== undefined ? Boolean(bd.cnam) : resolvedTotal > 0);
           const resolvedPartCnam = apt.partCnam !== undefined && apt.partCnam !== null
             ? Number(apt.partCnam)
             : (bd.partCnam !== undefined && bd.partCnam !== null ? Number(bd.partCnam) : (resolvedCnam ? Math.round(resolvedTotal * 0.7) : 0));
           // En Tunisie, le patient règle 100% des honoraires au cabinet (remboursé ensuite par la CNAM)
           const resolvedPartPatient = resolvedTotal;
-          const resolvedMode = apt.mode || bd.mode || 'Espèces';
-          const resolvedPayStatus = apt.paymentStatus || bd.paymentStatus || (resolvedMode === 'Impayé' ? 'UNPAID' : 'PAID');
-          const isUnpaid = resolvedPayStatus === 'UNPAID' || resolvedMode === 'Impayé';
-          const isPartial = resolvedPayStatus === 'PARTIAL';
-          const resolvedAmountPaid = apt.amountPaid !== undefined && apt.amountPaid !== null
-            ? Number(apt.amountPaid)
-            : (bd.amountPaid !== undefined && bd.amountPaid !== null ? Number(bd.amountPaid) : (isUnpaid ? 0 : resolvedTotal));
-          const resolvedRemaining = apt.remainingAmount !== undefined && apt.remainingAmount !== null
-            ? Number(apt.remainingAmount)
-            : (bd.remainingAmount !== undefined && bd.remainingAmount !== null ? Number(bd.remainingAmount) : Math.max(0, Math.round((resolvedTotal - resolvedAmountPaid) * 100) / 100));
-          const resolvedHistory = Array.isArray(apt.paymentHistory)
-            ? apt.paymentHistory
-            : (Array.isArray(bd.paymentHistory) ? bd.paymentHistory : []);
 
           const resolvedExtraActs = Array.isArray(apt.extraActs)
             ? apt.extraActs
@@ -911,8 +963,11 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             (doctorName && n.toLowerCase() === String(doctorName).trim().toLowerCase());
           const hasBetterCollector = Boolean(sessCol && sessCol !== prevCol && (isGenericOrDoc(prevCol) || !prev.collectedBy));
           const sessPaid = sess.amountPaid !== undefined && sess.amountPaid !== null ? Number(sess.amountPaid) : (isUnpaid ? 0 : sessTotal);
-          const sessRem = sess.remainingAmount !== undefined && sess.remainingAmount !== null ? Number(sess.remainingAmount) : Math.max(0, Math.round((sessTotal - sessPaid) * 100) / 100);
-          const hasPaymentUpgrade = sess.amountPaid !== undefined && Number(sess.amountPaid) !== Number(prev.amountPaid ?? -1);
+          const prevPaidNum = prev.amountPaid !== undefined && prev.amountPaid !== null ? Number(prev.amountPaid) : (prev.statut === 'Impayé' ? 0 : Number(prev.total || 0));
+          const mergedPaid = Math.max(prevPaidNum, sessPaid);
+          const mergedTotal = (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : Number(prev.total || sessTotal);
+          const mergedRem = Math.max(0, Math.round((mergedTotal - mergedPaid) * 100) / 100);
+          const hasPaymentUpgrade = mergedPaid > prevPaidNum || (Array.isArray(sess.paymentHistory) && sess.paymentHistory.length > (Array.isArray(prev.paymentHistory) ? prev.paymentHistory.length : 0));
           const shouldUpgrade =
             (prevIsPending && sessIsSettled) ||
             (sessExtraActs.length > prevActsLen) ||
@@ -923,7 +978,9 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
             const nextCollector = hasBetterCollector
               ? sessCol
               : (sessIsSettled ? (sess.collectedBy || sess.validatedBy || prev.collectedBy) : (prev.collectedBy || sess.collectedBy || ''));
-            const nextPayStatus = sess.paymentStatus || (isUnpaid ? 'UNPAID' : (sessRem > 0 ? 'PARTIAL' : 'PAID'));
+            const nextPayStatus = mergedTotal > 0 && mergedPaid <= 0
+              ? 'UNPAID'
+              : (mergedRem > 0 ? 'PARTIAL' : 'PAID');
             curEnc[existingIdx] = {
               ...prev,
               appointmentId: sess.appointmentId || prev.appointmentId || null,
@@ -932,14 +989,14 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
               extraActs: sessExtraActs.length >= prevActsLen ? sessExtraActs : prev.extraActs,
               isFreeControl: sess.isFreeControl !== undefined ? Boolean(sess.isFreeControl) : Boolean(prev.isFreeControl),
               mode: sessIsSettled ? sess.mode : prev.mode,
-              total: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.total,
-              partPatient: (prevIsPending && sessIsSettled) || sessExtraActs.length > prevActsLen ? sessTotal : prev.partPatient,
+              total: mergedTotal,
+              partPatient: mergedTotal,
               partCnam: sess.partCnam !== undefined && sess.partCnam !== null ? Number(sess.partCnam) : (prev.partCnam || 0),
-              amountPaid: sessPaid,
-              remainingAmount: sessRem,
+              amountPaid: mergedPaid,
+              remainingAmount: mergedRem,
               paymentStatus: nextPayStatus,
               paymentDueDate: sess.paymentDueDate || prev.paymentDueDate || null,
-              paymentHistory: Array.isArray(sess.paymentHistory) && sess.paymentHistory.length > 0 ? sess.paymentHistory : (prev.paymentHistory || []),
+              paymentHistory: Array.isArray(sess.paymentHistory) && sess.paymentHistory.length >= (Array.isArray(prev.paymentHistory) ? prev.paymentHistory.length : 0) ? sess.paymentHistory : (prev.paymentHistory || []),
               collectedBy: nextCollector,
               validatedBy: nextCollector || prev.validatedBy || '',
               statut: nextPayStatus === 'UNPAID' ? 'Impayé' : (nextPayStatus === 'PARTIAL' ? 'Partiel' : 'Réglé')
