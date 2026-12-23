@@ -69,10 +69,25 @@ button, a, [role="button"], input, select {
   will-change: transform;
 }
 
-/* Smooth visual focus highlight + scroll margin so focused inputs always sit cleanly above the mobile keyboard */
+/* Smooth visual focus highlight + guaranteed visible text cursor & caret across every input/textarea */
 input, textarea, select {
   scroll-margin-top: 96px;
   scroll-margin-bottom: 180px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"]),
+textarea,
+[contenteditable="true"] {
+  cursor: text !important;
+  caret-color: #00A896 !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"]),
+.dark textarea,
+.dark [contenteditable="true"] {
+  caret-color: #2dd4bf !important;
 }
 
 input:focus, textarea:focus {

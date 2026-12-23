@@ -1110,9 +1110,15 @@ export default function DoctorCaisseTab({ doctorId = 'doc-1', doctorName = '' })
     const md = String(e?.mode || '').toLowerCase();
     if (md.includes('en attente')) return 0;
     if (e?.paymentStatus === 'UNPAID' || st.includes('impay') || md === 'impayé') return 0;
-    if (e?.paymentStatus === 'PARTIAL' || st.includes('partiel')) {
-      const paid = Number(e?.amountPaid);
-      return Number.isFinite(paid) && paid >= 0 ? paid : 0;
+    if (e?.paymentStatus === 'PARTIAL' || st.includes('partiel') || Number(e?.remainingAmount) > 0) {
+      if (e?.amountPaid !== undefined && e?.amountPaid !== null) {
+        const paid = Number(e.amountPaid);
+        if (Number.isFinite(paid) && paid >= 0) return Math.min(val, paid);
+      }
+      if (Number(e?.remainingAmount) > 0) {
+        return Math.max(0, Math.round((val - Number(e.remainingAmount)) * 100) / 100);
+      }
+      return 0;
     }
     return val;
   };
