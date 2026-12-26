@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { 
   User, Mail, Phone, MapPin, Calendar, Lock, ShieldCheck, Check, 
   Camera, Upload, Trash2, ArrowLeft, Save, AlertCircle, Sparkles, Key,
-  Shield, LogIn, UserPlus, RefreshCw, ChevronDown, Search, X, Crosshair, Loader2
+  Shield, LogIn, UserPlus, RefreshCw, ChevronDown, Search, X, Crosshair, Loader2,
+  Download, AlertTriangle
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +13,7 @@ import { GOVERNORATES_AR, TUNISIAN_GOVERNORATES } from '../data/tunisiaData';
 import ToastNotification from '../components/common/ToastNotification';
 import TunisianPhoneInput from '../components/common/TunisianPhoneInput';
 import { isMobileApp } from '../utils/mobilePlatform';
+import api from '../services/api';
 
 // Preset avatar options pour le patient (utilisateur simple)
 const getPresetAvatars = (isAr) => [
@@ -31,7 +33,7 @@ function resolveAvatar(avatar) {
 }
 
 export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
-  const { user, updateProfile, isAuthenticated, loading: authLoading } = useAuth();
+  const { user, updateProfile, logout, isAuthenticated, loading: authLoading } = useAuth();
   const { lang, isRtl, t } = useLanguage();
   const isAr = lang === 'ar';
   const navigate = useNavigate();
@@ -63,6 +65,60 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
 
   const [citySheetOpen, setCitySheetOpen] = useState(false);
   const [citySearch, setCitySearch] = useState('');
+
+  // INPDP Data Rights states (Export & Account Erasure)
+  const [exportingData, setExportingData] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const isGoogleOnlyUser = user?.provider === 'google' || user?.authProvider === 'GOOGLE';
+
+  const handleExportMyData = async () => {
+    setExportingData(true);
+    setErrorMsg('');
+    try {
+      const res = await api.exportMyData();
+      const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `maw3idi_mes_donnees_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setSuccessMsg(isAr
+        ? 'تم تحميل نسخة كاملة من معطياتك الشخصية بصيغة JSON بنجاح.'
+        : 'Copie complète de vos données personnelles téléchargée (JSON).');
+    } catch (err) {
+      setErrorMsg(err?.message || (isAr ? 'تعذر تصدير المعطيات.' : 'Impossible d\'exporter vos données.'));
+    } finally {
+      setExportingData(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+    setDeletingAccount(true);
+    try {
+      await api.deleteMyAccount(
+        isGoogleOnlyUser
+          ? { confirmText: deleteConfirmText }
+          : { password: deletePassword }
+      );
+      setDeleteModalOpen(false);
+      if (logout) await logout();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setDeleteError(err?.message || (isAr ? 'فشل حذف الحساب.' : 'Échec de la suppression du compte.'));
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
   const [locatingAddress, setLocatingAddress] = useState(false);
 
   const handleLocateAddress = () => {
@@ -380,7 +436,7 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
 
             <span className="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              {isAr ? 'بيانات مشفرة ومعتمدة من INPDP' : 'Données chiffrées & certifiées INPDP'}
+              {isAr ? 'بيانات مشفرة وفق مبادئ القانون التونسي INPDP (2004-63)' : 'Données chiffrées selon la Loi n° 2004-63 (INPDP)'}
             </span>
           </div>
         )}
@@ -841,7 +897,156 @@ export default function SettingsPage({ onOpenLogin, onOpenSignup }) {
 
         </form>
 
+        {/* ════════ INPDP PRIVACY RIGHTS CARD (LOI N° 2004-63) ════════ */}
+        <section className="mt-6 bg-white dark:bg-[#0c162d] rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-[#00A896] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  {isAr ? 'حقوق حماية المعطيات الشخصية (INPDP — القانون 2004-63)' : 'Vos Droits & Protection des Données (Loi INPDP n° 2004-63)'}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {isAr
+                    ? 'ملفك الطبي مشفر بخوارزمية AES-256-GCM. يمكنك تحميل نسخة كاملة من معطياتك أو طلب الحذف النهائي في أي وقت.'
+                    : 'Votre dossier médical est chiffré en AES-256-GCM. Téléchargez une copie de vos données ou demandez leur effacement à tout moment.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              onClick={handleExportMyData}
+              disabled={exportingData}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 dark:hover:bg-teal-950/70 border border-teal-200/80 dark:border-teal-800 text-[#007F73] dark:text-teal-300 font-extrabold text-xs sm:text-sm transition-all cursor-pointer disabled:opacity-50"
+            >
+              {exportingData ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isAr ? 'تحميل جميع معطياتي (JSON)' : 'Télécharger mes données (JSON)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setDeleteError(''); setDeletePassword(''); setDeleteConfirmText(''); setDeleteModalOpen(true); }}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 border border-rose-200/80 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm transition-all cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>{isAr ? 'حذف حسابي نهائياً' : 'Supprimer définitivement mon compte'}</span>
+            </button>
+          </div>
+        </section>
+
       </div>
+
+      {/* ════════ INPDP ACCOUNT DELETION CONFIRMATION MODAL ════════ */}
+      {deleteModalOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          onClick={() => !deletingAccount && setDeleteModalOpen(false)}
+          className="fixed inset-0 z-[9995] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0c1a2e] rounded-3xl max-w-md w-full p-6 border border-rose-200 dark:border-rose-900/60 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    {isAr ? 'تأكيد الحذف النهائي للحساب' : 'Supprimer définitivement mon compte'}
+                  </h3>
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    {isAr ? 'إجراء غير قابل للتراجع (INPDP)' : 'Action irréversible (Droit à l\'effacement INPDP)'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
+              <p>
+                {isAr
+                  ? '• سيتم مسح حسابك، ملفك الصحي الإلكتروني، أفراد العائلة، والإشعارات بشكل نهائي.'
+                  : '• Votre profil, dossier santé (EHR), proches et notifications seront définitivement effacés.'}
+              </p>
+              <p>
+                {isAr
+                  ? '• سيتم إخفاء هويتك تماماً في سجل المواعيد السابقة للطبيب (حفظ التوازن المحاسبي القانوني فقط دون أي معطيات شخصية).'
+                  : '• Vos anciens rendez-vous seront totalement anonymisés (sans nom, téléphone ni email) pour préserver la comptabilité légale du cabinet.'}
+              </p>
+            </div>
+
+            <form onSubmit={handleConfirmDeleteAccount} className="space-y-3">
+              {isGoogleOnlyUser ? (
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
+                    {isAr ? 'اكتب كلمة "حذف" أو "SUPPRIMER" للتأكيد:' : 'Saisissez "SUPPRIMER" pour confirmer :'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="SUPPRIMER"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
+                    {isAr ? 'أدخل كلمة المرور الحالية للتأكيد:' : 'Saisissez votre mot de passe actuel pour confirmer :'}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+              )}
+
+              {deleteError && (
+                <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{deleteError}</p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={deletingAccount}
+                  onClick={() => setDeleteModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {isAr ? 'إلغاء' : 'Annuler'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingAccount}
+                  className="px-5 py-2.5 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingAccount ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  <span>{isAr ? 'تأكيد الحذف النهائي' : 'Confirmer la suppression'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
       
       {/* ════════ FLOATING TOAST NOTIFICATION (BOTTOM-RIGHT) ════════ */}
       {successMsg && (

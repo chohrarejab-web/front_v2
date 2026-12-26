@@ -278,6 +278,16 @@ export const api = {
   verifyResetCode: (payload) => apiRequest('/api/auth/verify-reset-code', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => apiRequest('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   updateProfile: (payload) => apiRequest('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  exportMyData: () => apiRequest('/api/auth/me/export', { skipOfflineCache: true }),
+  deleteMyAccount: async (payload = {}) => {
+    const res = await apiRequest('/api/auth/me/account', {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+      disableOfflineQueue: true
+    });
+    clearOfflineCache({ clearQueue: true }).catch(() => {});
+    return res;
+  },
 
   // Doctors
   getDoctors: (params = {}) => {
