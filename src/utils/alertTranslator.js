@@ -250,8 +250,28 @@ export function getCurrentLang() {
   }
 }
 
+// Patterns that indicate raw JS/React/SQL/network technical errors that must never be shown to end users
+const TECHNICAL_ERROR_PATTERNS = [
+  /\b(TypeError|ReferenceError|SyntaxError|RangeError|URIError|EvalError)\b/i,
+  /Minified React error|react\.dev\/errors/i,
+  /Cannot read propert(y|ies) of|is not a function|is not defined|Cannot access ['"`]?\w+['"`]? before initialization/i,
+  /SQLSTATE|ER_[A-Z0-9_]+|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EADDRINUSE/i,
+  /Unexpected token|JSON\.parse|at Object\.|at async |\.jsx?:\d+:\d+|file:\/\/\//i
+];
+
+export function sanitizeTechnicalErrorMessage(message, isAr = false) {
+  if (!message || typeof message !== 'string') return message;
+  if (TECHNICAL_ERROR_PATTERNS.some((re) => re.test(message))) {
+    return isAr
+      ? 'حدث خطأ تقني مؤقت. يرجى المحاولة مجدداً.'
+      : 'Une erreur technique temporaire est survenue. Veuillez réessayer.';
+  }
+  return message;
+}
+
 /**
- * Translates any alert / toast / API message into the requested language ('fr' or 'ar').
+ * Translates any alert / toast / API message into the requested language ('fr' or 'ar')
+ * and masks raw technical stack/code strings so end users never see code lines.
  */
 export function translateAlertMessage(message, targetLang = getCurrentLang()) {
   if (!message || typeof message !== 'string') return message;
@@ -264,14 +284,14 @@ export function translateAlertMessage(message, targetLang = getCurrentLang()) {
       const match = trimmed.match(rule.re);
       if (match) return rule.fn(match);
     }
-    return message;
+    return sanitizeTechnicalErrorMessage(message, true);
   } else {
     if (AR_TO_FR.has(trimmed)) return AR_TO_FR.get(trimmed);
     for (const rule of DYNAMIC_AR_TO_FR) {
       const match = trimmed.match(rule.re);
       if (match) return rule.fn(match);
     }
-    return message;
+    return sanitizeTechnicalErrorMessage(message, false);
   }
 }
 
