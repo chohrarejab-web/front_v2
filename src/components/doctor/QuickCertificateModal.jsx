@@ -36,8 +36,12 @@ export default function QuickCertificateModal({
   patientPhone = '',
   doctorName = 'Médecin Praticien',
   doctorSpecialty = '',
+  orderNumber = '14092',
   cabinetAddress = '',
   cabinetPhone = '',
+  cabinetCity = 'Tunis',
+  doctorSignature = null,
+  doctorStamp = null,
   isAr = false,
   onArchived
 }) {
@@ -122,11 +126,14 @@ export default function QuickCertificateModal({
         bulletHeading: built.bulletHeading,
         bulletItems: built.bulletItems,
         patientName,
-        patientMeta: patientPhone || '',
         doctorName,
         doctorSpecialty,
+        orderNumber,
         cabinetAddress,
         cabinetPhone,
+        cabinetCity,
+        doctorSignature,
+        doctorStamp,
         isAr
       });
 

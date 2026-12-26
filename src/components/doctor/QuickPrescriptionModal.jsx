@@ -48,8 +48,12 @@ export default function QuickPrescriptionModal({
   doctorId = 'doc-1',
   doctorName = 'Médecin Praticien',
   doctorSpecialty = '',
+  orderNumber = '14092',
   cabinetAddress = '',
   cabinetPhone = '',
+  cabinetCity = 'Tunis',
+  doctorSignature = null,
+  doctorStamp = null,
   isAr = false,
   onPrescriptionSaved
 }) {
@@ -186,11 +190,14 @@ export default function QuickPrescriptionModal({
           drugs: validDrugs,
           medicalAdvice: medicalAdvice.trim(),
           patientName,
-          patientMeta: patientPhone || '',
           doctorName,
           doctorSpecialty,
+          orderNumber,
           cabinetAddress,
           cabinetPhone,
+          cabinetCity,
+          doctorSignature,
+          doctorStamp,
           isAr
         });
       }

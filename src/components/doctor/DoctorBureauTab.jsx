@@ -1306,8 +1306,12 @@ export default function DoctorBureauTab({
         patientPhone={activePatientPhone}
         doctorName={doctorName}
         doctorSpecialty={doctorSpecialty}
+        orderNumber={doctorProfile?.orderNumber || doctorProfile?.ordreNumber || '14092'}
         cabinetAddress={doctorProfile?.address || ''}
         cabinetPhone={doctorProfile?.phone || ''}
+        cabinetCity={doctorProfile?.city || 'Tunis'}
+        doctorSignature={doctorProfile?.signature || doctorProfile?.signatureUrl || null}
+        doctorStamp={doctorProfile?.stamp || doctorProfile?.stampUrl || null}
         isAr={isAr}
         onArchived={({ title, summary, notes }) => {
           // Also index into local EHR records so it immediately appears in Column 2
@@ -1345,8 +1349,12 @@ export default function DoctorBureauTab({
         doctorId={docKey}
         doctorName={doctorName}
         doctorSpecialty={doctorSpecialty}
+        orderNumber={doctorProfile?.orderNumber || doctorProfile?.ordreNumber || '14092'}
         cabinetAddress={doctorProfile?.address || ''}
         cabinetPhone={doctorProfile?.phone || ''}
+        cabinetCity={doctorProfile?.city || 'Tunis'}
+        doctorSignature={doctorProfile?.signature || doctorProfile?.signatureUrl || null}
+        doctorStamp={doctorProfile?.stamp || doctorProfile?.stampUrl || null}
         isAr={isAr}
         onPrescriptionSaved={(created) => {
           setLastPrescription(created);
