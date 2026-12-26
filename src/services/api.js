@@ -4,6 +4,16 @@
  */
 import { translateAlertMessage, getCurrentLang } from '../utils/alertTranslator';
 import { isNativeMobile } from '../utils/mobilePlatform';
+import {
+  isCacheableGetEndpoint,
+  isQueueableMutation,
+  isNetworkOfflineError,
+  saveCachedGet,
+  readCachedGet,
+  enqueueOfflineMutation,
+  flushOfflineQueue,
+  clearOfflineCache
+} from '../utils/offlineStore';
 
 export const PRIMARY_API_URL = (import.meta.env.VITE_API_URL || 'https://api.maw3iditn.com').replace(/\/$/, '');
 const isDesktopLocalDev =
@@ -85,6 +95,11 @@ export async function getCsrfToken() {
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem('sahatn_token');
   const lang = getCurrentLang();
+  const method = (options.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+  const cacheableGet = isGet && isCacheableGetEndpoint(endpoint) && !options.skipOfflineCache;
+  const queueableWrite = !isGet && isQueueableMutation(endpoint, method, options);
+
   const headers = {
     'Content-Type': 'application/json',
     'Accept-Language': lang,
@@ -95,8 +110,45 @@ export async function apiRequest(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  // Attach deterministic Idempotency-Key on queueable clinical writes to prevent double-booking / double-charging
+  if (queueableWrite && !headers['Idempotency-Key'] && !headers['idempotency-key']) {
+    const keySuffix = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    headers['Idempotency-Key'] = `maw3idi-${keySuffix}`;
+  }
+
+  // Fast-path when browser already knows it is offline
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (cacheableGet) {
+      const cached = await readCachedGet(endpoint);
+      if (cached !== null) {
+        return cached;
+      }
+    }
+    if (queueableWrite) {
+      const queued = await enqueueOfflineMutation({
+        endpoint,
+        method,
+        body: options.body,
+        headers,
+        idempotencyKey: headers['Idempotency-Key'] || headers['idempotency-key']
+      });
+      let parsedBody = null;
+      try { parsedBody = typeof options.body === 'string' ? JSON.parse(options.body) : options.body; } catch {}
+      return {
+        success: true,
+        queuedOffline: true,
+        offlineId: queued.id,
+        data: parsedBody,
+        message: lang === 'ar'
+          ? 'تم حفظ العملية محلياً (وضع عدم الاتصال) — ستتم المزامنة تلقائياً عند عودة الإنترنت.'
+          : 'Action enregistrée hors-ligne — synchronisation automatique dès le retour d\'Internet.'
+      };
+    }
+  }
+
   // Include anti-CSRF token on mutation requests (POST, PUT, DELETE, PATCH)
-  const method = (options.method || 'GET').toUpperCase();
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
     const csrf = await getCsrfToken();
     if (csrf) {
@@ -104,11 +156,52 @@ export async function apiRequest(endpoint, options = {}) {
     }
   }
 
-  const response = await fetchWithFallback(endpoint, {
-    credentials: 'include',
-    ...options,
-    headers
-  });
+  let response;
+  try {
+    response = await fetchWithFallback(endpoint, {
+      credentials: 'include',
+      ...options,
+      headers
+    });
+  } catch (netErr) {
+    if (isNetworkOfflineError(netErr)) {
+      if (cacheableGet) {
+        const cached = await readCachedGet(endpoint);
+        if (cached !== null) {
+          return cached;
+        }
+      }
+      if (queueableWrite) {
+        const queued = await enqueueOfflineMutation({
+          endpoint,
+          method,
+          body: options.body,
+          headers,
+          idempotencyKey: headers['Idempotency-Key'] || headers['idempotency-key']
+        });
+        let parsedBody = null;
+        try { parsedBody = typeof options.body === 'string' ? JSON.parse(options.body) : options.body; } catch {}
+        return {
+          success: true,
+          queuedOffline: true,
+          offlineId: queued.id,
+          data: parsedBody,
+          message: lang === 'ar'
+            ? 'تم حفظ العملية محلياً (وضع عدم الاتصال) — ستتم المزامنة تلقائياً عند عودة الإنترنت.'
+            : 'Action enregistrée hors-ligne — synchronisation automatique dès le retour d\'Internet.'
+        };
+      }
+    }
+    throw netErr;
+  }
+
+  // Fallback to IndexedDB cache on transient gateway outages (502/503/504)
+  if (!response.ok && [502, 503, 504].includes(response.status) && cacheableGet) {
+    const cached = await readCachedGet(endpoint);
+    if (cached !== null) {
+      return cached;
+    }
+  }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -127,7 +220,44 @@ export async function apiRequest(endpoint, options = {}) {
     data.message = translateAlertMessage(rawSuccess, lang);
   }
 
+  // Persist successful cacheable GET responses in IndexedDB for offline resilience
+  if (cacheableGet) {
+    saveCachedGet(endpoint, data).catch(() => {});
+  }
+
   return data;
+}
+
+/**
+ * Flush all pending offline clinical mutations FIFO using fresh CSRF + JWT tokens
+ */
+export async function syncOfflineQueue() {
+  csrfToken = null; // refresh CSRF after reconnect
+  return flushOfflineQueue(async (item) => {
+    await apiRequest(item.endpoint, {
+      method: item.method,
+      body: item.body || undefined,
+      disableOfflineQueue: true,
+      headers: {
+        ...(item.customHeaders || {}),
+        'Idempotency-Key': item.idempotencyKey
+      }
+    });
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    setTimeout(() => {
+      syncOfflineQueue().catch(() => {});
+    }, 1200);
+  });
+  // Flush any leftover offline mutations from a previous session if online now
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    setTimeout(() => {
+      syncOfflineQueue().catch(() => {});
+    }, 3000);
+  }
 }
 
 export const api = {
@@ -140,7 +270,10 @@ export const api = {
   resend2FA: (payload) => apiRequest('/api/auth/resend-2fa', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload) => apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => apiRequest('/api/auth/me'),
-  logout: () => apiRequest('/api/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    clearOfflineCache({ clearQueue: false }).catch(() => {});
+    return apiRequest('/api/auth/logout', { method: 'POST' });
+  },
   forgotPassword: (email) => apiRequest('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyResetCode: (payload) => apiRequest('/api/auth/verify-reset-code', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => apiRequest('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),

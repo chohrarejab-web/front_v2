@@ -22,6 +22,19 @@ if (typeof window !== 'undefined' && typeof window.alert === 'function') {
   window.alert = (msg) => nativeAlert(translateAlertMessage(typeof msg === 'string' ? msg : String(msg ?? '')));
 }
 
+// Register lightweight PWA Service Worker in production web builds for offline app-shell resilience
+if (
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  import.meta.env.PROD &&
+  !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+  !window.Capacitor?.isNativePlatform?.()
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
