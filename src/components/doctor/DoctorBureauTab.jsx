@@ -23,7 +23,17 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import VoiceMicButton from '../common/VoiceMicButton';
 import CompleteSessionModal from './CompleteSessionModal';
+import QuickCertificateModal from './QuickCertificateModal';
+import QuickPrescriptionModal from './QuickPrescriptionModal';
 import { resolvePatientName, resolveActName, getSmartInitials } from '../../utils/i18nHelper';
+
+const QUICK_VITAL_CHIPS = [
+  { id: 'ta', label: 'TA: 12/8 ', text: 'TA: 12/8 cmHg · ' },
+  { id: 'temp', label: 'T°: 37°C', text: 'T°: 37.0°C · ' },
+  { id: 'poids', label: 'Poids', text: 'Poids: __ kg · ' },
+  { id: 'gly', label: 'Glycémie', text: 'Glycémie: __ g/L · ' },
+  { id: 'spo2', label: 'SpO2', text: 'SpO2: 98% · ' }
+];
 
 const POST_VISIT_PRESETS = [
   { id: 'Injection IM / IV', icon: '💉', fr: 'Injection', ar: 'حقنة' },
@@ -382,6 +392,49 @@ export default function DoctorBureauTab({
     () => (activePatient ? getNurseVitalsForPatient(activePatientName, activePatientPhone) : []),
     [activePatient, activePatientName, activePatientPhone, getNurseVitalsForPatient]
   );
+
+  // 30-Second Clinical Cockpit modals & Last Prescription auto-detection
+  const [showCertModal, setShowCertModal] = useState(false);
+  const [showQuickRxModal, setShowQuickRxModal] = useState(false);
+  const [autoRenewRx, setAutoRenewRx] = useState(false);
+  const [lastPrescription, setLastPrescription] = useState(null);
+  const [quickFeedback, setQuickFeedback] = useState('');
+
+  const showQuickBanner = useCallback((msg) => {
+    setQuickFeedback(msg);
+    setTimeout(() => setQuickFeedback(''), 4000);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activePatient) {
+      setLastPrescription(null);
+      return;
+    }
+    const pId = activePatient.patientId || activePatient.bookerId || null;
+    const pNameLower = String(activePatientName || '').trim().toLowerCase();
+
+    api.getPrescriptions(pId ? { patientId: pId } : { doctorId: docKey })
+      .then((res) => {
+        if (cancelled) return;
+        const list = res?.data || res?.prescriptions || [];
+        if (!Array.isArray(list) || list.length === 0) {
+          setLastPrescription(null);
+          return;
+        }
+        const matched = list.find((rx) => {
+          if (pId && rx.patientId && String(rx.patientId) === String(pId)) return true;
+          const rxName = String(rx.patientName || '').trim().toLowerCase();
+          return Boolean(pNameLower && rxName && (rxName === pNameLower || rxName.includes(pNameLower) || pNameLower.includes(rxName)));
+        });
+        setLastPrescription(matched || null);
+      })
+      .catch(() => {
+        if (!cancelled) setLastPrescription(null);
+      });
+
+    return () => { cancelled = true; };
+  }, [activePatient?.id, activePatient?.patientId, activePatientName, docKey]);
 
   // Column 1 Action: Bring patient into Doctor's Bureau
   const handleEnterBureau = useCallback(async (apt) => {
@@ -942,6 +995,19 @@ export default function DoctorBureauTab({
                   </label>
                   <VoiceMicButton value={consultNote} onChange={setConsultNote} compact />
                 </div>
+                {/* 1-Click Quick Vitals Chips */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {QUICK_VITAL_CHIPS.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setConsultNote((prev) => `${prev ? `${prev.trim()} ` : ''}${chip.text}`)}
+                      className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-950 hover:bg-teal-50 dark:hover:bg-teal-950/50 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 hover:text-[#007F73] cursor-pointer transition-colors"
+                    >
+                      + {chip.label}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={3}
                   value={consultNote}
@@ -996,8 +1062,64 @@ export default function DoctorBureauTab({
                 </div>
               )}
 
-              {/* Quick Clinical Shortcuts */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 mt-auto">
+              {/* Quick Clinical Feedback Banner */}
+              {quickFeedback && (
+                <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-extrabold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{quickFeedback}</span>
+                </div>
+              )}
+
+              {/* 1-Click Renew Last Prescription Strip (when previous Rx found) */}
+              {lastPrescription?.drugs?.length > 0 && (
+                <div className="p-2.5 rounded-2xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800 flex items-center justify-between gap-2">
+                  <div className="min-w-0 text-[11px]">
+                    <span className="font-black text-teal-900 dark:text-teal-100 block truncate">
+                      🔄 {isAr
+                        ? `آخر وصفة (${lastPrescription.date || ''}) · ${lastPrescription.drugs.length} أدوية`
+                        : `Dernière ordonnance (${lastPrescription.date || ''}) · ${lastPrescription.drugs.length} médicament(s)`}
+                    </span>
+                    <span className="text-[10px] text-teal-700 dark:text-teal-300 truncate block">
+                      {lastPrescription.drugs.map((d) => d.name || d.drug).filter(Boolean).join(', ')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAutoRenewRx(true);
+                      setShowQuickRxModal(true);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white text-[10px] font-black shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>{isAr ? 'تجديد فوري' : 'Renouveler'}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Zero-Tab-Switching Quick Clinical Action Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 mt-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoRenewRx(false);
+                    setShowQuickRxModal(true);
+                  }}
+                  className="py-2.5 px-2.5 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shadow-xs"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isAr ? 'وصفة سريعة' : 'Ordonnance'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCertModal(true)}
+                  className="py-2.5 px-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all shadow-xs"
+                >
+                  <ClipboardList className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isAr ? 'شهادة / تحليل' : 'Certificat / Bilan'}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1009,7 +1131,6 @@ export default function DoctorBureauTab({
                         age: ehrPatient?.age || activePatient.age || '',
                         gender: ehrPatient?.gender || activePatient.gender || '',
                         bloodGroup: ehrPatient?.bloodGroup || '',
-                        cnamNumber: ehrPatient?.cnamNumber || activePatient.cnamCarnet || '',
                         allergies: activeAllergies.join(', '),
                         history: ehrPatient?.history || activePatient.motif || ''
                       });
@@ -1017,19 +1138,10 @@ export default function DoctorBureauTab({
                       onSelectTab('ehr');
                     }
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#0c2238] hover:bg-[#122e4c] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                  className="py-2.5 px-2.5 rounded-xl bg-[#0c2238] hover:bg-[#122e4c] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
                 >
                   <Folder className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>{isAr ? 'الملف الطبي الكامل' : 'Dossier Complet'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectTab && onSelectTab('ordonnance')}
-                  className="py-2.5 px-3 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-                >
-                  <FileText className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isAr ? 'وصفة طبية' : 'Ordonnance'}</span>
+                  <span className="truncate">{isAr ? 'الملف الكامل' : 'Dossier EHR'}</span>
                 </button>
 
                 <button
@@ -1184,6 +1296,65 @@ export default function DoctorBureauTab({
           </div>
         </section>
       </div>
+
+      {/* Quick Medical Certificate & Lab Request Modal (Zero-Tab-Switching) */}
+      <QuickCertificateModal
+        isOpen={showCertModal && Boolean(activePatient)}
+        onClose={() => setShowCertModal(false)}
+        patientName={activePatientName || 'Patient'}
+        patientId={activePatient?.patientId || activePatient?.id || null}
+        patientPhone={activePatientPhone}
+        doctorName={doctorName}
+        doctorSpecialty={doctorSpecialty}
+        cabinetAddress={doctorProfile?.address || ''}
+        cabinetPhone={doctorProfile?.phone || ''}
+        isAr={isAr}
+        onArchived={({ title, summary, notes }) => {
+          // Also index into local EHR records so it immediately appears in Column 2
+          try {
+            const recordsKey = `sahatn_doctor_ehr_records_${docKey}`;
+            const pKey = ehrPatient?.id || activePatient?.patientId || activePatient?.id;
+            if (pKey) {
+              const allRecs = JSON.parse(localStorage.getItem(recordsKey) || '{}');
+              const nextRec = {
+                id: `cert-${Date.now()}`,
+                date: new Date().toLocaleDateString('fr-FR'),
+                title,
+                summary,
+                result: notes,
+                lab: `Cabinet ${doctorName}`
+              };
+              allRecs[pKey] = [nextRec, ...(Array.isArray(allRecs[pKey]) ? allRecs[pKey] : [])];
+              localStorage.setItem(recordsKey, JSON.stringify(allRecs));
+              setEhrTick((n) => n + 1);
+            }
+          } catch {}
+          showQuickBanner(isAr ? `تم تحميل ${title} وأرشفته في الملف الطبي.` : `${title} téléchargé en PDF et archivé dans le dossier.`);
+        }}
+      />
+
+      {/* Quick Prescription Modal with 1-Click Renew & Saved Doctor Protocols */}
+      <QuickPrescriptionModal
+        isOpen={showQuickRxModal && Boolean(activePatient)}
+        onClose={() => setShowQuickRxModal(false)}
+        autoRenew={autoRenewRx}
+        lastPrescription={lastPrescription}
+        patientName={activePatientName || 'Patient'}
+        patientId={activePatient?.patientId || activePatient?.bookerId || activePatient?.id || null}
+        patientPhone={activePatientPhone}
+        doctorId={docKey}
+        doctorName={doctorName}
+        doctorSpecialty={doctorSpecialty}
+        cabinetAddress={doctorProfile?.address || ''}
+        cabinetPhone={doctorProfile?.phone || ''}
+        isAr={isAr}
+        onPrescriptionSaved={(created) => {
+          setLastPrescription(created);
+          showQuickBanner(isAr
+            ? `تم إصدار الوصفة الطبية (${created?.drugs?.length || 0} أدوية) وإرسالها للمريض.`
+            : `Ordonnance enregistrée (${created?.drugs?.length || 0} médicament(s)) et transmise au patient.`);
+        }}
+      />
 
       {/* Real CompleteSessionModal (Fees, Extra Acts & Live Secretary Handoff) */}
       <CompleteSessionModal
